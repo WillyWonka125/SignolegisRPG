@@ -7,7 +7,7 @@ import java.io.Reader;
 import java.io.UnsupportedEncodingException;
 import java.util.logging.Level;
 
-import io.github.willywonka125.SignolegisRPG.Register;
+import io.github.willywonka125.SignolegisRPG.LoreRegister;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 
 import org.bukkit.configuration.file.FileConfiguration;
@@ -16,14 +16,14 @@ import org.bukkit.configuration.file.YamlConfiguration;
 public class DataFile { //Contains methods to retrieve and alter data
 	
 	static Signolegis si = null;
-	static Register reg = null;
+	static LoreRegister reg = null;
 	static InventoryManager im = null;
 	
 	public DataFile (Signolegis instance) {
 		si = instance;
 	}
 	
-	public DataFile (Register instance) {
+	public DataFile (LoreRegister instance) {
 		reg = instance;
 	}
 	

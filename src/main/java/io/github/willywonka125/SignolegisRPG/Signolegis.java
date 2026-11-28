@@ -26,7 +26,7 @@ public class Signolegis extends JavaPlugin  {
 	
 	private ChestHandler ch = null;
 	private DataFile df = null;
-	private Register r = null;
+	private LoreRegister r = null;
 	private Quests q = null;
 	private GeneralUtil gu = null;
 	private ChestRegister cr = null;
@@ -63,7 +63,7 @@ public void onEnable() {
 	
 		// Costructors
 		cr = new ChestRegister(this, df);
-		r = new Register(this, df);
+		r = new LoreRegister(this, df);
 		q = new Quests(this);
 		gu = new GeneralUtil(this);
 		ch = new ChestHandler(this);
@@ -190,7 +190,7 @@ public void onEnable() {
                    return true;
                }
                Block target = player.getTargetBlock(null, 100);
-               player.sendMessage(r.registerChest(target, player, getArgs(args, 1)));
+               player.sendMessage(cr.registerChest(target, player, getArgs(args, 1)));
            }
 
            //Utilizes PendingCommand
@@ -201,7 +201,7 @@ public void onEnable() {
         	   //Check if a name was specified
         	   if (args.length > 1) {
         		   String name = getArgs(args, 1);
-        		   List<String> keys = r.findKeysByName(name);
+        		   List<String> keys = cr.findKeysByName(name);
         		   if (keys.isEmpty()) {
         			   player.sendMessage(ChatColor.RED + "There are no chests registered with name " + name + ".");
         			   return true;
@@ -213,7 +213,7 @@ public void onEnable() {
         			   return true;
         		   } else {
         			   action = () -> {
-        				   player.sendMessage(r.deleteChest(name, player));
+        				   player.sendMessage(cr.deleteChest(name, player));
         			   };
         			   description = "delete chest "+ name + " at " + keys.get(0);
         		   }
@@ -224,14 +224,14 @@ public void onEnable() {
         			   player.sendMessage(ChatColor.RED + "You are not looking at a chest.");
         			   return true;
         		   }
-        		   if (!r.isChestRegistered(target)) {
+        		   if (!cr.isChestRegistered(target)) {
         			   player.sendMessage(ChatColor.RED + "This chest is not registered.");
         			   return true;
         		   }
         		   // When we get to this point, we know the chest is registered.
-        		   String registeredChestName = r.getChestName(target);
+        		   String registeredChestName = cr.getChestName(target);
         		   action = () -> {
-        			   player.sendMessage(r.deleteChest(target, player));
+        			   player.sendMessage(cr.deleteChest(target, player));
         		   };
         		   description = "delete chest " + registeredChestName;
         	   }
@@ -247,7 +247,12 @@ public void onEnable() {
            }
            
            case "listchests", "lc" -> {
-        	   player.sendMessage(r.listChests());
+        	   player.sendMessage(cr.listChests());
+           }
+           
+           case "chesteditor", "ce" -> {
+        	   //under construction
+    		   
            }
            
            case "confirm" -> {
@@ -285,7 +290,7 @@ public void onEnable() {
    
    //Getters!
    public DataFile getDataFile() { return df; }
-   public Register getRegister() { return r; }
+   public LoreRegister getRegister() { return r; }
    public ChestRegister getChestRegister () { return cr; }
    
 }
