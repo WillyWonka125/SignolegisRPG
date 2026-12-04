@@ -32,6 +32,23 @@ public class ChestRegister {
 	
 	private Map<String, RegisteredChest> registeredChests = new HashMap<>();
 
+	// data.yml paths (chests.<key>)
+	private static final String PATH_NAME = "name";
+	private static final String PATH_ATTRIBUTES = "attributes";
+
+	// data.yml paths for attributes (chests.<key>.attributes)
+	private static final String PATH_ACCESS_MODE = "access.mode";
+	private static final String PATH_ACCESS_GROUP = "access.group";
+	private static final String PATH_ACCESS_PERMISSION = "access.permission";
+	private static final String PATH_INTERACTION = "interaction";
+	private static final String PATH_CONTENTS = "contents";
+	private static final String PATH_PROTECTED = "protected";
+	private static final String PATH_REFILL_TRIGGER = "refill.trigger";
+	private static final String PATH_REFILL_TIMER_RESET_MODE = "refill.timer_reset_mode";
+	private static final String PATH_REFILL_COUNT = "refill.count";
+	private static final String PATH_REFILL_TIMER = "refill.timer";
+	private static final String PATH_REFILL_QUEST = "refill.quest";
+
 	public ChestRegister(Signolegis signolegis, DataFile datafile) {
 		this.si = signolegis;
 		this.df = datafile;
@@ -65,47 +82,108 @@ public class ChestRegister {
 	}
 	
 	public RegisteredChest loadChest(String key, ConfigurationSection section) {
-		if (!section.isSet("name")) {
+		if (!section.isSet(PATH_NAME)) {
 			si.getLogger().log(Level.WARNING, "Chest with key " + key + " is registered without a name.");
 		}
-		RegisteredChest loadedChest = new RegisteredChest(key, section.getString("name", "unnamed"));
-		ConfigurationSection attributesSection = section.getConfigurationSection("attributes");
+		RegisteredChest loadedChest = new RegisteredChest(key, section.getString(PATH_NAME, "unnamed"));
+		ConfigurationSection attributesSection = section.getConfigurationSection(PATH_ATTRIBUTES);
 		if (attributesSection != null) {
-			loadedChest.setAccessMode(parseEnum(attributesSection.getString("access.mode"), AccessMode.class, loadedChest.getAccessMode(), key, "access.mode"));
-			loadedChest.setInteractionMode(parseEnum(attributesSection.getString("interaction"), InteractionMode.class, loadedChest.getInteractionMode(), key, "interaction"));
-			loadedChest.setContents(parseEnum(attributesSection.getString("contents"), Contents.class, loadedChest.getContents(), key, "contents"));
-			loadedChest.setRefillTrigger(parseEnum(attributesSection.getString("refill.trigger"), RefillTrigger.class, loadedChest.getRefillTrigger(), key, "refill.trigger"));
-			loadedChest.setTimerResetMode(parseEnum(attributesSection.getString("refill.timer_reset_mode"), TimerResetMode.class, loadedChest.getTimerResetMode(), key, "refill.timer_reset_mode"));
+			loadedChest.setAccessMode(parseEnum(attributesSection.getString(PATH_ACCESS_MODE), AccessMode.class, loadedChest.getAccessMode(), key, PATH_ACCESS_MODE));
+			loadedChest.setInteractionMode(parseEnum(attributesSection.getString(PATH_INTERACTION), InteractionMode.class, loadedChest.getInteractionMode(), key, PATH_INTERACTION));
+			loadedChest.setContents(parseEnum(attributesSection.getString(PATH_CONTENTS), Contents.class, loadedChest.getContents(), key, PATH_CONTENTS));
+			loadedChest.setRefillTrigger(parseEnum(attributesSection.getString(PATH_REFILL_TRIGGER), RefillTrigger.class, loadedChest.getRefillTrigger(), key, PATH_REFILL_TRIGGER));
+			loadedChest.setTimerResetMode(parseEnum(attributesSection.getString(PATH_REFILL_TIMER_RESET_MODE), TimerResetMode.class, loadedChest.getTimerResetMode(), key, PATH_REFILL_TIMER_RESET_MODE));
 
-			loadedChest.setProtection(attributesSection.getBoolean("protected", loadedChest.isProtected()));
-			loadedChest.setGroupAccessName(attributesSection.getString("access.group", loadedChest.getGroupAccessName()));
-			loadedChest.setPermissionAccessName(attributesSection.getString("access.permission", loadedChest.getPermissionAccessName()));
-			loadedChest.setRefillCount(attributesSection.getInt("refill.count", loadedChest.getRefillCount()));
-			loadedChest.setRefillTimer(attributesSection.getInt("refill.timer", loadedChest.getRefillTimer()));
-			loadedChest.setQuestId(attributesSection.getString("refill.quest"));	
+			loadedChest.setProtection(attributesSection.getBoolean(PATH_PROTECTED, loadedChest.isProtected()));
+			loadedChest.setGroupAccessName(attributesSection.getString(PATH_ACCESS_GROUP, loadedChest.getGroupAccessName()));
+			loadedChest.setPermissionAccessName(attributesSection.getString(PATH_ACCESS_PERMISSION, loadedChest.getPermissionAccessName()));
+			loadedChest.setRefillCount(attributesSection.getInt(PATH_REFILL_COUNT, loadedChest.getRefillCount()));
+			loadedChest.setRefillTimer(attributesSection.getInt(PATH_REFILL_TIMER, loadedChest.getRefillTimer()));
+			loadedChest.setQuestId(attributesSection.getString(PATH_REFILL_QUEST));	
 
 			//Warn if we have to rely on a fail-safe
-			if (!attributesSection.isString("access.group") && (loadedChest.getAccessMode() == AccessMode.GROUP)) {
+			if (!attributesSection.isString(PATH_ACCESS_GROUP) && (loadedChest.getAccessMode() == AccessMode.GROUP)) {
 				si.getLogger().log(Level.WARNING, "Chest with key " + key + " is set to group access mode, but no group is specified.");
 			}
-			if (!attributesSection.isString("access.permission") && loadedChest.getAccessMode() == AccessMode.PERMISSION) {
+			if (!attributesSection.isString(PATH_ACCESS_PERMISSION) && loadedChest.getAccessMode() == AccessMode.PERMISSION) {
 				si.getLogger().log(Level.WARNING, "Chest with key " + key + " is set to permission access mode, but no permission is specified.");
 			}
-			if (!attributesSection.isString("refill.quest") && loadedChest.getRefillTrigger() == RefillTrigger.QUEST) {
+			if (!attributesSection.isString(PATH_REFILL_QUEST) && loadedChest.getRefillTrigger() == RefillTrigger.QUEST) {
 				si.getLogger().log(Level.WARNING, "Chest with key " + key + " is set to quest refill mode, but no quest is specified.");
 			}
 		}
 		return loadedChest;
 	}
+	
+	public void saveChest(RegisteredChest chest) {
+		if (!isRegistered(chest.getKey())) {
+			si.getLogger().log(Level.WARNING, "A method attempted to save an unregistered chest: " + chest.getKey());
+			return;
+		}
+		
+		ConfigurationSection section = df.getData().getConfigurationSection("chests." + chest.getKey());
+		if (section == null) {
+			si.getLogger().log(Level.SEVERE, "A RegisteredChest is in memory but was not found in file: " + chest.getKey());
+			return;
+		}
+		
+		//Set top-level values.
+		section.set(PATH_NAME, chest.getName());
+		
+		//Set attributes
+		ConfigurationSection attributesSection = section.getConfigurationSection(PATH_ATTRIBUTES);
+		if (attributesSection == null) {
+			si.getLogger().log(Level.INFO, "Creating attributes section for chest " + chest.getKey());
+			attributesSection = section.createSection(PATH_ATTRIBUTES);
+		}
+
+		attributesSection.set(PATH_ACCESS_MODE, chest.getAccessMode().name().toLowerCase());
+		attributesSection.set(PATH_INTERACTION, chest.getInteractionMode().name().toLowerCase());
+		attributesSection.set(PATH_CONTENTS, chest.getContents().name().toLowerCase());
+		attributesSection.set(PATH_REFILL_TRIGGER, chest.getRefillTrigger().name().toLowerCase());
+		attributesSection.set(PATH_REFILL_TIMER_RESET_MODE, chest.getTimerResetMode().name().toLowerCase());
+
+		attributesSection.set(PATH_PROTECTED, chest.isProtected());
+		attributesSection.set(PATH_ACCESS_GROUP, chest.getGroupAccessName());
+		attributesSection.set(PATH_ACCESS_PERMISSION, chest.getPermissionAccessName());
+		attributesSection.set(PATH_REFILL_COUNT, chest.getRefillCount());
+		attributesSection.set(PATH_REFILL_TIMER, chest.getRefillTimer());
+		attributesSection.set(PATH_REFILL_QUEST, chest.getQuestId());
+
+		
+		df.saveDataFile();
+	}
 
 	
 	public RegisteredChest getChest(String key) {
 		return registeredChests.get(key);
-		
+	}
+	
+	public RegisteredChest getChest(InventoryHolder holder) {
+		return getChest(findRegisteredKey(holder));
 	}
 	
 	public boolean isRegistered(String key) {
 		return registeredChests.containsKey(key);
+	}
+
+	/**
+	 * Unregisters the chest with this key: removes it from data.yml and reloads the in-memory map.
+	 * Does not touch the world, so it works even if the chest block no longer exists.
+	 * @param key The chest's key (world,x,y,z).
+	 */
+	public void deleteChestByKey(String key) {
+		df.getData().set("chests." + key, null);
+		df.saveDataFile();
+		loadAll();
+	}
+
+	/**
+	 * @param key The chest's key (world,x,y,z).
+	 * @return The number of slots in the chest's saved template (27 = single chest, 54 = double chest), or 0 if none is saved.
+	 */
+	public int getTemplateSize(String key) {
+		return df.getData().getInt("chests." + key + ".template.size", 0);
 	}
 	
 	public String registerChest(Block chest, Player player, String name) {
@@ -160,6 +238,39 @@ public class ChestRegister {
 		df.saveDataFile();
 		loadAll();
 		return ChatColor.GREEN + "Deleted chest " + name;
+	}
+	
+	/**
+	 * Update a chest's registered location (i.e., its registration key)
+	 * @param oldKey The chest's current/old key (world,x,y,z)
+	 * @param newKey The chest's new key (world,x,y,z)
+	 * @return True if the move succeeded. False if the chest could not be moved.
+	 */
+	public boolean moveChest(String oldKey, String newKey) {
+		//Is oldKey registered?
+		if (!isRegistered(oldKey)) {
+			return false;
+		}
+		// Is newKey registered?
+		if (isRegistered(newKey)) {
+			return false;
+		}
+		// Confirm oldKey's config section exists
+		if (!df.getData().isConfigurationSection("chests." + oldKey)) {
+			return false;
+		}
+		// First build the new configuration section
+		ConfigurationSection newSection = df.getData().createSection("chests." + newKey);
+		ConfigurationSection oldSection = df.getData().getConfigurationSection("chests." + oldKey);
+		for (String key : oldSection.getKeys(true)) {
+			if (oldSection.isConfigurationSection(key)) { continue; }
+			newSection.set(key, oldSection.get(key));
+		}
+		//Now delete oldSection :(
+		df.getData().set("chests." + oldKey, null);
+		df.saveDataFile();
+		loadAll();
+		return true;
 	}
 	
 	/**
@@ -223,7 +334,7 @@ public class ChestRegister {
 
 			for (String key : keys) {
 			    ConfigurationSection chest = section.getConfigurationSection(key);
-			    String name = chest.getString("name", "unnamed");
+			    String name = chest.getString(PATH_NAME, "unnamed");
 			    String[] coords = key.split(",");
 			    sb.append("\n").append(name).append(" | ").append(coords[0]).append(" | ")
 			    .append(coords[1]).append(", ")

@@ -6,8 +6,11 @@ import java.util.List;
 import java.util.UUID;
 import java.util.logging.Level;
 
+import io.github.willywonka125.SignolegisRPG.chests.ChestEditorHolder;
 import io.github.willywonka125.SignolegisRPG.chests.ChestRegister;
 import io.github.willywonka125.SignolegisRPG.handlers.ChestHandler;
+import io.github.willywonka125.SignolegisRPG.handlers.ChestProtectionListener;
+import io.github.willywonka125.SignolegisRPG.handlers.MenuListener;
 import io.github.willywonka125.SignolegisRPG.util.PendingCommand;
 import io.github.willywonka125.SignolegisRPG.util.DataFile;
 import io.github.willywonka125.SignolegisRPG.util.GeneralUtil;
@@ -24,12 +27,17 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public class Signolegis extends JavaPlugin  {
 	
-	private ChestHandler ch = null;
+
 	private DataFile df = null;
 	private LoreRegister r = null;
 	private Quests q = null;
 	private GeneralUtil gu = null;
 	private ChestRegister cr = null;
+	
+	// Event Listeners
+	private ChestHandler ch = null;
+	private MenuListener ml = null;
+	private ChestProtectionListener chestProtectionListener = null;
 	
 	// Theme!
 	ChatColor primaryColor = ChatColor.AQUA;
@@ -67,12 +75,16 @@ public void onEnable() {
 		q = new Quests(this);
 		gu = new GeneralUtil(this);
 		ch = new ChestHandler(this);
+		ml = new MenuListener(this);
+		chestProtectionListener = new ChestProtectionListener(this);
 	
 		//Register Commands
 		getCommand("quests").setExecutor(q);
 		getLogger().info("SignolegisRPG is starting");
 		getServer().getPluginManager().registerEvents(ch, this);
 		getServer().getPluginManager().registerEvents(gu, this);
+		getServer().getPluginManager().registerEvents(ml, this);
+		getServer().getPluginManager().registerEvents(chestProtectionListener, this);
 		//getServer().getPluginManager().registerEvents(im, this);
 	   
 	   //Citizens Setup
@@ -114,7 +126,8 @@ public void onEnable() {
 		   primaryColor + "/sg gl,getlore <name>" + secondaryColor + " - Retrieves a registered lore.",
 		   primaryColor + "/sg dl,deletelore <name>" + secondaryColor + " - Deletes a registered lore.",
 		   primaryColor + "/sg rc,registerchest <chestname>" + secondaryColor +" - Register the chest you are looking at.",
-		   primaryColor + "/sg dc,deletechest [name]" + secondaryColor + " - Delete (unregister) the chest you are looking at, or chest [name]."
+		   primaryColor + "/sg dc,deletechest [name]" + secondaryColor + " - Delete (unregister) the chest you are looking at, or chest [name].",
+		   primaryColor + "/sg ce,chesteditor" + secondaryColor + " - Opens the chest edit menu for the chest you're looking at."
    };
    
    
@@ -251,8 +264,18 @@ public void onEnable() {
            }
            
            case "chesteditor", "ce" -> {
-        	   //under construction
-    		   
+        	   Block target = player.getTargetBlock(null, 100);
+    		   if (target.getType() != Material.CHEST && target.getType() != Material.TRAPPED_CHEST) {
+    			   player.sendMessage(ChatColor.RED + "You are not looking at a chest.");
+    			   return true;
+    		   }
+    		   String key = cr.findRegisteredKey(target);
+    		   if (key == null) { 
+    			   player.sendMessage(ChatColor.RED + "This chest is not registered."); 
+    			   return true;
+    			   }
+    		   ChestEditorHolder editMenu = new ChestEditorHolder(cr.getChest(key), cr);
+    		   player.openInventory(editMenu.getInventory());
            }
            
            case "confirm" -> {

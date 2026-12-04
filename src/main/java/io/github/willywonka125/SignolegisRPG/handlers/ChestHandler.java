@@ -1,13 +1,13 @@
 package io.github.willywonka125.SignolegisRPG.handlers;
 
-import io.github.willywonka125.SignolegisRPG.LoreRegister;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.chests.ChestRegister;
 import io.github.willywonka125.SignolegisRPG.chests.RegisteredChest;
-import io.github.willywonka125.SignolegisRPG.util.DataFile;
 
 import java.util.Map;
 
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -37,20 +37,9 @@ public class ChestHandler implements Listener {
 		if (chest == null) {
 			return;
 		}
+		Bukkit.broadcastMessage(ChatColor.BLUE + "Registered chest '" + ChatColor.GOLD + chest.getName() + ChatColor.BLUE + "' was opened!");
+		restoreChestInventory(e.getInventory(), chest.getKey());
 		
-	}
-	
-	@EventHandler
-	public void onBlockBreakEvent(BlockBreakEvent e) {
-		//e.getPlayer().sendMessage("Block broken at " + e.getBlock().getLocation());
-		
-		// If this is a chest...
-//		if (e.getBlock().getState() instanceof Chest || e.getBlock().getState() instanceof DoubleChest) {
-//			//And if it's a registered chest...
-//			//if ()
-//		}
-		
-		return;
 	}
 	
 	
