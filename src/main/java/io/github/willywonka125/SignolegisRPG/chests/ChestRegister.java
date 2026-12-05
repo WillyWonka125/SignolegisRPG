@@ -160,6 +160,9 @@ public class ChestRegister {
 	}
 	
 	public RegisteredChest getChest(InventoryHolder holder) {
+		if (holder instanceof VirtualChestHolder vch) {
+			return getChest(vch.getKey());
+		}
 		return getChest(findRegisteredKey(holder));
 	}
 	
@@ -168,13 +171,15 @@ public class ChestRegister {
 	}
 
 	/**
-	 * Unregisters the chest with this key: removes it from data.yml and reloads the in-memory map.
+	 * Unregisters the chest with this key: removes it from data.yml (and its stored contents from
+	 * chest_state.yml) and reloads the in-memory map.
 	 * Does not touch the world, so it works even if the chest block no longer exists.
 	 * @param key The chest's key (world,x,y,z).
 	 */
 	public void deleteChestByKey(String key) {
 		df.getData().set("chests." + key, null);
 		df.saveDataFile();
+		si.getChestStateFile().deleteChest(key);
 		loadAll();
 	}
 
@@ -215,8 +220,10 @@ public class ChestRegister {
 			return "This chest is not registered.";
 		}
 		
-		df.getData().set("chests." + findRegisteredKey(chest), null);
+		String key = findRegisteredKey(chest);
+		df.getData().set("chests." + key, null);
 		df.saveDataFile();
+		si.getChestStateFile().deleteChest(key);
 		loadAll();
 		
 		return ChatColor.GREEN + "Deleted chest.";
@@ -236,6 +243,7 @@ public class ChestRegister {
 		//There is exactly 1 chest with this name! Delete it.
 		df.getData().set("chests." + keys.get(0), null);
 		df.saveDataFile();
+		si.getChestStateFile().deleteChest(keys.get(0));
 		loadAll();
 		return ChatColor.GREEN + "Deleted chest " + name;
 	}
@@ -269,6 +277,8 @@ public class ChestRegister {
 		//Now delete oldSection :(
 		df.getData().set("chests." + oldKey, null);
 		df.saveDataFile();
+		// Stored per-player/per-group contents follow the chest to its new key.
+		si.getChestStateFile().moveChest(oldKey, newKey);
 		loadAll();
 		return true;
 	}

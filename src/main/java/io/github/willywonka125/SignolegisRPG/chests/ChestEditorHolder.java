@@ -4,29 +4,34 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.util.Menu;
 
 public class ChestEditorHolder implements Menu {
 
+	private final Signolegis si;
 	private final ChestRegister cr;
 	private final RegisteredChest chest;
 	private final Inventory inv;
-	
-	public ChestEditorHolder(RegisteredChest registeredChest, ChestRegister cr) {
+
+	public ChestEditorHolder(Signolegis instance, RegisteredChest registeredChest) {
+		this.si = instance;
+		this.cr = si.getChestRegister();
 		this.chest = registeredChest;
 		this.inv = Bukkit.createInventory(this, 27, "Edit: " + chest.getName());
-		this.cr = cr;
 		drawMenu();
 	}
-	
+
 	@Override
-	public void handleClick(int slot, ClickType click) {
+	public void handleClick(HumanEntity who, int slot, ClickType click) {
 		switch (slot) {
 		case ACCESS_MODE_SLOT -> {
 			chest.setAccessMode(cycle(chest.getAccessMode(), click.isRightClick()));
@@ -41,7 +46,14 @@ public class ChestEditorHolder implements Menu {
 		}
 
 		case CONTENTS_SLOT -> {
-			chest.setContents(cycle(chest.getContents(), click.isRightClick()));
+			Contents next = cycle(chest.getContents(), click.isRightClick());
+			// Switching to SHARED throws away stored per-player/per-group contents: ask first.
+			if (next == Contents.SHARED && chest.getContents() != Contents.SHARED
+					&& si.getChestStateFile().hasState(chest.getKey())) {
+				confirmSwitchToShared(who);
+				return; // nothing changes until /sg confirm
+			}
+			chest.setContents(next);
 		}
 
 		case REFILL_TRIGGER_SLOT -> {
@@ -57,6 +69,31 @@ public class ChestEditorHolder implements Menu {
 		drawMenu();
 	}
 	
+	/**
+	 * Closes the menu and queues "switch to SHARED + delete stored contents" behind /sg confirm.
+	 * @param who The player who clicked.
+	 */
+	private void confirmSwitchToShared(HumanEntity who) {
+		String key = chest.getKey();
+		String name = chest.getName();
+		Runnable action = () -> {
+			// Look the chest up again: it may have been reloaded or unregistered since the click.
+			RegisteredChest current = cr.getChest(key);
+			if (current == null) {
+				who.sendMessage(ChatColor.RED + "Chest '" + name + "' is no longer registered.");
+				return;
+			}
+			current.setContents(Contents.SHARED);
+			cr.saveChest(current);
+			si.getChestStateFile().deleteChest(key);
+			who.sendMessage(ChatColor.GREEN + "Chest '" + name + "' is now SHARED. Its stored contents were deleted.");
+		};
+		// Closing an inventory inside its own click event is unreliable: do it next tick.
+		Bukkit.getScheduler().runTask(si, () -> who.closeInventory());
+		si.queueConfirm(who, action, "switch chest " + name + " to SHARED",
+				"Switching '" + name + "' to SHARED deletes every player's and group's stored contents for this chest. This cannot be undone.");
+	}
+
 	private void drawMenu() {
 		inv.setItem(ACCESS_MODE_SLOT, makeItem(ACCESS_MODE_ICON, "Access Mode", chest.getAccessMode().toString()));
 		inv.setItem(INTERACTION_MODE_SLOT, makeItem(INTERACTION_MODE_ICON, "Interaction Mode", chest.getInteractionMode().toString()));

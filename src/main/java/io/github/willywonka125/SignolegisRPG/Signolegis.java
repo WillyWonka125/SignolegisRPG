@@ -14,6 +14,7 @@ import io.github.willywonka125.SignolegisRPG.handlers.ChestInteractionListener;
 import io.github.willywonka125.SignolegisRPG.handlers.ChestProtectionListener;
 import io.github.willywonka125.SignolegisRPG.handlers.MenuListener;
 import io.github.willywonka125.SignolegisRPG.util.PendingCommand;
+import io.github.willywonka125.SignolegisRPG.util.ChestStateFile;
 import io.github.willywonka125.SignolegisRPG.util.DataFile;
 import io.github.willywonka125.SignolegisRPG.util.GeneralUtil;
 import io.github.willywonka125.SignolegisRPG.util.QuestNPC;
@@ -23,6 +24,7 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -31,6 +33,7 @@ public class Signolegis extends JavaPlugin  {
 	
 
 	private DataFile df = null;
+	private ChestStateFile csf = null;
 	private LoreRegister r = null;
 	private Quests q = null;
 	private GeneralUtil gu = null;
@@ -68,6 +71,10 @@ public void onEnable() {
 		//Setup the DataFile next, so constructors can access it.
 		df = new DataFile(this);
 		df.saveDefaultData();
+	
+		// Setup ChestStateFile next, so constructors can access it.
+		csf = new ChestStateFile(this);
+		csf.reload();
 		
 		//Setup config.yml sections if they are not already present.
 		if (!getConfig().isConfigurationSection("menus")) { getConfig().createSection("menus"); };
@@ -107,6 +114,7 @@ public void onEnable() {
    public void onDisable() {
 	   this.saveConfig(); //I think this makes the plugin unable to accept config changes made while running
 	   df.saveDataFile();
+	   ch.saveOpenInventories();
 	   getLogger().info("Config changes made while the server is running will not be accepted.");
 	   getLogger().info("However, you may do /sg reload to bypass this.");
    }
@@ -282,7 +290,7 @@ public void onEnable() {
     			   player.sendMessage(ChatColor.RED + "This chest is not registered."); 
     			   return true;
     			   }
-    		   ChestEditorHolder editMenu = new ChestEditorHolder(cr.getChest(key), cr);
+    		   ChestEditorHolder editMenu = new ChestEditorHolder(this, cr.getChest(key));
     		   player.openInventory(editMenu.getInventory());
            }
            
@@ -319,9 +327,28 @@ public void onEnable() {
        return true;
    }
    
+   /**
+    * Queues an action that runs when the player types /sg confirm (for actions outside onCommand, e.g. menus).
+    * Replaces any action the player already had queued.
+    * @param player The player who must confirm.
+    * @param action What to do on confirm.
+    * @param description Short description, shown on confirm (e.g. "switch chest X to SHARED").
+    * @param warning Warning shown now, before the "To confirm" line.
+    */
+   public void queueConfirm(HumanEntity player, Runnable action, String description, String warning) {
+	   PendingCommand pcmd = pendingCommands.put(player.getUniqueId(),
+			   new PendingCommand(player.getUniqueId(), System.currentTimeMillis(), action, description));
+	   if (pcmd != null) {
+		   player.sendMessage(primaryColor + "Previous action " + secondaryColor + pcmd.getDescription() + primaryColor + " was replaced.");
+	   }
+	   player.sendMessage(ChatColor.RED + warning);
+	   player.sendMessage(ChatColor.RED + "To confirm, run /sg confirm.");
+   }
+
    //Getters!
    public DataFile getDataFile() { return df; }
    public LoreRegister getRegister() { return r; }
    public ChestRegister getChestRegister () { return cr; }
+   public ChestStateFile getChestStateFile () { return csf; }
    
 }
