@@ -8,6 +8,7 @@ import java.util.logging.Level;
 
 import io.github.willywonka125.SignolegisRPG.chests.ChestEditorHolder;
 import io.github.willywonka125.SignolegisRPG.chests.ChestRegister;
+import io.github.willywonka125.SignolegisRPG.handlers.ChestAccessListener;
 import io.github.willywonka125.SignolegisRPG.handlers.ChestHandler;
 import io.github.willywonka125.SignolegisRPG.handlers.ChestInteractionListener;
 import io.github.willywonka125.SignolegisRPG.handlers.ChestProtectionListener;
@@ -40,6 +41,7 @@ public class Signolegis extends JavaPlugin  {
 	private MenuListener ml = null;
 	private ChestProtectionListener chestProtectionListener = null;
 	private ChestInteractionListener chestInteractionListener = null;
+	private ChestAccessListener chestAccessListener = null;
 	
 	// Theme!
 	ChatColor primaryColor = ChatColor.AQUA;
@@ -80,6 +82,7 @@ public void onEnable() {
 		ml = new MenuListener(this);
 		chestProtectionListener = new ChestProtectionListener(this);
 		chestInteractionListener = new ChestInteractionListener(this);
+		chestAccessListener = new ChestAccessListener(this);
 	
 		//Register Commands
 		getCommand("quests").setExecutor(q);
@@ -89,6 +92,7 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(ml, this);
 		getServer().getPluginManager().registerEvents(chestProtectionListener, this);
 		getServer().getPluginManager().registerEvents(chestInteractionListener, this);
+		getServer().getPluginManager().registerEvents(chestAccessListener, this);
 		//getServer().getPluginManager().registerEvents(im, this);
 	   
 	   //Citizens Setup

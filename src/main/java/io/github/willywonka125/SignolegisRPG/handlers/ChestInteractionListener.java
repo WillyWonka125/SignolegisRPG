@@ -2,6 +2,7 @@ package io.github.willywonka125.SignolegisRPG.handlers;
 
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 
@@ -33,12 +34,21 @@ public class ChestInteractionListener implements Listener {
 		
 		// Is chest open only?
 		if (chest.getInteractionMode() == InteractionMode.OPEN) {
-			e.setCancelled(true);
+			//Is player interacting with the chest? If so, cancel.
+			e.setCancelled(isTake(e) || isPut(e));
+		}
+
+		// Is chest TAKE?
+		if (chest.getInteractionMode() == InteractionMode.TAKE) {
+			e.setCancelled(isPut(e));
+		}
+
+		// Is chest PUT?
+		if (chest.getInteractionMode() == InteractionMode.PUT) {
+			e.setCancelled(isTake(e));
 		}
 		
-		//TODO: Group and permissions checks & allow interaction
-		
-		return;
+		// If it's TAKE_AND_PUT there are no restrictions to enforce.
 	}
 	
 	@EventHandler (ignoreCancelled = true)
@@ -53,9 +63,77 @@ public class ChestInteractionListener implements Listener {
 			e.setCancelled(true);
 		}
 		
-		//TODO: Take and Put checks next
+		//Is chest TAKE? Note, drag events only ever place items.
+		if (chest.getInteractionMode() == InteractionMode.TAKE) {
+			for (int i : e.getRawSlots()) {
+				if (i < e.getView().getTopInventory().getSize()) {
+					e.setCancelled(true);
+				}
+			}
+		}
+		// If chest is PUT or TAKE_AND_PUT, we don't care since PUT is allowed.
+	}
+	
+	private boolean isTake(InventoryClickEvent ice) {
+		//Is action in the chest?
+		boolean inChest = ice.getRawSlot() < ice.getView().getTopInventory().getSize();
+		InventoryAction iceAction = ice.getAction();
+		switch (iceAction) {
+		case PICKUP_ALL, PICKUP_HALF, PICKUP_ONE, PICKUP_SOME -> {
+			return inChest;
+		}
+		case MOVE_TO_OTHER_INVENTORY -> {
+			return inChest;
+		}
+		case DROP_ALL_SLOT, DROP_ONE_SLOT -> {
+			return inChest;
+		}
+		case HOTBAR_SWAP, HOTBAR_MOVE_AND_READD -> {
+			return inChest;
+		}
+		case COLLECT_TO_CURSOR -> {
+			return true;
+		}
+		case SWAP_WITH_CURSOR -> {
+			return inChest;
+		}
+		// Spigot has no bundle actions: bundle clicks arrive as PICKUP_*/PLACE_*/SWAP_WITH_CURSOR,
+		// or as UNKNOWN when Spigot can't classify them. Treat UNKNOWN in the chest as a take (fail-safe).
+		case UNKNOWN -> {
+			return inChest;
+		}
+		default -> {
+			return false;
+		}
+		}
 		
-		return;
+	}
+	
+	private boolean isPut(InventoryClickEvent ice) {
+		boolean inChest = ice.getRawSlot() < ice.getView().getTopInventory().getSize();
+				InventoryAction iceAction = ice.getAction();
+		switch (iceAction) {
+		case PLACE_ALL, PLACE_ONE, PLACE_SOME -> {
+			return inChest;
+		}
+		case SWAP_WITH_CURSOR -> {
+			return inChest;
+		}
+		case HOTBAR_SWAP, HOTBAR_MOVE_AND_READD -> {
+			return inChest;
+		}
+		case MOVE_TO_OTHER_INVENTORY -> {
+			return !inChest;
+		}
+		// Unclassified clicks (e.g. some bundle clicks) in the chest count as a put too (fail-safe).
+		case UNKNOWN -> {
+			return inChest;
+		}
+		default -> {
+			return false;
+		}
+		}
+
 	}
 	
 }
