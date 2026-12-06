@@ -1,0 +1,99 @@
+package io.github.willywonka125.SignolegisRPG.quests;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.bukkit.ChatColor;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
+import io.github.willywonka125.SignolegisRPG.util.Text;
+
+/**
+ * Builds the item icons and hover text shared by the quest menus.
+ */
+final class QuestMenuItems {
+
+	private QuestMenuItems() {
+	}
+
+	/** @return An icon with a name and hover lines. */
+	static ItemStack item(Material material, String name, List<String> lore) {
+		ItemStack item = new ItemStack(material);
+		ItemMeta meta = item.getItemMeta();
+		if (meta != null) {
+			meta.setDisplayName(name);
+			meta.setLore(lore);
+			// Hide vanilla tooltip extras. Not ItemFlag.values(): newer versions include HIDE_LORE, which hides our text.
+			meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_STORED_ENCHANTMENTS,
+					ItemFlag.HIDE_WRITABLE_BOOK_CONTENT);
+			item.setItemMeta(meta);
+		}
+		return item;
+	}
+
+	/** Adds the quest's description (if any), word-wrapped. */
+	static void addDescription(List<String> lore, Quest quest) {
+		String description = Text.color(quest.getDescription());
+		if (description == null || description.isBlank()) {
+			return;
+		}
+		for (String line : wrap(description, 38)) {
+			lore.add(ChatColor.GRAY + line);
+		}
+	}
+
+	/** Adds "Rewards:" and one line per listed reward (rewards without a description are hidden). */
+	static void addRewards(List<String> lore, Quest quest) {
+		List<String> lines = new ArrayList<>();
+		for (Reward reward : quest.getRewards()) {
+			if (reward.getDescription() != null) {
+				lines.add(ChatColor.GREEN + " + " + Text.strip(reward.getDescription()));
+			}
+		}
+		if (!lines.isEmpty()) {
+			lore.add("");
+			lore.add(ChatColor.YELLOW + "Rewards:");
+			lore.addAll(lines);
+		}
+	}
+
+	/** Adds "Stage x/y: ..." and the current stage's objectives with progress. */
+	static void addStage(List<String> lore, QuestManager qm, Player player, Quest quest, ActiveQuest aq) {
+		Stage stage = qm.currentStage(quest, aq);
+		if (stage == null) {
+			return;
+		}
+		lore.add("");
+		lore.add(ChatColor.YELLOW + "Stage " + (aq.getStage() + 1) + "/" + quest.getStages().size() + ": "
+				+ ChatColor.WHITE + Text.strip(stage.getDescription()));
+		for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {
+			lore.add(qm.objectiveLine(player, aq, e.getKey(), e.getValue()));
+		}
+	}
+
+	/** Splits text into lines of at most about maxLength characters, on spaces. */
+	static List<String> wrap(String text, int maxLength) {
+		List<String> lines = new ArrayList<>();
+		StringBuilder line = new StringBuilder();
+		for (String word : text.split(" ")) {
+			if (line.length() > 0 && line.length() + 1 + word.length() > maxLength) {
+				lines.add(line.toString());
+				line.setLength(0);
+			}
+			if (line.length() > 0) {
+				line.append(' ');
+			}
+			line.append(word);
+		}
+		if (line.length() > 0) {
+			lines.add(line.toString());
+		}
+		return lines;
+	}
+}

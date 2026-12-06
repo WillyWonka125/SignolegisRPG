@@ -2,6 +2,7 @@ name: SignolegisRPG
 main: io.github.willywonka125.SignolegisRPG.Signolegis
 version: 0.3
 depend: [Citizens]
+softdepend: [Vault]
 api-version: '1.21'
 commands:
   signo:

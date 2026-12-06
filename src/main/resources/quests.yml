@@ -1,0 +1,123 @@
+# SignolegisRPG quests
+#
+# Each quest:
+#   name, description      Shown in menus (description = hover text in the NPC quest menu).
+#   max_completions        How many times a player can complete it (0 = unlimited). Default 1.
+#   cooldown               Seconds before it can be started again after completing (0 = none). Default 0.
+#   prerequisites          Conditions a player must meet to start the quest. Optional.
+#   stages                 Done in order. A stage is complete when all of its objectives are.
+#     objectives           Keyed by an id (unique within the quest); progress is saved by this id,
+#                          so objectives can be reordered or added without breaking saved progress.
+#   rewards                Given when the last stage is complete.
+#   dialogue               Optional NPC lines: offer, accept, in_progress, complete, after
+#                          (after = talking to the NPC once the quest can't be done again).
+#
+# Quests complete on their own when the last stage is done (no need to return to the NPC,
+# unless the last stage has a TALK/DELIVER objective).
+#
+# Objective types (all accept an optional "description" to replace the generated one):
+#   KILL      { type: KILL, entity: ZOMBIE, amount: 10 }            entity optional (= any mob)
+#   COLLECT   { type: COLLECT, items: [ ... ] }                      have the items (nothing taken)
+#   DELIVER   { type: DELIVER, npc: 12, items: [ ... ] }             right-click the NPC; items taken
+#   TALK      { type: TALK, npc: 12 }                                right-click the NPC
+#   LOCATION  { type: LOCATION, world: world, x: 0, y: 64, z: 0, radius: 3 }
+#   WAIT      { type: WAIT, seconds: 600 }                           counted from the stage's start
+#   LEVEL     { type: LEVEL, level: 10 }
+# Reward types:
+#   XP        { type: XP, amount: 50 }        (add "levels: true" to give levels instead of points)
+#   ITEMS     { type: ITEMS, items: [ ... ] } (anything that doesn't fit is dropped at the player's feet)
+#   COMMAND   { type: COMMAND, command: "say {player} did it", description: "..." }
+#             run from the console; only listed in menus if it has a description
+#   MONEY     { type: MONEY, amount: 100 }    (needs Vault + an economy plugin)
+# Prerequisite (condition) types:
+#   QUEST_COMPLETED { type: QUEST_COMPLETED, quest: <quest id> }
+#   PERMISSION      { type: PERMISSION, permission: "...", description: "..." }
+#   LEVEL           { type: LEVEL, level: 5 }
+#
+# Items (COLLECT, DELIVER, ITEMS reward): material + amount; name/lore are optional
+# (if given, only items with that exact name/lore count). Colors use &-codes.
+#
+# npc = the Citizens NPC id (/npc select, then /npc id). Make an NPC offer a quest with
+# /sg npcquest add <quest id>. Reload this file with /sg quest reload.
+
+quests:
+
+  meet_the_baker:
+    name: "Meet the Baker"
+    description: "Introduce yourself to the town baker."
+    max_completions: 1
+    cooldown: 0
+    stages:
+      - description: "Talk to the baker"
+        objectives:
+          talk_baker: { type: TALK, npc: 12 }
+    rewards:
+      - { type: XP, amount: 10 }
+    dialogue:
+      offer: "Oh, a new face! Come say hello sometime."
+      complete: "Welcome to town, friend."
+
+  bakery_delivery:
+    name: "The Baker's Flour"
+    description: "Help the baker restock."
+    max_completions: 0      # repeatable...
+    cooldown: 86400         # ...once a day
+    prerequisites:
+      - { type: QUEST_COMPLETED, quest: meet_the_baker }
+      - { type: PERMISSION, permission: "signolegis.group.townsfolk", description: "Be one of the townsfolk" }
+    stages:
+      - description: "Gather wheat and clear the field"
+        objectives:
+          gather_wheat:
+            type: COLLECT
+            items:
+              - { material: WHEAT, amount: 16 }
+          clear_field: { type: KILL, entity: ZOMBIE, amount: 10 }
+      - description: "Bring the wheat to the baker"
+        objectives:
+          deliver_wheat:
+            type: DELIVER
+            npc: 12
+            items:
+              - { material: WHEAT, amount: 16 }
+    rewards:
+      - { type: XP, amount: 50 }
+      - type: ITEMS
+        items:
+          - { material: BREAD, amount: 8 }
+          - material: CAKE
+            amount: 1
+            name: "&6Baker's Special"
+            lore: ["&7Still warm."]
+      - { type: COMMAND, command: "say {player} helped the baker!" }
+    dialogue:
+      offer: "The mill's run dry and zombies are trampling my field. Can you help?"
+      accept: "Bless you! Sixteen wheat should do it."
+      in_progress: "Any luck with that wheat?"
+      complete: "Perfect! Here, take some bread, fresh from the oven."
+
+  the_old_mill:
+    name: "&bThe Old Mill"
+    description: "Find out why the mill stopped turning."
+    prerequisites:
+      - { type: LEVEL, level: 5 }
+    stages:
+      - description: "Travel to the old mill"
+        objectives:
+          reach_mill: { type: LOCATION, world: world, x: 120, y: 70, z: -340, radius: 6, description: "Reach the old mill" }
+      - description: "Keep watch until nightfall"
+        objectives:
+          keep_watch: { type: WAIT, seconds: 120, description: "Keep watch" }
+      - description: "Grow stronger, then report back"
+        objectives:
+          get_stronger: { type: LEVEL, level: 10 }
+          report_back: { type: TALK, npc: 12, description: "Report to the baker" }
+    rewards:
+      - { type: XP, amount: 2, levels: true }
+      - { type: COMMAND, command: "give {player} diamond 1", description: "1 Diamond" }
+    dialogue:
+      offer: "The old mill went quiet three days ago. Would you take a look?"
+      accept: "It's up the river, past the birch woods."
+      in_progress: "Anything at the mill?"
+      complete: "Bandits, you say? Thank you for finding out."
+      after: "The mill turns again, thanks to you."

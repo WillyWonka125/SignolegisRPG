@@ -1,83 +1,117 @@
 package io.github.willywonka125.SignolegisRPG;
 
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
-import io.github.willywonka125.SignolegisRPG.util.InventoryManager;
-
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import io.github.willywonka125.SignolegisRPG.quests.Quest;
+import io.github.willywonka125.SignolegisRPG.quests.QuestLogMenu;
+import io.github.willywonka125.SignolegisRPG.quests.QuestManager;
+import io.github.willywonka125.SignolegisRPG.util.Text;
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.TextComponent;
+
+/**
+ * /quests - the player's quest command.
+ * <ul>
+ * <li>/quests - open the quest log</li>
+ * <li>/quests accept &lt;id&gt; - accept a quest an NPC just offered (the [Accept] button runs this)</li>
+ * <li>/quests abandon &lt;id&gt; - abandon a quest (asks to confirm)</li>
+ * </ul>
+ */
 public class Quests implements CommandExecutor {
-	
-	Signolegis si = null;
-	InventoryManager im;;
-	
+
+	private final Signolegis si;
+
 	ChatColor primaryColor;
 	ChatColor secondaryColor;
-	ChatColor notYetColor;
-	
+
 	public Quests (Signolegis instance) {
 		si = instance;
-		im = new InventoryManager(this);
-		
 		primaryColor = si.primaryColor;
 		secondaryColor = si.secondaryColor;
-		notYetColor = si.notYetColor;
 	}
-	
-	private Set<UUID> inCreateMode = new HashSet<UUID>();
-	
-	   public String[] help = {
-			   primaryColor + "/quests " + secondaryColor + " - Opens the main questing menu."
-	   };
 
- public boolean onCommand(CommandSender sender, Command cmd, String commandLabel, String[] args) {
-     if (!(sender instanceof Player player)) {
-         sender.sendMessage("The Signolegis plugin can only be used by players.");
-         return true;
-     }
-	 
-     // Empty args, "help", "?" and unknown subcommands all fall through to default
-     String sub = args.length > 0 ? args[0].toLowerCase() : "";
-     
-     switch (sub) {
-	     case "create", "c" -> {
-	    	 //First check for permission
-	    	 if (!player.hasPermission("quests.create")) {
-	    		 player.sendMessage(ChatColor.RED + "You do not have permission to create quests.");
-	    		 return true;
-	    	 }
-	    	 
-	    	 //Does player want to exit create mode?
-	    	 //Consider making this a switch/case in the future, if needed
-	    	 if (args.length > 1) {
-	    		 if (args[1].equalsIgnoreCase("exit")) {
-	    			 inCreateMode.remove(player.getUniqueId());
-	    			 player.sendMessage(ChatColor.GREEN + "Exited Quest Creation mode.");
-	    			 return true;
-	    		 }
-	    	 }
-	    	 
-	    	 // Now check if player is already in create mode
-	    	 if (inCreateMode.contains(player.getUniqueId())) { 
-	    		 player.sendMessage(ChatColor.RED + "You are already in Quest Creation mode. Use /quest exit to leave Quest Creation mode.");
-	    		 return true;
-	    	 } else {
-	    		 //Add them to create mode
-	    		 inCreateMode.add(player.getUniqueId());
-	    		 //TODO: Implement quest creation.
-	    	 }
-	    	 
-	     }
-	     default -> player.openInventory(im.buildQuestMenu(player));
-     
-     }
-     
-	 return true;
- }
+	private String[] help() {
+		return new String[] {
+				primaryColor + "/quests" + secondaryColor + " - Opens your quest log.",
+				primaryColor + "/quests track <quest id>" + secondaryColor + " - Shows a quest on your screen.",
+				primaryColor + "/quests hud" + secondaryColor + " - Turns the on-screen quest display on/off.",
+				primaryColor + "/quests abandon <quest id>" + secondaryColor + " - Abandons a quest (progress is lost)."
+		};
+	}
+
+	@Override
+	public boolean onCommand(CommandSender sender, Command cmd, String commandLabel, String[] args) {
+		if (!(sender instanceof Player player)) {
+			sender.sendMessage("The Signolegis plugin can only be used by players.");
+			return true;
+		}
+		QuestManager qm = si.getQuestManager();
+		String sub = args.length > 0 ? args[0].toLowerCase() : "";
+
+		switch (sub) {
+		case "" -> player.openInventory(new QuestLogMenu(si, player).getInventory());
+
+		case "track" -> {
+			if (args.length < 2) {
+				player.sendMessage(ChatColor.RED + "Usage: /quests track <quest id>  (or left-click it in /quests)");
+				return true;
+			}
+			if (!qm.track(player, args[1])) {
+				player.sendMessage(ChatColor.RED + "You are not on a quest with id '" + args[1] + "'.");
+			}
+		}
+
+		case "hud" -> {
+			boolean on = !qm.getData(player).isHudEnabled();
+			qm.getData(player).setHudEnabled(on);
+			qm.getHud().update(player);
+			player.sendMessage(on ? ChatColor.GREEN + "Quest display on." : ChatColor.YELLOW + "Quest display off. /quests hud to turn it back on.");
+		}
+
+		case "accept" -> {
+			if (args.length < 2) {
+				player.sendMessage(ChatColor.RED + "Usage: /quests accept <quest id>");
+				return true;
+			}
+			Quest quest = si.getQuestRegister().getQuest(args[1]);
+			// Only quests an NPC actually offered can be accepted this way.
+			Integer npcId = quest == null ? null : qm.getOfferNpc(player, quest.getId());
+			if (npcId == null) {
+				player.sendMessage(ChatColor.RED + "That quest hasn't been offered to you (or the offer expired). Talk to the NPC again.");
+				return true;
+			}
+			qm.start(player, quest, npcId, false);
+		}
+
+		case "abandon" -> {
+			if (args.length < 2) {
+				player.sendMessage(ChatColor.RED + "Usage: /quests abandon <quest id>");
+				return true;
+			}
+			String questId = args[1];
+			if (!qm.getData(player).isActive(questId)) {
+				player.sendMessage(ChatColor.RED + "You are not on a quest with id '" + questId + "'.");
+				return true;
+			}
+			if (args.length >= 3 && args[2].equalsIgnoreCase("confirm")) {
+				qm.abandon(player, questId);
+				return true;
+			}
+			Quest quest = si.getQuestRegister().getQuest(questId);
+			String name = quest != null ? Text.color(quest.getName()) : questId;
+			TextComponent confirm = new TextComponent(ChatColor.RED + "" + ChatColor.BOLD + "[Click to abandon]");
+			confirm.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/quests abandon " + questId + " confirm"));
+			player.sendMessage(ChatColor.RED + "Abandon " + name + ChatColor.RED + "? All progress will be lost.");
+			player.spigot().sendMessage(confirm);
+		}
+
+		default -> player.sendMessage(help());
+		}
+		return true;
+	}
 
 }

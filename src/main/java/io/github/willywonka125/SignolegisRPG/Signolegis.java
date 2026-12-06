@@ -13,6 +13,11 @@ import io.github.willywonka125.SignolegisRPG.handlers.ChestHandler;
 import io.github.willywonka125.SignolegisRPG.handlers.ChestInteractionListener;
 import io.github.willywonka125.SignolegisRPG.handlers.ChestProtectionListener;
 import io.github.willywonka125.SignolegisRPG.handlers.MenuListener;
+import io.github.willywonka125.SignolegisRPG.handlers.QuestListener;
+import io.github.willywonka125.SignolegisRPG.handlers.QuestNPCListener;
+import io.github.willywonka125.SignolegisRPG.quests.QuestAdminCommand;
+import io.github.willywonka125.SignolegisRPG.quests.QuestManager;
+import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
 import io.github.willywonka125.SignolegisRPG.util.PendingCommand;
 import io.github.willywonka125.SignolegisRPG.util.ChestStateFile;
 import io.github.willywonka125.SignolegisRPG.util.DataFile;
@@ -38,14 +43,19 @@ public class Signolegis extends JavaPlugin  {
 	private Quests q = null;
 	private GeneralUtil gu = null;
 	private ChestRegister cr = null;
-	
+	private QuestRegister qr = null;
+	private QuestManager qm = null;
+	private QuestAdminCommand questAdmin = null;
+
 	// Event Listeners
 	private ChestHandler ch = null;
 	private MenuListener ml = null;
 	private ChestProtectionListener chestProtectionListener = null;
 	private ChestInteractionListener chestInteractionListener = null;
 	private ChestAccessListener chestAccessListener = null;
-	
+	private QuestListener questListener = null;
+	private QuestNPCListener questNPCListener = null;
+
 	// Theme!
 	ChatColor primaryColor = ChatColor.AQUA;
 	ChatColor secondaryColor = ChatColor.GREEN;
@@ -83,6 +93,13 @@ public void onEnable() {
 		// Costructors
 		cr = new ChestRegister(this, df);
 		r = new LoreRegister(this, df);
+		// Quests: register (quests.yml) first, then the manager, then everything that uses them.
+		qr = new QuestRegister(this);
+		qr.loadAll();
+		qm = new QuestManager(this);
+		questAdmin = new QuestAdminCommand(this);
+		questListener = new QuestListener(this);
+		questNPCListener = new QuestNPCListener(this);
 		q = new Quests(this);
 		gu = new GeneralUtil(this);
 		ch = new ChestHandler(this);
@@ -100,6 +117,8 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(chestProtectionListener, this);
 		getServer().getPluginManager().registerEvents(chestInteractionListener, this);
 		getServer().getPluginManager().registerEvents(chestAccessListener, this);
+		getServer().getPluginManager().registerEvents(questListener, this);
+		getServer().getPluginManager().registerEvents(questNPCListener, this);
 		//getServer().getPluginManager().registerEvents(im, this);
 	   
 	   //Citizens Setup
@@ -107,6 +126,9 @@ public void onEnable() {
 	   
 	   //Load chests
 	   cr.loadAll();
+
+	   // Quest progress for online players (after /reload) + live-objective and autosave tasks
+	   qm.start();
 	   
 	   getLogger().info("SignolegisRPG has started.");
    }
@@ -115,6 +137,7 @@ public void onEnable() {
 	   this.saveConfig(); //I think this makes the plugin unable to accept config changes made while running
 	   df.saveDataFile();
 	   ch.saveOpenInventories();
+	   if (qm != null) qm.shutdown();
 	   getLogger().info("Config changes made while the server is running will not be accepted.");
 	   getLogger().info("However, you may do /sg reload to bypass this.");
    }
@@ -143,7 +166,9 @@ public void onEnable() {
 		   primaryColor + "/sg dl,deletelore <name>" + secondaryColor + " - Deletes a registered lore.",
 		   primaryColor + "/sg rc,registerchest <chestname>" + secondaryColor +" - Register the chest you are looking at.",
 		   primaryColor + "/sg dc,deletechest [name]" + secondaryColor + " - Delete (unregister) the chest you are looking at, or chest [name].",
-		   primaryColor + "/sg ce,chesteditor" + secondaryColor + " - Opens the chest edit menu for the chest you're looking at."
+		   primaryColor + "/sg ce,chesteditor" + secondaryColor + " - Opens the chest edit menu for the chest you're looking at.",
+		   primaryColor + "/sg quest" + secondaryColor + " - Quest admin: reload, list, start, reset.",
+		   primaryColor + "/sg nq,npcquest" + secondaryColor + " - Quests offered by the selected NPC: add, remove, list."
    };
    
    
@@ -294,6 +319,10 @@ public void onEnable() {
     		   player.openInventory(editMenu.getInventory());
            }
            
+           case "quest" -> questAdmin.handleQuest(player, args);
+
+           case "npcquest", "nq" -> questAdmin.handleNpcQuest(player, args);
+
            case "confirm" -> {
         	   
         	   //Get the PendingCommand and remove it in one line!.
@@ -350,5 +379,7 @@ public void onEnable() {
    public LoreRegister getRegister() { return r; }
    public ChestRegister getChestRegister () { return cr; }
    public ChestStateFile getChestStateFile () { return csf; }
+   public QuestRegister getQuestRegister () { return qr; }
+   public QuestManager getQuestManager () { return qm; }
    
 }

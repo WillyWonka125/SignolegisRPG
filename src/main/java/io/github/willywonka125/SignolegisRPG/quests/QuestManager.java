@@ -1,0 +1,436 @@
+package io.github.willywonka125.SignolegisRPG.quests;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.ToIntFunction;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
+
+import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
+import io.github.willywonka125.SignolegisRPG.quests.progress.PlayerQuestData;
+import io.github.willywonka125.SignolegisRPG.quests.progress.QuestProgressStore;
+import io.github.willywonka125.SignolegisRPG.util.Text;
+import net.md_5.bungee.api.ChatMessageType;
+import net.md_5.bungee.api.chat.TextComponent;
+
+/**
+ * The quest rules: starting, progress, stages, completion, rewards, abandoning.
+ * Listeners report what happened (a kill, an NPC click...) and this class decides what it means.
+ * Everything here runs on the main server thread.
+ */
+public class QuestManager {
+
+	/** How long a quest offered in chat can be accepted with /quests accept. */
+	private static final long OFFER_TIMEOUT_MS = 2 * 60 * 1000;
+
+	private final Signolegis si;
+	private final QuestRegister qr;
+	private final QuestProgressStore store;
+	private final QuestHud hud;
+	/** Quests offered in chat (NPC with one quest): player -> quest id -> giver NPC id. */
+	private final Map<UUID, Map<String, Offer>> offers = new HashMap<>();
+
+	private record Offer(int npcId, long time) {
+	}
+
+	public QuestManager(Signolegis instance) {
+		si = instance;
+		qr = si.getQuestRegister();
+		store = new QuestProgressStore(si);
+		hud = new QuestHud(si, this);
+	}
+
+	/** @return The boss bar / sidebar display. */
+	public QuestHud getHud() {
+		return hud;
+	}
+
+	// -- Lifecycle ----------------------------------
+
+	/** Loads online players (after /reload) and starts the repeating tasks. Call once from onEnable. */
+	public void start() {
+		for (Player p : Bukkit.getOnlinePlayers()) {
+			onJoin(p);
+		}
+		// Live objectives (COLLECT, LEVEL, WAIT) change without a handy event: check them every second.
+		Bukkit.getScheduler().runTaskTimer(si, () -> {
+			for (Player p : Bukkit.getOnlinePlayers()) {
+				checkLive(p);
+			}
+		}, 20L, 20L);
+		// Autosave changed progress every 5 minutes (kills etc. aren't saved one by one).
+		Bukkit.getScheduler().runTaskTimer(si, store::saveDirty, 6000L, 6000L);
+	}
+
+	/** Saves everyone and removes the HUD. Call from onDisable. */
+	public void shutdown() {
+		hud.removeAll();
+		store.saveAll();
+	}
+
+	public void onJoin(Player player) {
+		validate(player);
+		// Live objectives may already be met (e.g. levelled up while the quest was edited).
+		Bukkit.getScheduler().runTask(si, () -> checkLive(player));
+	}
+
+	/** Call after quests.yml is reloaded: fixes everyone online whose stage no longer exists. */
+	public void validateAll() {
+		for (Player p : Bukkit.getOnlinePlayers()) {
+			onJoin(p);
+		}
+	}
+
+	/** Fixes stage numbers that no longer exist (an admin removed stages from quests.yml). */
+	private void validate(Player player) {
+		PlayerQuestData data = getData(player);
+		for (ActiveQuest aq : data.getActive().values()) {
+			Quest quest = qr.getQuest(aq.getQuestId());
+			if (quest != null && aq.getStage() >= quest.getStages().size()) {
+				si.getLogger().warning(player.getName() + " was on stage " + (aq.getStage() + 1) + " of quest '" + quest.getId()
+						+ "', which no longer exists; moved to the last stage.");
+				aq.setStage(quest.getStages().size() - 1, System.currentTimeMillis());
+				data.setDirty(true);
+			}
+		}
+	}
+
+	public void onQuit(Player player) {
+		offers.remove(player.getUniqueId());
+		hud.hide(player);
+		store.unload(player.getUniqueId());
+	}
+
+	/** @return The player's quest data (loaded if needed). */
+	public PlayerQuestData getData(Player player) {
+		return store.get(player.getUniqueId());
+	}
+
+	// -- Starting / abandoning ----------------------
+
+	/**
+	 * @return null if the player may start the quest now, otherwise why not (a message for the player).
+	 */
+	public String whyCannotStart(Player player, Quest quest) {
+		PlayerQuestData data = getData(player);
+		if (data.isActive(quest.getId())) {
+			return "You are already on this quest.";
+		}
+		PlayerQuestData.Completion done = data.getCompletion(quest.getId());
+		if (done != null) {
+			if (quest.getMaxCompletions() > 0 && done.count() >= quest.getMaxCompletions()) {
+				return quest.getMaxCompletions() == 1 ? "You have already completed this quest."
+						: "You have completed this quest the maximum number of times.";
+			}
+			long readyAt = done.last() + quest.getCooldown() * 1000L;
+			long now = System.currentTimeMillis();
+			if (now < readyAt) {
+				return "You can do this quest again in " + Text.formatDuration((readyAt - now + 999) / 1000) + ".";
+			}
+		}
+		for (Condition condition : quest.getPrerequisites()) {
+			if (!condition.test(player)) {
+				return "Requires: " + Text.strip(condition.getDescription());
+			}
+		}
+		return null;
+	}
+
+	/** @return true if the quest can never be started again by this player (completed the maximum number of times). */
+	public boolean isFinishedForGood(Player player, Quest quest) {
+		PlayerQuestData.Completion done = getData(player).getCompletion(quest.getId());
+		return done != null && quest.getMaxCompletions() > 0 && done.count() >= quest.getMaxCompletions();
+	}
+
+	/**
+	 * Starts a quest, if the player may.
+	 * @param giverNpc Citizens id of the NPC who gave it, or -1.
+	 * @param force true to skip the checks (admin command).
+	 * @return true if started.
+	 */
+	public boolean start(Player player, Quest quest, int giverNpc, boolean force) {
+		PlayerQuestData data = getData(player);
+		if (force) {
+			data.removeActive(quest.getId());
+		} else {
+			String reason = whyCannotStart(player, quest);
+			if (reason != null) {
+				player.sendMessage(ChatColor.RED + reason);
+				return false;
+			}
+		}
+		clearOffer(player, quest.getId());
+		long now = System.currentTimeMillis();
+		ActiveQuest aq = new ActiveQuest(quest.getId(), now, giverNpc);
+		data.addActive(aq);
+		data.setTracked(quest.getId()); // a newly started quest becomes the one shown in the HUD
+		store.save(player.getUniqueId());
+
+		player.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "Quest started: " + ChatColor.RESET + ChatColor.YELLOW + Text.color(quest.getName()));
+		sendDialogue(player, quest, aq, "accept");
+		player.playSound(player.getLocation(), Sound.UI_TOAST_IN, 1f, 1f);
+		showStage(player, quest, aq);
+		checkStage(player, quest, aq);
+		hud.update(player);
+		return true;
+	}
+
+	/** Abandons a quest: removes it and all its progress (not counted as completed). @return true if it was active. */
+	public boolean abandon(Player player, String questId) {
+		ActiveQuest removed = getData(player).removeActive(questId);
+		if (removed == null) {
+			return false;
+		}
+		store.save(player.getUniqueId());
+		Quest quest = qr.getQuest(questId);
+		player.sendMessage(ChatColor.RED + "Quest abandoned: " + (quest != null ? Text.color(quest.getName()) : questId));
+		hud.update(player);
+		return true;
+	}
+
+	// -- Offers (quests offered in chat) -------------
+
+	/** Remembers that an NPC offered this quest, so /quests accept &lt;id&gt; can accept it. */
+	public void offer(Player player, Quest quest, int npcId) {
+		offers.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>())
+				.put(quest.getId(), new Offer(npcId, System.currentTimeMillis()));
+	}
+
+	/** @return The NPC id that recently offered this quest to the player, or null if it wasn't offered (or expired). */
+	public Integer getOfferNpc(Player player, String questId) {
+		Map<String, Offer> mine = offers.get(player.getUniqueId());
+		Offer offer = mine == null ? null : mine.get(questId);
+		if (offer == null || System.currentTimeMillis() - offer.time() > OFFER_TIMEOUT_MS) {
+			return null;
+		}
+		return offer.npcId();
+	}
+
+	private void clearOffer(Player player, String questId) {
+		Map<String, Offer> mine = offers.get(player.getUniqueId());
+		if (mine != null) {
+			mine.remove(questId);
+		}
+	}
+
+	// -- Progress -----------------------------------
+
+	/**
+	 * Adds progress to counted objectives of one type in the current stage of every active quest.
+	 * <p>
+	 * Example (a kill): {@code addProgress(p, KillObjective.class, o -> o.matches(type) ? 1 : 0)}.
+	 * The function is only called for objectives that aren't complete yet, so it may have side effects
+	 * (DELIVER takes the items there).
+	 * @return true if any objective progressed.
+	 */
+	public <T extends Objective> boolean addProgress(Player player, Class<T> type, ToIntFunction<T> amount) {
+		PlayerQuestData data = getData(player);
+		if (data.getActive().isEmpty()) {
+			return false;
+		}
+		boolean any = false;
+		// Copy: completing a quest removes it from the map while we loop.
+		for (ActiveQuest aq : new ArrayList<>(data.getActive().values())) {
+			Quest quest = qr.getQuest(aq.getQuestId());
+			Stage stage = currentStage(quest, aq);
+			if (stage == null) {
+				continue;
+			}
+			boolean changed = false;
+			for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {
+				if (!type.isInstance(e.getValue())) {
+					continue;
+				}
+				Objective obj = e.getValue();
+				int current = aq.getProgress(e.getKey());
+				if (current >= obj.getRequired()) {
+					continue;
+				}
+				int add = amount.applyAsInt(type.cast(obj));
+				if (add <= 0) {
+					continue;
+				}
+				int next = Math.min(obj.getRequired(), current + add);
+				aq.setProgress(e.getKey(), next);
+				data.setDirty(true);
+				changed = true;
+				actionBar(player, ChatColor.YELLOW + Text.strip(quest.getName()) + ChatColor.GRAY + " - "
+						+ ChatColor.WHITE + Text.strip(obj.getDescription()) + ChatColor.GRAY + progressSuffix(obj, next));
+			}
+			if (changed) {
+				any = true;
+				checkStage(player, quest, aq);
+			}
+		}
+		if (any) {
+			hud.update(player);
+		}
+		return any;
+	}
+
+	/** Re-checks every active quest's current stage (for live objectives), then refreshes the HUD. */
+	public void checkLive(Player player) {
+		if (!player.isOnline()) {
+			return;
+		}
+		PlayerQuestData data = getData(player);
+		for (ActiveQuest aq : new ArrayList<>(data.getActive().values())) {
+			checkStage(player, qr.getQuest(aq.getQuestId()), aq);
+		}
+		hud.update(player);
+	}
+
+	/**
+	 * Shows a quest in the HUD.
+	 * @return false if the player isn't on that quest.
+	 */
+	public boolean track(Player player, String questId) {
+		PlayerQuestData data = getData(player);
+		if (!data.isActive(questId)) {
+			return false;
+		}
+		data.setTracked(questId);
+		hud.update(player);
+		return true;
+	}
+
+	/**
+	 * @return The player's progress in one objective: live progress for live objectives, else the saved count.
+	 */
+	public int getProgress(Player player, ActiveQuest aq, String objectiveId, Objective obj) {
+		int live = obj.liveProgress(player, aq);
+		if (live >= 0) {
+			return Math.min(live, obj.getRequired());
+		}
+		return aq.getProgress(objectiveId);
+	}
+
+	/** @return The quest's current stage for this progress, or null if the quest/stage doesn't exist. */
+	public Stage currentStage(Quest quest, ActiveQuest aq) {
+		if (quest == null || aq.getStage() < 0 || aq.getStage() >= quest.getStages().size()) {
+			return null;
+		}
+		return quest.getStages().get(aq.getStage());
+	}
+
+	/** If the current stage is complete, moves on (possibly several stages) or completes the quest. */
+	private void checkStage(Player player, Quest quest, ActiveQuest aq) {
+		while (true) {
+			Stage stage = currentStage(quest, aq);
+			if (stage == null) {
+				return;
+			}
+			for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {
+				if (getProgress(player, aq, e.getKey(), e.getValue()) < e.getValue().getRequired()) {
+					return; // not done yet
+				}
+			}
+			if (aq.getStage() + 1 >= quest.getStages().size()) {
+				complete(player, quest, aq);
+				return;
+			}
+			aq.advanceStage(System.currentTimeMillis());
+			getData(player).setDirty(true);
+			store.save(player.getUniqueId()); // milestone: save now, not at the next autosave
+			player.sendMessage(ChatColor.GREEN + "Stage complete!");
+			player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+			showStage(player, quest, aq);
+			// Loop: the new stage's live objectives may already be met.
+		}
+	}
+
+	private void complete(Player player, Quest quest, ActiveQuest aq) {
+		PlayerQuestData data = getData(player);
+		data.removeActive(quest.getId());
+		data.recordCompletion(quest.getId(), System.currentTimeMillis());
+		store.save(player.getUniqueId());
+
+		player.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "Quest complete: " + ChatColor.RESET + ChatColor.YELLOW + Text.color(quest.getName()));
+		sendDialogue(player, quest, aq, "complete");
+		player.sendTitle(ChatColor.GOLD + "Quest Complete", Text.color(quest.getName()), 10, 50, 20);
+		player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+
+		for (Reward reward : quest.getRewards()) {
+			try {
+				reward.give(player);
+				if (reward.getDescription() != null) {
+					player.sendMessage(ChatColor.GREEN + " + " + Text.color(reward.getDescription()));
+				}
+			} catch (RuntimeException ex) {
+				si.getLogger().warning("Quest '" + quest.getId() + "': a reward failed for " + player.getName() + ": " + ex);
+			}
+		}
+	}
+
+	// -- Admin --------------------------------------
+
+	/** Forgets one quest (or all, if questId is null) for a player: active progress and completions. */
+	public void reset(Player player, String questId) {
+		PlayerQuestData data = getData(player);
+		if (questId == null) {
+			data.resetAll();
+		} else {
+			data.reset(questId);
+		}
+		store.save(player.getUniqueId());
+		hud.update(player);
+	}
+
+	// -- Messages -----------------------------------
+
+	/** Lists the current stage and its objectives in chat. */
+	public void showStage(Player player, Quest quest, ActiveQuest aq) {
+		Stage stage = currentStage(quest, aq);
+		if (stage == null) {
+			return;
+		}
+		player.sendMessage(ChatColor.YELLOW + "Stage " + (aq.getStage() + 1) + "/" + quest.getStages().size() + ": "
+				+ ChatColor.WHITE + Text.color(stage.getDescription()));
+		for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {
+			player.sendMessage(objectiveLine(player, aq, e.getKey(), e.getValue()));
+		}
+	}
+
+	/** @return e.g. "  ✔ Kill Zombie x10" (green, done) or "  • Collect 16 Wheat (4/16)" / "  • Keep watch (1m 52s left)" (gray). */
+	public String objectiveLine(Player player, ActiveQuest aq, String objectiveId, Objective obj) {
+		int progress = getProgress(player, aq, objectiveId, obj);
+		if (progress >= obj.getRequired()) {
+			return ChatColor.GREEN + "  ✔ " + Text.strip(obj.getDescription());
+		}
+		return ChatColor.GRAY + "  • " + Text.strip(obj.getDescription()) + progressSuffix(obj, progress);
+	}
+
+	/** @return " (4/10)", " (1m 52s left)", or "" - the objective's own progress format in brackets. */
+	public static String progressSuffix(Objective obj, int progress) {
+		String text = obj.formatProgress(progress);
+		return text == null || text.isEmpty() ? "" : " (" + text + ")";
+	}
+
+	/**
+	 * Sends a dialogue line from the quest, spoken by the giving NPC if known (else by the quest).
+	 * Does nothing if the quest has no line for this key.
+	 */
+	public void sendDialogue(Player player, Quest quest, ActiveQuest aq, String key) {
+		sendDialogue(player, quest, aq != null ? aq.getGiverNpc() : -1, key);
+	}
+
+	/** Same as above, with the speaking NPC given directly (-1 = none). */
+	public void sendDialogue(Player player, Quest quest, int npcId, String key) {
+		String line = quest.getDialogue(key);
+		if (line == null) {
+			return;
+		}
+		String speaker = npcId >= 0 && Npcs.get(npcId) != null ? Npcs.name(npcId) : Text.strip(quest.getName());
+		player.sendMessage(ChatColor.GOLD + "[" + speaker + "] " + ChatColor.WHITE + Text.color(line));
+	}
+
+	private void actionBar(Player player, String message) {
+		player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(message));
+	}
+}

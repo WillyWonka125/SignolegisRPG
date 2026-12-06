@@ -1,0 +1,146 @@
+package io.github.willywonka125.SignolegisRPG.quests.progress;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.logging.Level;
+
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+
+import io.github.willywonka125.SignolegisRPG.Signolegis;
+
+/**
+ * Loads and saves each player's quest progress in playerdata/&lt;uuid&gt;.yml.
+ * <pre>
+ * active:
+ *   &lt;quest id&gt;:
+ *     started: &lt;millis&gt;
+ *     giver: &lt;npc id or -1&gt;
+ *     stage: 0
+ *     stage_started: &lt;millis&gt;
+ *     progress: { &lt;objective id&gt;: 4 }
+ * completed:
+ *   &lt;quest id&gt;: { count: 1, last: &lt;millis&gt; }
+ * tracked: &lt;quest id shown in the HUD&gt;
+ * hud: true
+ * </pre>
+ * Players are loaded when they join (or when first needed) and saved/unloaded when they quit.
+ */
+public class QuestProgressStore {
+
+	private final Signolegis si;
+	private final File folder;
+	private final Map<UUID, PlayerQuestData> loaded = new HashMap<>();
+
+	public QuestProgressStore(Signolegis instance) {
+		si = instance;
+		folder = new File(si.getDataFolder(), "playerdata");
+	}
+
+	/** @return The player's data, loading it from file first if needed. Never null. */
+	public PlayerQuestData get(UUID uuid) {
+		return loaded.computeIfAbsent(uuid, this::load);
+	}
+
+	private File file(UUID uuid) {
+		return new File(folder, uuid + ".yml");
+	}
+
+	private PlayerQuestData load(UUID uuid) {
+		PlayerQuestData data = new PlayerQuestData();
+		File file = file(uuid);
+		if (!file.exists()) {
+			return data;
+		}
+		YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
+
+		ConfigurationSection active = yml.getConfigurationSection("active");
+		if (active != null) {
+			for (String questId : active.getKeys(false)) {
+				ConfigurationSection s = active.getConfigurationSection(questId);
+				if (s == null) {
+					continue;
+				}
+				ActiveQuest aq = new ActiveQuest(questId, s.getLong("started", System.currentTimeMillis()), s.getInt("giver", -1));
+				aq.setStage(s.getInt("stage", 0), s.getLong("stage_started", aq.getStartedAt()));
+				ConfigurationSection progress = s.getConfigurationSection("progress");
+				if (progress != null) {
+					for (String objectiveId : progress.getKeys(false)) {
+						aq.setProgress(objectiveId, progress.getInt(objectiveId));
+					}
+				}
+				data.addActive(aq);
+			}
+		}
+
+		ConfigurationSection completed = yml.getConfigurationSection("completed");
+		if (completed != null) {
+			for (String questId : completed.getKeys(false)) {
+				data.setCompletion(questId, new PlayerQuestData.Completion(
+						completed.getInt(questId + ".count", 1), completed.getLong(questId + ".last", 0L)));
+			}
+		}
+		data.setTracked(yml.getString("tracked"));
+		data.setHudEnabled(yml.getBoolean("hud", true));
+		data.setDirty(false);
+		return data;
+	}
+
+	/** Saves one player's data if it is loaded (whether or not it changed). */
+	public void save(UUID uuid) {
+		PlayerQuestData data = loaded.get(uuid);
+		if (data == null) {
+			return;
+		}
+		YamlConfiguration yml = new YamlConfiguration();
+		yml.set("tracked", data.getTracked());
+		yml.set("hud", data.isHudEnabled());
+		for (ActiveQuest aq : data.getActive().values()) {
+			String base = "active." + aq.getQuestId();
+			yml.set(base + ".started", aq.getStartedAt());
+			yml.set(base + ".giver", aq.getGiverNpc());
+			yml.set(base + ".stage", aq.getStage());
+			yml.set(base + ".stage_started", aq.getStageStartedAt());
+			for (Map.Entry<String, Integer> p : aq.getAllProgress().entrySet()) {
+				yml.set(base + ".progress." + p.getKey(), p.getValue());
+			}
+		}
+		for (Map.Entry<String, PlayerQuestData.Completion> c : data.getCompleted().entrySet()) {
+			yml.set("completed." + c.getKey() + ".count", c.getValue().count());
+			yml.set("completed." + c.getKey() + ".last", c.getValue().last());
+		}
+		try {
+			folder.mkdirs();
+			yml.save(file(uuid));
+			data.setDirty(false);
+		} catch (IOException ex) {
+			si.getLogger().log(Level.SEVERE, "Could not save quest progress for " + uuid, ex);
+		}
+	}
+
+	/** Saves every loaded player whose data changed since the last save. */
+	public void saveDirty() {
+		for (Map.Entry<UUID, PlayerQuestData> e : loaded.entrySet()) {
+			if (e.getValue().isDirty()) {
+				save(e.getKey());
+			}
+		}
+	}
+
+	/** Saves every loaded player. */
+	public void saveAll() {
+		for (UUID uuid : new ArrayList<>(loaded.keySet())) {
+			save(uuid);
+		}
+	}
+
+	/** Saves the player and forgets them (call when they quit). */
+	public void unload(UUID uuid) {
+		save(uuid);
+		loaded.remove(uuid);
+	}
+}

@@ -1,0 +1,219 @@
+package io.github.willywonka125.SignolegisRPG.quests;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
+import org.bukkit.entity.Player;
+import org.bukkit.scoreboard.Criteria;
+import org.bukkit.scoreboard.DisplaySlot;
+import org.bukkit.scoreboard.Scoreboard;
+
+import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
+import io.github.willywonka125.SignolegisRPG.quests.progress.PlayerQuestData;
+import io.github.willywonka125.SignolegisRPG.util.Text;
+
+/**
+ * The always-visible quest display for the player's tracked quest:
+ * <ul>
+ * <li><b>Boss bar</b>: quest name + the next unfinished objective; the bar fills with the stage's progress.</li>
+ * <li><b>Sidebar scoreboard</b>: quest name, stage, every objective of the stage with progress, other active quests.</li>
+ * </ul>
+ * Each can be turned off server-wide in config.yml (quests.hud.bossbar / quests.hud.scoreboard), and each
+ * player can hide both with /quests hud. The sidebar never replaces another plugin's scoreboard.
+ */
+public class QuestHud {
+
+	private static final int MAX_LINE = 40;
+
+	private final Signolegis si;
+	private final QuestManager qm;
+	private final Map<UUID, BossBar> bars = new HashMap<>();
+	private final Map<UUID, Scoreboard> boards = new HashMap<>();
+	private final Map<UUID, List<String>> shownLines = new HashMap<>();
+
+	public QuestHud(Signolegis instance, QuestManager questManager) {
+		si = instance;
+		qm = questManager;
+	}
+
+	private boolean bossBarEnabled() {
+		return si.getConfig().getBoolean("quests.hud.bossbar", true);
+	}
+
+	private boolean scoreboardEnabled() {
+		return si.getConfig().getBoolean("quests.hud.scoreboard", true);
+	}
+
+	/**
+	 * @return The quest to show: the tracked one if still active, else the most recently started active quest
+	 * (which then becomes the tracked one). Null if the player has no active quest.
+	 */
+	public ActiveQuest getTracked(Player player) {
+		PlayerQuestData data = qm.getData(player);
+		ActiveQuest tracked = data.getTracked() == null ? null : data.getActive(data.getTracked());
+		if (tracked != null && si.getQuestRegister().isQuest(tracked.getQuestId())) {
+			return tracked;
+		}
+		ActiveQuest latest = null;
+		for (ActiveQuest aq : data.getActive().values()) {
+			if (si.getQuestRegister().isQuest(aq.getQuestId())) {
+				latest = aq; // insertion order: the last one is the newest
+			}
+		}
+		if (latest != null) {
+			data.setTracked(latest.getQuestId());
+		}
+		return latest;
+	}
+
+	/** Redraws the player's boss bar and sidebar (or hides them if there's nothing to show). */
+	public void update(Player player) {
+		if (!player.isOnline()) {
+			return;
+		}
+		PlayerQuestData data = qm.getData(player);
+		ActiveQuest aq = data.isHudEnabled() ? getTracked(player) : null;
+		Quest quest = aq == null ? null : si.getQuestRegister().getQuest(aq.getQuestId());
+		Stage stage = quest == null ? null : qm.currentStage(quest, aq);
+		if (stage == null) {
+			hide(player);
+			return;
+		}
+
+		// Stage progress, and the first objective that isn't done yet.
+		int have = 0, need = 0;
+		String next = null;
+		for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {
+			Objective obj = e.getValue();
+			int p = qm.getProgress(player, aq, e.getKey(), obj);
+			have += Math.min(p, obj.getRequired());
+			need += obj.getRequired();
+			if (next == null && p < obj.getRequired()) {
+				next = Text.strip(obj.getDescription()) + QuestManager.progressSuffix(obj, p);
+			}
+		}
+		double fraction = need == 0 ? 1.0 : Math.max(0.0, Math.min(1.0, (double) have / need));
+		String name = Text.strip(quest.getName());
+
+		if (bossBarEnabled()) {
+			String title = ChatColor.GOLD + name + ChatColor.GRAY + "  |  " + ChatColor.WHITE
+					+ (next != null ? next : Text.strip(stage.getDescription()));
+			BossBar bar = bars.computeIfAbsent(player.getUniqueId(),
+					k -> Bukkit.createBossBar(title, BarColor.YELLOW, BarStyle.SEGMENTED_10));
+			bar.setTitle(title);
+			bar.setProgress(fraction);
+			if (!bar.getPlayers().contains(player)) {
+				bar.addPlayer(player);
+			}
+		} else {
+			removeBar(player);
+		}
+
+		if (scoreboardEnabled()) {
+			List<String> lines = new ArrayList<>();
+			lines.add(ChatColor.YELLOW + "Stage " + (aq.getStage() + 1) + "/" + quest.getStages().size());
+			lines.add(ChatColor.WHITE + cut(Text.strip(stage.getDescription())));
+			lines.add("");
+			for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {
+				lines.add(cut(qm.objectiveLine(player, aq, e.getKey(), e.getValue()).trim()));
+			}
+			int others = data.getActive().size() - 1;
+			if (others > 0) {
+				lines.add("");
+				lines.add(ChatColor.GRAY + "+" + others + " other quest" + (others == 1 ? "" : "s") + " (/quests)");
+			}
+			showSidebar(player, ChatColor.GOLD + "" + ChatColor.BOLD + cut(name), lines);
+		} else {
+			removeSidebar(player);
+		}
+	}
+
+	/** Shortens a line so the sidebar doesn't get too wide. */
+	private String cut(String s) {
+		String plain = ChatColor.stripColor(s);
+		return plain.length() <= MAX_LINE ? s : s.substring(0, Math.max(0, s.length() - (plain.length() - MAX_LINE) - 1)) + "…";
+	}
+
+	private void showSidebar(Player player, String title, List<String> lines) {
+		Scoreboard main = Bukkit.getScoreboardManager().getMainScoreboard();
+		Scoreboard board = boards.get(player.getUniqueId());
+		// Don't take over a scoreboard another plugin gave the player.
+		if (player.getScoreboard() != main && player.getScoreboard() != board) {
+			return;
+		}
+		if (board == null) {
+			board = Bukkit.getScoreboardManager().getNewScoreboard();
+			org.bukkit.scoreboard.Objective sidebar = board.registerNewObjective("sgquest", Criteria.DUMMY, title);
+			sidebar.setDisplaySlot(DisplaySlot.SIDEBAR);
+			boards.put(player.getUniqueId(), board);
+		}
+		org.bukkit.scoreboard.Objective sidebar = board.getObjective("sgquest");
+		if (!sidebar.getDisplayName().equals(title)) {
+			sidebar.setDisplayName(title);
+		}
+
+		// Only rebuild when something changed (avoids flicker). Lines are made unique with an invisible color code.
+		List<String> entries = new ArrayList<>();
+		for (int i = 0; i < lines.size() && i < 15; i++) {
+			entries.add(lines.get(i) + ChatColor.values()[i] + ChatColor.RESET);
+		}
+		List<String> old = shownLines.get(player.getUniqueId());
+		if (!entries.equals(old)) {
+			if (old != null) {
+				for (String entry : old) {
+					board.resetScores(entry);
+				}
+			}
+			for (int i = 0; i < entries.size(); i++) {
+				sidebar.getScore(entries.get(i)).setScore(entries.size() - i);
+			}
+			shownLines.put(player.getUniqueId(), entries);
+		}
+		if (player.getScoreboard() != board) {
+			player.setScoreboard(board);
+		}
+	}
+
+	/** Hides the boss bar and sidebar. */
+	public void hide(Player player) {
+		removeBar(player);
+		removeSidebar(player);
+	}
+
+	private void removeBar(Player player) {
+		BossBar bar = bars.remove(player.getUniqueId());
+		if (bar != null) {
+			bar.removeAll();
+		}
+	}
+
+	private void removeSidebar(Player player) {
+		Scoreboard board = boards.remove(player.getUniqueId());
+		shownLines.remove(player.getUniqueId());
+		if (board != null && player.getScoreboard() == board) {
+			player.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
+		}
+	}
+
+	/** Removes everything for every player (on disable). */
+	public void removeAll() {
+		for (Player p : Bukkit.getOnlinePlayers()) {
+			hide(p);
+		}
+		for (BossBar bar : bars.values()) {
+			bar.removeAll();
+		}
+		bars.clear();
+		boards.clear();
+		shownLines.clear();
+	}
+}
