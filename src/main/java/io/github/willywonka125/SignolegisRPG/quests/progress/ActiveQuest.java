@@ -75,6 +75,14 @@ public class ActiveQuest {
 		progress.put(objectiveId, value);
 	}
 
+	/**
+	 * Drops progress for objectives that aren't in the current stage any more (an admin removed them).
+	 * @return true if anything was dropped.
+	 */
+	public boolean retainProgress(java.util.Collection<String> objectiveIds) {
+		return progress.keySet().retainAll(objectiveIds);
+	}
+
 	/** @return All saved progress (read-only), for saving to file. */
 	public Map<String, Integer> getAllProgress() {
 		return Collections.unmodifiableMap(progress);

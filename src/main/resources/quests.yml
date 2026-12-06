@@ -5,6 +5,9 @@
 #   max_completions        How many times a player can complete it (0 = unlimited). Default 1.
 #   cooldown               Seconds before it can be started again after completing (0 = none). Default 0.
 #   prerequisites          Conditions a player must meet to start the quest. Optional.
+#   hidden                 true = NPCs don't show the quest until the player meets its prerequisites. Default false.
+#   announce               Tell players (once) when they can start it, if an NPC offers it. Default true.
+#   announce_repeat        Tell them again each time its cooldown runs out. Default false.
 #   stages                 Done in order. A stage is complete when all of its objectives are.
 #     objectives           Keyed by an id (unique within the quest); progress is saved by this id,
 #                          so objectives can be reordered or added without breaking saved progress.
@@ -30,7 +33,7 @@
 #             run from the console; only listed in menus if it has a description
 #   MONEY     { type: MONEY, amount: 100 }    (needs Vault + an economy plugin)
 # Prerequisite (condition) types:
-#   QUEST_COMPLETED { type: QUEST_COMPLETED, quest: <quest id> }
+#   QUEST_COMPLETED { type: QUEST_COMPLETED, quest: <quest id>, times: 3 }   times optional (default 1)
 #   PERMISSION      { type: PERMISSION, permission: "...", description: "..." }
 #   LEVEL           { type: LEVEL, level: 5 }
 #

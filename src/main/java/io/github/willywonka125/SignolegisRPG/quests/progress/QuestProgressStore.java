@@ -86,6 +86,10 @@ public class QuestProgressStore {
 		}
 		data.setTracked(yml.getString("tracked"));
 		data.setHudEnabled(yml.getBoolean("hud", true));
+		data.setNotifyEnabled(yml.getBoolean("notify", true));
+		for (String questId : yml.getStringList("notified")) {
+			data.setNotified(questId, true);
+		}
 		data.setDirty(false);
 		return data;
 	}
@@ -99,6 +103,8 @@ public class QuestProgressStore {
 		YamlConfiguration yml = new YamlConfiguration();
 		yml.set("tracked", data.getTracked());
 		yml.set("hud", data.isHudEnabled());
+		yml.set("notify", data.isNotifyEnabled());
+		yml.set("notified", new ArrayList<>(data.getNotified()));
 		for (ActiveQuest aq : data.getActive().values()) {
 			String base = "active." + aq.getQuestId();
 			yml.set(base + ".started", aq.getStartedAt());

@@ -19,6 +19,7 @@ import net.md_5.bungee.api.chat.TextComponent;
  * <li>/quests - open the quest log</li>
  * <li>/quests accept &lt;id&gt; - accept a quest an NPC just offered (the [Accept] button runs this)</li>
  * <li>/quests abandon &lt;id&gt; - abandon a quest (asks to confirm)</li>
+ * <li>/quests track &lt;id&gt; | hud | notify - HUD and message settings</li>
  * </ul>
  */
 public class Quests implements CommandExecutor {
@@ -39,6 +40,7 @@ public class Quests implements CommandExecutor {
 				primaryColor + "/quests" + secondaryColor + " - Opens your quest log.",
 				primaryColor + "/quests track <quest id>" + secondaryColor + " - Shows a quest on your screen.",
 				primaryColor + "/quests hud" + secondaryColor + " - Turns the on-screen quest display on/off.",
+				primaryColor + "/quests notify" + secondaryColor + " - Turns 'new quest available' messages on/off.",
 				primaryColor + "/quests abandon <quest id>" + secondaryColor + " - Abandons a quest (progress is lost)."
 		};
 	}
@@ -70,6 +72,13 @@ public class Quests implements CommandExecutor {
 			qm.getData(player).setHudEnabled(on);
 			qm.getHud().update(player);
 			player.sendMessage(on ? ChatColor.GREEN + "Quest display on." : ChatColor.YELLOW + "Quest display off. /quests hud to turn it back on.");
+		}
+
+		case "notify" -> {
+			boolean on = !qm.getData(player).isNotifyEnabled();
+			qm.getData(player).setNotifyEnabled(on);
+			player.sendMessage(on ? ChatColor.GREEN + "You'll be told when new quests are available."
+					: ChatColor.YELLOW + "No more 'new quest available' messages. /quests notify to turn them back on.");
 		}
 
 		case "accept" -> {

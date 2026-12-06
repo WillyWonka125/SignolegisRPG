@@ -1,0 +1,216 @@
+package io.github.willywonka125.SignolegisRPG.quests.editor;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.bukkit.ChatColor;
+import org.bukkit.Material;
+import org.bukkit.entity.HumanEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+
+import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.EntryKind;
+import io.github.willywonka125.SignolegisRPG.util.QuestNPC;
+import io.github.willywonka125.SignolegisRPG.util.Text;
+import net.citizensnpcs.api.CitizensAPI;
+import net.citizensnpcs.api.npc.NPC;
+
+/** One quest's main editor page: basic settings, links to the other pages, Save and Discard. */
+class QuestEditMenu extends EditorMenu {
+
+	private static final int INFO_SLOT = 4;
+	private static final int NAME_SLOT = 19;
+	private static final int DESCRIPTION_SLOT = 20;
+	private static final int COMPLETIONS_SLOT = 21;
+	private static final int COOLDOWN_SLOT = 22;
+	private static final int GIVERS_SLOT = 23;
+	private static final int ANNOUNCE_SLOT = 24;
+	private static final int ANNOUNCE_REPEAT_SLOT = 25;
+	private static final int HIDDEN_SLOT = 28;
+	private static final int REQUIREMENTS_SLOT = 29;
+	private static final int STAGES_SLOT = 30;
+	private static final int REWARDS_SLOT = 31;
+	private static final int DIALOGUE_SLOT = 32;
+	private static final int DISCARD_SLOT = 48;
+	private static final int SAVE_SLOT = 50;
+
+	QuestEditMenu(QuestEditor editor, Player player) {
+		super(editor, player, 54, "Edit quest: " + editor.getDraft(player).getId());
+	}
+
+	@Override
+	protected void draw() {
+		QuestDraft d = draft();
+		if (d == null) {
+			return;
+		}
+		inv.clear();
+		button(INFO_SLOT, Material.BOOK, ChatColor.GOLD + Text.color(d.name),
+				ChatColor.DARK_GRAY + "id: " + d.getId(),
+				d.isNew() ? ChatColor.GOLD + "New quest (not saved yet)" : ChatColor.GRAY + "File: quests/" + d.getId() + ".yml",
+				"",
+				ChatColor.GRAY + "Changes are only live after Save.",
+				ChatColor.GRAY + "Closing the menu keeps them; reopen with",
+				ChatColor.GRAY + "/sg quest edit " + d.getId());
+
+		button(NAME_SLOT, Material.NAME_TAG, ChatColor.YELLOW + "Name",
+				ChatColor.WHITE + Text.color(d.name), "", ChatColor.DARK_GRAY + "Click to change");
+		List<String> descLore = new ArrayList<>(d.description.isEmpty() ? List.of(ChatColor.DARK_GRAY + "(none)") : wrapped(Text.color(d.description)));
+		descLore.add("");
+		descLore.add(ChatColor.DARK_GRAY + "Click to change");
+		button(DESCRIPTION_SLOT, Material.PAPER, ChatColor.YELLOW + "Description", descLore);
+		button(COMPLETIONS_SLOT, Material.REPEATER, ChatColor.YELLOW + "Max completions",
+				ChatColor.WHITE + (d.maxCompletions == 0 ? "Unlimited" : String.valueOf(d.maxCompletions)),
+				"", ChatColor.DARK_GRAY + "Left-click +1, right-click -1",
+				ChatColor.DARK_GRAY + "Shift = 5 at a time; 0 = unlimited");
+		button(COOLDOWN_SLOT, Material.CLOCK, ChatColor.YELLOW + "Cooldown",
+				ChatColor.WHITE + (d.cooldown == 0 ? "None" : Text.formatDuration(d.cooldown)),
+				ChatColor.GRAY + "Wait before it can be done again.",
+				"", ChatColor.DARK_GRAY + "Click to change");
+		button(GIVERS_SLOT, Material.VILLAGER_SPAWN_EGG, ChatColor.YELLOW + "Quest NPCs", giversLore(d));
+
+		button(ANNOUNCE_SLOT, Material.BELL, ChatColor.YELLOW + "Announce when available",
+				ChatColor.WHITE + (d.announce ? "Yes" : "No"),
+				ChatColor.GRAY + "Tell players once when they can",
+				ChatColor.GRAY + "start it (if an NPC offers it).",
+				"", ChatColor.DARK_GRAY + "Click to switch");
+		List<String> repeatLore = new ArrayList<>();
+		repeatLore.add(ChatColor.WHITE + (d.announceRepeat ? "Yes" : "No"));
+		repeatLore.addAll(wrapped("Tell players again each time the cooldown runs out."));
+		if (d.announceRepeat && (!d.announce || d.cooldown == 0 || d.maxCompletions == 1)) {
+			repeatLore.add(ChatColor.GOLD + "Only works with announcing on, a cooldown, and more than 1 completion.");
+		}
+		repeatLore.add("");
+		repeatLore.add(ChatColor.DARK_GRAY + "Click to switch");
+		button(ANNOUNCE_REPEAT_SLOT, Material.NOTE_BLOCK, ChatColor.YELLOW + "Announce again after cooldown", repeatLore);
+		List<String> hiddenLore = new ArrayList<>();
+		hiddenLore.add(d.hidden ? ChatColor.WHITE + "Yes" : ChatColor.WHITE + "No");
+		hiddenLore.addAll(wrapped("Yes = NPCs don't show this quest to a player until they meet its requirements."));
+		if (d.hidden && d.prerequisites.isEmpty()) {
+			hiddenLore.add(ChatColor.GOLD + "No requirements yet, so it's never hidden.");
+		}
+		hiddenLore.add("");
+		hiddenLore.add(ChatColor.DARK_GRAY + "Click to switch");
+		button(HIDDEN_SLOT, d.hidden ? Material.ENDER_EYE : Material.ENDER_PEARL, ChatColor.YELLOW + "Hidden until requirements are met", hiddenLore);
+		button(REQUIREMENTS_SLOT, Material.IRON_BARS, ChatColor.YELLOW + "Requirements",
+				ChatColor.WHITE + "" + d.prerequisites.size() + " requirement(s)",
+				ChatColor.GRAY + "What a player needs to start it.", "", ChatColor.DARK_GRAY + "Click to edit");
+		button(STAGES_SLOT, Material.BOOKSHELF, ChatColor.YELLOW + "Stages",
+				ChatColor.WHITE + "" + d.stages.size() + " stage(s)",
+				ChatColor.GRAY + "Done in order; each has objectives.", "", ChatColor.DARK_GRAY + "Click to edit");
+		button(REWARDS_SLOT, Material.DIAMOND, ChatColor.YELLOW + "Rewards",
+				ChatColor.WHITE + "" + d.rewards.size() + " reward(s)", "", ChatColor.DARK_GRAY + "Click to edit");
+		button(DIALOGUE_SLOT, Material.OAK_SIGN, ChatColor.YELLOW + "Dialogue",
+				ChatColor.WHITE + "" + d.dialogue.size() + " of " + QuestDraft.DIALOGUE_KEYS.length + " lines set",
+				ChatColor.GRAY + "What the quest giver says.", "", ChatColor.DARK_GRAY + "Click to edit");
+
+		button(BACK_SLOT, Material.ARROW, ChatColor.YELLOW + "All quests", ChatColor.GRAY + "Your changes are kept.");
+		button(DISCARD_SLOT, Material.BARRIER, ChatColor.RED + "Discard changes",
+				isArmed(DISCARD_SLOT) ? ChatColor.RED + "" + ChatColor.BOLD + "Click again to discard!" : ChatColor.GRAY + "Click twice to throw your changes away.");
+		button(SAVE_SLOT, Material.EMERALD_BLOCK, ChatColor.GREEN + "" + ChatColor.BOLD + "Save",
+				ChatColor.GRAY + "Checks the quest, then makes it live.",
+				ChatColor.GRAY + "Players on this quest keep their progress",
+				ChatColor.GRAY + "on objectives that still exist.");
+	}
+
+	private List<String> giversLore(QuestDraft d) {
+		List<String> lore = new ArrayList<>();
+		for (NPC npc : CitizensAPI.getNPCRegistry()) {
+			QuestNPC trait = npc.getTraitNullable(QuestNPC.class);
+			if (trait != null && trait.getQuests().contains(d.getId())) {
+				lore.add(ChatColor.WHITE + npc.getName() + ChatColor.DARK_GRAY + " (#" + npc.getId() + ")");
+			}
+		}
+		if (lore.isEmpty()) {
+			lore.add(ChatColor.DARK_GRAY + "(no NPC offers it)");
+		}
+		lore.add("");
+		if (d.isNew()) {
+			lore.add(ChatColor.GRAY + "Save the quest first, then click here");
+			lore.add(ChatColor.GRAY + "to pick NPCs that offer it.");
+		} else {
+			lore.add(ChatColor.DARK_GRAY + "Click, then right-click an NPC to add/remove it.");
+			lore.add(ChatColor.DARK_GRAY + "(This applies right away, not on Save.)");
+		}
+		return lore;
+	}
+
+	@Override
+	public void handleClick(HumanEntity who, int slot, ClickType click) {
+		QuestDraft d = draft();
+		if (d == null) {
+			return;
+		}
+		switch (slot) {
+		case NAME_SLOT -> editor.prompt(player, "Type the quest's name.", text -> {
+			d.name = text;
+			return null;
+		}, reopen());
+		case DESCRIPTION_SLOT -> editor.prompt(player, "Type the quest's description (shown in menus). Type '-' for none.", text -> {
+			d.description = text.equals("-") ? "" : text;
+			return null;
+		}, reopen());
+		case COMPLETIONS_SLOT -> {
+			int step = click.isShiftClick() ? 5 : 1;
+			d.maxCompletions = Math.max(0, d.maxCompletions + (click.isRightClick() ? -step : step));
+			draw();
+		}
+		case COOLDOWN_SLOT -> editor.prompt(player, "Type the cooldown: seconds, or e.g. 30m, 12h, 1d. 0 = none.", text -> {
+			long seconds = Text.parseDuration(text);
+			if (seconds < 0) {
+				return "That's not a time (examples: 90, 30m, 12h, 1d).";
+			}
+			d.cooldown = seconds;
+			return null;
+		}, reopen());
+		case GIVERS_SLOT -> {
+			if (d.isNew()) {
+				return;
+			}
+			editor.pickNpc(player, "Which NPC should offer (or stop offering) '" + d.getId() + "'?", npc -> {
+				QuestNPC trait = npc.getOrAddTrait(QuestNPC.class);
+				if (trait.addQuest(d.getId())) {
+					player.sendMessage(ChatColor.GREEN + npc.getName() + " now offers this quest.");
+				} else {
+					trait.removeQuest(d.getId());
+					if (trait.getQuests().isEmpty()) {
+						npc.removeTrait(QuestNPC.class);
+					}
+					player.sendMessage(ChatColor.YELLOW + npc.getName() + " no longer offers this quest.");
+				}
+			}, reopen());
+		}
+		case ANNOUNCE_SLOT -> {
+			d.announce = !d.announce;
+			draw();
+		}
+		case ANNOUNCE_REPEAT_SLOT -> {
+			d.announceRepeat = !d.announceRepeat;
+			draw();
+		}
+		case HIDDEN_SLOT -> {
+			d.hidden = !d.hidden;
+			draw();
+		}
+		case REQUIREMENTS_SLOT -> new EntryListMenu(editor, player, EntryKind.CONDITION).show();
+		case STAGES_SLOT -> new StageListMenu(editor, player).show();
+		case REWARDS_SLOT -> new EntryListMenu(editor, player, EntryKind.REWARD).show();
+		case DIALOGUE_SLOT -> new DialogueMenu(editor, player).show();
+		case BACK_SLOT -> new QuestListEditMenu(editor, player, 0).show();
+		case DISCARD_SLOT -> {
+			if (confirmClick(DISCARD_SLOT)) {
+				editor.discard(player);
+				new QuestListEditMenu(editor, player, 0).show();
+			} else {
+				draw();
+			}
+		}
+		case SAVE_SLOT -> {
+			if (editor.save(player)) {
+				new QuestListEditMenu(editor, player, 0).show();
+			}
+		}
+		default -> { }
+		}
+	}
+}

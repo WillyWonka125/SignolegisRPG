@@ -1,0 +1,246 @@
+package io.github.willywonka125.SignolegisRPG.quests.editor;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.HumanEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+
+import io.github.willywonka125.SignolegisRPG.quests.Npcs;
+import io.github.willywonka125.SignolegisRPG.quests.Quest;
+import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
+import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.EntryKind;
+import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.Field;
+import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.FieldKind;
+import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.TypeInfo;
+import io.github.willywonka125.SignolegisRPG.util.Text;
+
+/** Edits the settings of one objective, reward or requirement. Changes go into the draft right away. */
+class EntryEditMenu extends EditorMenu {
+
+	private static final int TYPE_SLOT = 4;
+	private static final int FIRST_FIELD_SLOT = 19;
+
+	private final EntryKind kind;
+	private final QuestDraft.Entry entry;
+	private final Runnable back;
+	private final Map<Integer, Field> fieldSlots = new HashMap<>();
+
+	/**
+	 * @param title Shown as the menu title, e.g. "Stage 2: kill_1".
+	 * @param back Opens the menu to go back to.
+	 */
+	EntryEditMenu(QuestEditor editor, Player player, EntryKind kind, QuestDraft.Entry entry, String title, Runnable back) {
+		super(editor, player, 54, title);
+		this.kind = kind;
+		this.entry = entry;
+		this.back = back;
+	}
+
+	@Override
+	protected void draw() {
+		if (draft() == null) {
+			return;
+		}
+		inv.clear();
+		fieldSlots.clear();
+		TypeInfo info = EditorSchemas.info(kind, entry);
+		List<String> typeLore = new ArrayList<>(wrapped(info.summary()));
+		button(TYPE_SLOT, info.icon(), ChatColor.GOLD + kind.label + ": " + info.type(), typeLore);
+
+		int slot = FIRST_FIELD_SLOT;
+		for (Field field : info.fields()) {
+			List<String> lore = new ArrayList<>();
+			lore.add((isSet(entry, field) ? ChatColor.WHITE : field.required() ? ChatColor.RED : ChatColor.DARK_GRAY) + display(entry, field, editor.getPlugin().getQuestRegister()));
+			lore.addAll(wrapped(field.help()));
+			lore.add("");
+			lore.add(ChatColor.DARK_GRAY + clickHint(field));
+			if (!field.required() && field.kind() != FieldKind.BOOL && isSet(entry, field)) {
+				lore.add(ChatColor.DARK_GRAY + "Shift + right-click to clear");
+			}
+			String name = (field.required() ? ChatColor.YELLOW : ChatColor.GRAY) + field.label() + (field.required() ? "" : ChatColor.DARK_GRAY + " (optional)");
+			button(slot, icon(field.kind()), name, lore);
+			fieldSlots.put(slot, field);
+			slot++;
+			if (slot % 9 == 8) {
+				slot += 2; // keep a border column on both sides
+			}
+		}
+		backButton();
+	}
+
+	@Override
+	public void handleClick(HumanEntity who, int slot, ClickType click) {
+		if (draft() == null) {
+			return;
+		}
+		if (slot == BACK_SLOT) {
+			back.run();
+			return;
+		}
+		Field field = fieldSlots.get(slot);
+		if (field == null) {
+			return;
+		}
+		if (click == ClickType.SHIFT_RIGHT && !field.required()) {
+			entry.values.remove(field.key());
+			draw();
+			return;
+		}
+		String key = field.key();
+		switch (field.kind()) {
+		case TEXT -> editor.prompt(player, "Type the " + field.label().toLowerCase() + ".", text -> {
+			entry.values.put(key, text);
+			return null;
+		}, reopen());
+		case INT -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a whole number).", text -> {
+			try {
+				entry.values.put(key, Integer.parseInt(text));
+				return null;
+			} catch (NumberFormatException ex) {
+				return "That's not a whole number.";
+			}
+		}, reopen());
+		case DOUBLE -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a number).", text -> {
+			try {
+				entry.values.put(key, Double.parseDouble(text));
+				return null;
+			} catch (NumberFormatException ex) {
+				return "That's not a number.";
+			}
+		}, reopen());
+		case DURATION -> editor.prompt(player, "Type the time: seconds, or e.g. 30m, 2h, 1d.", text -> {
+			long seconds = Text.parseDuration(text);
+			if (seconds <= 0) {
+				return "That's not a time (examples: 90, 30m, 2h).";
+			}
+			entry.values.put(key, (int) Math.min(seconds, Integer.MAX_VALUE));
+			return null;
+		}, reopen());
+		case BOOL -> {
+			if (Boolean.TRUE.equals(entry.values.get(key))) {
+				entry.values.remove(key);
+			} else {
+				entry.values.put(key, true);
+			}
+			draw();
+		}
+		case NPC -> editor.pickNpc(player, "Which NPC?", npc -> entry.values.put(key, npc.getId()), reopen());
+		case ENTITY -> editor.prompt(player, "Type the mob type (e.g. zombie, skeleton, cave_spider).", text -> {
+			try {
+				EntityType type = EntityType.valueOf(text.toUpperCase().replace(' ', '_'));
+				entry.values.put(key, type.name());
+				return null;
+			} catch (IllegalArgumentException ex) {
+				return "Unknown mob type '" + text + "'.";
+			}
+		}, reopen());
+		case ITEMS -> new ItemsEditMenu(editor, player, entry, key, this::show).show();
+		case LOCATION -> {
+			Location loc = player.getLocation();
+			entry.values.put("world", loc.getWorld().getName());
+			entry.values.put("x", loc.getBlockX());
+			entry.values.put("y", loc.getBlockY());
+			entry.values.put("z", loc.getBlockZ());
+			player.sendMessage(ChatColor.GREEN + "Location set to where you stand.");
+			draw();
+		}
+		case QUEST -> {
+			Object current = entry.values.get(key);
+			new QuestPickerMenu(editor, player, id -> entry.values.put(key, id), this::show,
+					current == null ? null : String.valueOf(current), 0).show();
+		}
+		}
+	}
+
+	private static String clickHint(Field field) {
+		return switch (field.kind()) {
+			case BOOL -> "Click to switch";
+			case NPC -> "Click, then right-click the NPC";
+			case ITEMS -> "Click to edit the items";
+			case QUEST -> "Click to pick the quest";
+			case LOCATION -> "Click to use where you stand";
+			default -> "Click to change";
+		};
+	}
+
+	private static Material icon(FieldKind kind) {
+		return switch (kind) {
+			case TEXT -> Material.WRITABLE_BOOK;
+			case INT, DOUBLE -> Material.GOLD_NUGGET;
+			case DURATION -> Material.CLOCK;
+			case BOOL -> Material.LEVER;
+			case NPC -> Material.PLAYER_HEAD;
+			case ENTITY -> Material.ZOMBIE_HEAD;
+			case ITEMS -> Material.CHEST;
+			case LOCATION -> Material.COMPASS;
+			case QUEST -> Material.BOOK;
+		};
+	}
+
+	// -- Showing values (also used by the list menus) --
+
+	static boolean isSet(QuestDraft.Entry entry, Field field) {
+		if (field.kind() == FieldKind.LOCATION) {
+			return entry.values.containsKey("world") && entry.values.containsKey("x");
+		}
+		if (field.kind() == FieldKind.ITEMS) {
+			return entry.values.get(field.key()) instanceof List<?> list && !list.isEmpty();
+		}
+		return entry.values.get(field.key()) != null;
+	}
+
+	/** @return The field's value as text for a player. */
+	static String display(QuestDraft.Entry entry, Field field, QuestRegister qr) {
+		if (!isSet(entry, field)) {
+			return field.kind() == FieldKind.BOOL ? "No" : field.required() ? "✖ Not set" : "(not set)";
+		}
+		Object value = entry.values.get(field.key());
+		return switch (field.kind()) {
+			case LOCATION -> entry.values.get("world") + " (" + entry.values.get("x") + ", " + entry.values.get("y") + ", " + entry.values.get("z") + ")";
+			case ITEMS -> itemsText((List<?>) value);
+			case NPC -> value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
+			case DURATION -> value instanceof Number n ? Text.formatDuration(n.longValue()) : String.valueOf(value);
+			case BOOL -> Boolean.TRUE.equals(value) ? "Yes" : "No";
+			case ENTITY -> Text.pretty(String.valueOf(value));
+			case QUEST -> questName(qr, String.valueOf(value));
+			default -> Text.color(String.valueOf(value));
+		};
+	}
+
+	/** @return The quest's name (and id), or the id with a warning if no such quest is loaded. */
+	private static String questName(QuestRegister qr, String id) {
+		Quest quest = qr.getQuest(id);
+		return quest == null ? id + " (not loaded!)" : Text.strip(quest.getName()) + " (" + id + ")";
+	}
+
+	private static String itemsText(List<?> items) {
+		List<String> parts = new ArrayList<>();
+		for (Object o : items) {
+			if (o instanceof Map<?, ?> m) {
+				Object amount = m.get("amount");
+				parts.add((amount == null ? 1 : amount) + "x " + Text.pretty(String.valueOf(m.get("material"))));
+			}
+		}
+		return String.join(", ", parts);
+	}
+
+	/** Lore lines summing up an entry: one per setting. */
+	static List<String> summary(EntryKind kind, QuestDraft.Entry entry, QuestRegister qr) {
+		List<String> lines = new ArrayList<>();
+		for (Field field : EditorSchemas.info(kind, entry).fields()) {
+			if (isSet(entry, field) || field.required()) {
+				ChatColor color = isSet(entry, field) ? ChatColor.WHITE : ChatColor.RED;
+				lines.add(ChatColor.GRAY + field.label() + ": " + color + display(entry, field, qr));
+			}
+		}
+		return lines;
+	}
+}

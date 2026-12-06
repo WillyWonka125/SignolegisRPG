@@ -33,6 +33,12 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 public class QuestHud {
 
 	private static final int MAX_LINE = 40;
+	/** Sidebar text is wrapped at this width (letters, not counting color codes). */
+	private static final int WRAP_WIDTH = 30;
+	/** Longest the stage description may get on the sidebar, in lines; longer is cut off with "…". */
+	private static final int MAX_DESCRIPTION_LINES = 3;
+	/** Same for each objective. */
+	private static final int MAX_OBJECTIVE_LINES = 2;
 
 	private final Signolegis si;
 	private final QuestManager qm;
@@ -121,10 +127,11 @@ public class QuestHud {
 		if (scoreboardEnabled()) {
 			List<String> lines = new ArrayList<>();
 			lines.add(ChatColor.YELLOW + "Stage " + (aq.getStage() + 1) + "/" + quest.getStages().size());
-			lines.add(ChatColor.WHITE + cut(Text.strip(stage.getDescription())));
+			lines.addAll(wrap(ChatColor.WHITE + Text.strip(stage.getDescription()), MAX_DESCRIPTION_LINES, ""));
 			lines.add("");
 			for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {
-				lines.add(cut(qm.objectiveLine(player, aq, e.getKey(), e.getValue()).trim()));
+				// Continuation lines are indented to line up after the "• " / "✔ " mark.
+				lines.addAll(wrap(qm.objectiveLine(player, aq, e.getKey(), e.getValue()).trim(), MAX_OBJECTIVE_LINES, "  "));
 			}
 			int others = data.getActive().size() - 1;
 			if (others > 0) {
@@ -135,6 +142,39 @@ public class QuestHud {
 		} else {
 			removeSidebar(player);
 		}
+	}
+
+	/**
+	 * Splits text into sidebar lines of at most WRAP_WIDTH letters, breaking between words.
+	 * Colors carry over to the next line. If it needs more than maxLines, the last line ends in "…".
+	 * @param indent Put at the start of every line after the first.
+	 */
+	private static List<String> wrap(String text, int maxLines, String indent) {
+		List<String> lines = new ArrayList<>();
+		StringBuilder line = new StringBuilder();
+		int length = 0; // letters on the current line, without color codes
+		String[] words = text.split(" ");
+		for (int i = 0; i < words.length; i++) {
+			String word = words[i];
+			int wordLength = ChatColor.stripColor(word).length();
+			if (length > 0 && length + 1 + wordLength > WRAP_WIDTH) {
+				if (lines.size() + 1 == maxLines) {
+					lines.add(line + "…"); // out of lines: cut off here
+					return lines;
+				}
+				String colors = ChatColor.getLastColors(line.toString());
+				lines.add(line.toString());
+				line = new StringBuilder(indent + colors);
+				length = indent.length();
+			} else if (length > 0) {
+				line.append(' ');
+				length++;
+			}
+			line.append(word);
+			length += wordLength;
+		}
+		lines.add(line.toString());
+		return lines;
 	}
 
 	/** Shortens a line so the sidebar doesn't get too wide. */

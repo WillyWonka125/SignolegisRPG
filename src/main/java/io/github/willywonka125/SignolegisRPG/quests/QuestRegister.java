@@ -1,18 +1,26 @@
 package io.github.willywonka125.SignolegisRPG.quests;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
@@ -32,7 +40,9 @@ import io.github.willywonka125.SignolegisRPG.quests.rewards.MoneyReward;
 import io.github.willywonka125.SignolegisRPG.quests.rewards.XpReward;
 
 /**
- * Loads every quest from quests.yml into memory (once on enable, and on /sg quest reload).
+ * Loads every quest into memory (once on enable, and on /sg quest reload).
+ * Each quest is its own file, plugins/SignolegisRPG/quests/&lt;id&gt;.yml; the file name is the quest id.
+ * An old single quests.yml is split into those files the first time (and kept as quests.yml.old).
  * <p>
  * Fail-safe: a quest with a broken prerequisite, objective or stage is skipped entirely (loading it
  * without that part would make it a different, easier quest); a broken reward is skipped on its own.
@@ -40,12 +50,15 @@ import io.github.willywonka125.SignolegisRPG.quests.rewards.XpReward;
  */
 public class QuestRegister {
 
-	private static final String FILE_NAME = "quests.yml";
+	private static final String FOLDER = "quests";
+	private static final String OLD_FILE = "quests.yml";
+	private static final String README = "README.txt";
+	/** Allowed quest ids (they are also file names). */
+	public static final Pattern ID_PATTERN = Pattern.compile("[a-z0-9_]+");
 
 	private final Signolegis si;
 	private final Logger logger;
-	private final File file;
-	private FileConfiguration questFileConfiguration;
+	private final File folder;
 	private final Map<String, Quest> quests = new LinkedHashMap<>();
 
 	private final TypeRegistry<Objective> objectives;
@@ -55,7 +68,7 @@ public class QuestRegister {
 	public QuestRegister(Signolegis si) {
 		this.si = si;
 		this.logger = si.getLogger();
-		this.file = new File(si.getDataFolder(), FILE_NAME);
+		this.folder = new File(si.getDataFolder(), FOLDER);
 
 		objectives = new TypeRegistry<>("objective", logger);
 		objectives.register("KILL", KillObjective::new);
@@ -79,32 +92,35 @@ public class QuestRegister {
 	}
 
 	/**
-	 * (Re)loads quests.yml. Creates it from the default in the jar if it doesn't exist.
+	 * (Re)loads every quest file in the quests folder (alphabetical order).
 	 * @return How many quests loaded.
 	 */
 	public int loadAll() {
 		quests.clear();
-		if (!file.exists()) {
-			si.saveResource(FILE_NAME, false);
+		if (!folder.isDirectory()) {
+			splitOldFile();
 		}
-		questFileConfiguration = YamlConfiguration.loadConfiguration(file);
-
-		ConfigurationSection section = questFileConfiguration.getConfigurationSection("quests");
-		if (section == null) {
-			logger.warning(FILE_NAME + " has no 'quests' section; no quests loaded.");
-			return 0;
+		File[] files = folder.listFiles((dir, name) -> name.toLowerCase().endsWith(".yml"));
+		if (files == null) {
+			files = new File[0];
 		}
-		for (String id : section.getKeys(false)) {
+		Arrays.sort(files, Comparator.comparing(File::getName));
+		for (File f : files) {
+			String id = f.getName().substring(0, f.getName().length() - 4);
+			if (!ID_PATTERN.matcher(id).matches()) {
+				logger.warning("quests/" + f.getName() + ": skipped; quest file names may only use a-z, 0-9 and _.");
+				continue;
+			}
 			try {
-				Quest quest = loadQuest(id, section.getConfigurationSection(id));
+				Quest quest = loadQuest(id, YamlConfiguration.loadConfiguration(f));
 				if (quest != null) {
 					quests.put(id, quest);
 				} else {
-					logger.warning(FILE_NAME + ": quest '" + id + "' was skipped (see above).");
+					logger.warning("Quest '" + id + "' was skipped (see above).");
 				}
 			} catch (RuntimeException ex) {
 				// One broken quest must never stop the others loading.
-				logger.warning(FILE_NAME + ": quest '" + id + "' failed to load: " + ex);
+				logger.warning("Quest '" + id + "' failed to load: " + ex);
 			}
 		}
 		checkReferences();
@@ -112,10 +128,162 @@ public class QuestRegister {
 		return quests.size();
 	}
 
+	/**
+	 * First start with the quests folder: splits quests.yml (the old single file, or the default one from the
+	 * jar) into one file per quest, and writes its documentation header to quests/README.txt.
+	 */
+	private void splitOldFile() {
+		folder.mkdirs();
+		File old = new File(si.getDataFolder(), OLD_FILE);
+		boolean fromJar = !old.exists();
+		if (fromJar) {
+			si.saveResource(OLD_FILE, false);
+		}
+		try {
+			// The comment block at the top documents every type: keep it as the folder's README.
+			List<String> header = new ArrayList<>();
+			header.add("# Each quest is its own file here: <quest id>.yml (a-z, 0-9 and _ only).");
+			header.add("# The file holds the quest's settings directly, e.g. name: \"...\", stages: [...]");
+			header.add("# Edit quests in-game with /sg quest edit, or by hand and then /sg quest reload.");
+			header.add("#");
+			for (String line : Files.readAllLines(old.toPath(), StandardCharsets.UTF_8)) {
+				if (!line.startsWith("#")) {
+					break;
+				}
+				header.add(line);
+			}
+			Files.write(new File(folder, README).toPath(), header, StandardCharsets.UTF_8);
+
+			ConfigurationSection section = YamlConfiguration.loadConfiguration(old).getConfigurationSection("quests");
+			if (section != null) {
+				for (String id : section.getKeys(false)) {
+					ConfigurationSection questSection = section.getConfigurationSection(id);
+					if (questSection == null) {
+						continue;
+					}
+					YamlConfiguration out = new YamlConfiguration();
+					for (String key : questSection.getKeys(false)) {
+						out.set(key, toPlain(questSection.get(key)));
+					}
+					out.save(new File(folder, id.toLowerCase() + ".yml"));
+				}
+			}
+			if (fromJar) {
+				old.delete();
+			} else {
+				old.renameTo(new File(si.getDataFolder(), OLD_FILE + ".old"));
+				logger.info("Split quests.yml into the quests folder (one file per quest); the old file is now quests.yml.old.");
+			}
+		} catch (IOException ex) {
+			logger.log(Level.SEVERE, "Could not split " + OLD_FILE + " into the quests folder", ex);
+		}
+	}
+
+	/** Turns sections into plain maps (recursively), so they can be written into another file. */
+	public static Object toPlain(Object value) {
+		if (value instanceof ConfigurationSection section) {
+			Map<String, Object> map = new LinkedHashMap<>();
+			for (String key : section.getKeys(false)) {
+				map.put(key, toPlain(section.get(key)));
+			}
+			return map;
+		}
+		if (value instanceof List<?> list) {
+			List<Object> out = new ArrayList<>();
+			for (Object o : list) {
+				out.add(toPlain(o));
+			}
+			return out;
+		}
+		if (value instanceof Map<?, ?> map) {
+			Map<String, Object> out = new LinkedHashMap<>();
+			for (Map.Entry<?, ?> e : map.entrySet()) {
+				out.put(String.valueOf(e.getKey()), toPlain(e.getValue()));
+			}
+			return out;
+		}
+		return value;
+	}
+
+	/**
+	 * Checks a quest without loading it (used by the editor before saving).
+	 * @return The problems found (the same warnings loading would log); empty if the quest is fine.
+	 */
+	public List<String> check(String id, ConfigurationSection section) {
+		List<String> problems = new ArrayList<>();
+		Handler collector = new Handler() {
+			@Override
+			public void publish(LogRecord record) {
+				if (record.getLevel().intValue() >= Level.WARNING.intValue()) {
+					problems.add(record.getMessage());
+				}
+			}
+			@Override public void flush() { }
+			@Override public void close() { }
+		};
+		logger.addHandler(collector);
+		try {
+			if (loadQuest(id, section) == null && problems.isEmpty()) {
+				problems.add("The quest could not be loaded.");
+			}
+		} catch (RuntimeException ex) {
+			problems.add("The quest failed to load: " + ex);
+		} finally {
+			logger.removeHandler(collector);
+		}
+		return problems;
+	}
+
+	/**
+	 * Loads one quest from its file into memory (replacing the old version), e.g. after the editor saved it.
+	 * @return true if it loaded.
+	 */
+	public boolean reloadQuest(String id) {
+		File f = getFile(id);
+		Quest quest = f.exists() ? loadQuest(id, YamlConfiguration.loadConfiguration(f)) : null;
+		if (quest == null) {
+			quests.remove(id);
+			return false;
+		}
+		quests.put(id, quest);
+		checkReferences();
+		return true;
+	}
+
+	/** Forgets a quest (its file is handled by the caller). */
+	public void unloadQuest(String id) {
+		quests.remove(id);
+	}
+
+	/** @return The quest's file (it may not exist yet). */
+	public File getFile(String id) {
+		return new File(folder, id + ".yml");
+	}
+
+	/** @return The quests folder. */
+	public File getFolder() {
+		return folder;
+	}
+
+	/** @return The objective types, for the editor. */
+	public TypeRegistry<Objective> getObjectiveTypes() {
+		return objectives;
+	}
+
+	/** @return The reward types, for the editor. */
+	public TypeRegistry<Reward> getRewardTypes() {
+		return rewards;
+	}
+
+	/** @return The prerequisite (condition) types, for the editor. */
+	public TypeRegistry<Condition> getConditionTypes() {
+		return conditions;
+	}
+
 	/** @return The quest, or null (after logging why) if it must be skipped. */
 	private Quest loadQuest(String id, ConfigurationSection s) {
 		if (s == null) {
-			logger.warning(FILE_NAME + " (" + id + "): not a section.");
+			logger.warning("Quest (" + id + "): not a section.");
 			return null;
 		}
 		String name = s.getString("name", id);
@@ -123,7 +291,7 @@ public class QuestRegister {
 		int maxCompletions = s.getInt("max_completions", 1);
 		long cooldown = s.getLong("cooldown", 0L);
 		if (maxCompletions < 0 || cooldown < 0) {
-			logger.warning(FILE_NAME + " (" + id + "): max_completions and cooldown can't be negative.");
+			logger.warning("Quest (" + id + "): max_completions and cooldown can't be negative.");
 			return null;
 		}
 
@@ -142,7 +310,7 @@ public class QuestRegister {
 		List<Stage> stages = new ArrayList<>();
 		List<Map<?, ?>> stageMaps = s.getMapList("stages");
 		if (stageMaps.isEmpty()) {
-			logger.warning(FILE_NAME + " (" + id + "): has no stages.");
+			logger.warning("Quest (" + id + "): has no stages.");
 			return null;
 		}
 		for (int i = 0; i < stageMaps.size(); i++) {
@@ -150,7 +318,7 @@ public class QuestRegister {
 			ConfigurationSection stageSection = toSection(stageMaps.get(i));
 			ConfigurationSection objSection = stageSection.getConfigurationSection("objectives");
 			if (objSection == null || objSection.getKeys(false).isEmpty()) {
-				logger.warning(FILE_NAME + " (" + where + "): has no objectives.");
+				logger.warning("Quest (" + where + "): has no objectives.");
 				return null;
 			}
 			Map<String, Objective> stageObjectives = new LinkedHashMap<>();
@@ -184,7 +352,8 @@ public class QuestRegister {
 			}
 		}
 
-		return new Quest(id, name, description, maxCompletions, cooldown, prerequisites, stages, questRewards, dialogue);
+		return new Quest(id, name, description, maxCompletions, cooldown, prerequisites, stages, questRewards, dialogue,
+				s.getBoolean("hidden", false), s.getBoolean("announce", true), s.getBoolean("announce_repeat", false));
 	}
 
 	/** Warns about QUEST_COMPLETED prerequisites naming quests that don't exist (only checkable once all are loaded). */
@@ -192,7 +361,7 @@ public class QuestRegister {
 		for (Quest quest : quests.values()) {
 			for (Condition c : quest.getPrerequisites()) {
 				if (c instanceof QuestCompletedCondition qc && !quests.containsKey(qc.getQuestId())) {
-					logger.warning(FILE_NAME + " (" + quest.getId() + "): prerequisite quest '" + qc.getQuestId()
+					logger.warning("Quest (" + quest.getId() + "): prerequisite quest '" + qc.getQuestId()
 							+ "' doesn't exist (or failed to load), so this quest can't be started.");
 				}
 			}
@@ -211,7 +380,7 @@ public class QuestRegister {
 					int npcId = e.getValue() instanceof TalkObjective t ? t.getNpcId()
 							: e.getValue() instanceof DeliverObjective d ? d.getNpcId() : -1;
 					if (npcId >= 0 && Npcs.get(npcId) == null) {
-						logger.warning(FILE_NAME + " (" + quest.getId() + ", stage " + (i + 1) + ", " + e.getKey()
+						logger.warning("Quest (" + quest.getId() + ", stage " + (i + 1) + ", " + e.getKey()
 								+ "): there is no NPC with id " + npcId + " (use /npc select, then /npc id).");
 					}
 				}
@@ -236,7 +405,7 @@ public class QuestRegister {
 		return id != null && quests.containsKey(id);
 	}
 
-	/** @return All loaded quests, in quests.yml order (read-only). */
+	/** @return All loaded quests, in file name order (read-only). */
 	public Collection<Quest> getQuests() {
 		return Collections.unmodifiableCollection(quests.values());
 	}

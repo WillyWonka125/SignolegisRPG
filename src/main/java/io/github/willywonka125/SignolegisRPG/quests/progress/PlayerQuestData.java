@@ -2,8 +2,10 @@ package io.github.willywonka125.SignolegisRPG.quests.progress;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Everything saved about one player's quests: the ones they are doing, and the ones they have completed.
@@ -21,6 +23,36 @@ public class PlayerQuestData {
 	private String tracked = null;
 	/** Whether the player wants the HUD shown. */
 	private boolean hudEnabled = true;
+	/** Quests the player has already been told are available (each is announced once). */
+	private final Set<String> notified = new HashSet<>();
+	/** Whether the player wants "new quest available" messages. */
+	private boolean notifyEnabled = true;
+
+	public boolean isNotifyEnabled() {
+		return notifyEnabled;
+	}
+
+	public void setNotifyEnabled(boolean notifyEnabled) {
+		this.notifyEnabled = notifyEnabled;
+		dirty = true;
+	}
+
+	/** @return true if the player was already told this quest is available. */
+	public boolean isNotified(String questId) {
+		return notified.contains(questId);
+	}
+
+	/** @param value true = mark as announced; false = it may be announced again. */
+	public void setNotified(String questId, boolean value) {
+		if (value ? notified.add(questId) : notified.remove(questId)) {
+			dirty = true;
+		}
+	}
+
+	/** @return The announced quest ids (read-only), for saving to file. */
+	public Set<String> getNotified() {
+		return Collections.unmodifiableSet(notified);
+	}
 
 	/** @return The tracked quest id, or null. It may no longer be active; the HUD checks. */
 	public String getTracked() {
@@ -94,6 +126,7 @@ public class PlayerQuestData {
 	public void reset(String questId) {
 		active.remove(questId);
 		completed.remove(questId);
+		notified.remove(questId);
 		dirty = true;
 	}
 
@@ -101,6 +134,7 @@ public class PlayerQuestData {
 	public void resetAll() {
 		active.clear();
 		completed.clear();
+		notified.clear();
 		dirty = true;
 	}
 

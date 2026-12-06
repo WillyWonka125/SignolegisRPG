@@ -1,0 +1,153 @@
+package io.github.willywonka125.SignolegisRPG.quests.editor;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.bukkit.Material;
+
+/**
+ * What the editor knows about each objective / reward / prerequisite type: its icon, a short explanation,
+ * and which settings it has. These must match what the type's constructor reads.
+ * A type that isn't listed here (e.g. one added later) can still be edited: its existing settings are shown as text.
+ */
+public final class EditorSchemas {
+
+	/** The three kinds of entries in a quest. */
+	public enum EntryKind {
+		OBJECTIVE("Objective"), REWARD("Reward"), CONDITION("Requirement");
+
+		public final String label;
+
+		EntryKind(String label) {
+			this.label = label;
+		}
+	}
+
+	/** How a setting is edited. */
+	public enum FieldKind {
+		/** Typed in chat. */
+		TEXT,
+		/** Whole number, typed in chat. */
+		INT,
+		/** Seconds, typed in chat; 90, 30m, 2h or 1d also work. */
+		DURATION,
+		/** Number with decimals, typed in chat. */
+		DOUBLE,
+		/** Click to switch on/off. */
+		BOOL,
+		/** Right-click a Citizens NPC (or type its id). */
+		NPC,
+		/** Entity type, typed in chat. */
+		ENTITY,
+		/** Item list, picked from your inventory. */
+		ITEMS,
+		/** world/x/y/z, set to where you stand. */
+		LOCATION,
+		/** Another quest, picked from a menu. */
+		QUEST
+	}
+
+	/** One setting. For LOCATION, key is unused (it covers world, x, y and z). */
+	public record Field(String key, FieldKind kind, String label, boolean required, String help) { }
+
+	/** One type. defaults are put into a new entry of this type. */
+	public record TypeInfo(String type, Material icon, String summary, List<Field> fields, Map<String, Object> defaults) { }
+
+	private static final Map<EntryKind, Map<String, TypeInfo>> TYPES = new LinkedHashMap<>();
+
+	private static final Field DESCRIPTION = new Field("description", FieldKind.TEXT, "Description", false,
+			"Replaces the generated text shown to players.");
+
+	static {
+		for (EntryKind kind : EntryKind.values()) {
+			TYPES.put(kind, new LinkedHashMap<>());
+		}
+		objective("KILL", Material.IRON_SWORD, "Kill mobs.", Map.of("amount", 1),
+				new Field("entity", FieldKind.ENTITY, "Mob type", false, "Empty = any mob."),
+				new Field("amount", FieldKind.INT, "Amount", true, "How many to kill."),
+				DESCRIPTION);
+		objective("COLLECT", Material.CHEST, "Have items in your inventory (nothing is taken).", Map.of(),
+				new Field("items", FieldKind.ITEMS, "Items", true, "Click items in your inventory to add them."),
+				DESCRIPTION);
+		objective("DELIVER", Material.HOPPER, "Bring items to an NPC (they are taken).", Map.of(),
+				new Field("npc", FieldKind.NPC, "NPC", true, "Who to bring the items to."),
+				new Field("items", FieldKind.ITEMS, "Items", true, "Click items in your inventory to add them."),
+				DESCRIPTION);
+		objective("TALK", Material.PLAYER_HEAD, "Right-click an NPC.", Map.of(),
+				new Field("npc", FieldKind.NPC, "NPC", true, "Who to talk to."),
+				DESCRIPTION);
+		objective("LOCATION", Material.COMPASS, "Go to a place.", Map.of("radius", 3),
+				new Field("", FieldKind.LOCATION, "Location", true, "Click to use where you are standing."),
+				new Field("radius", FieldKind.DOUBLE, "Radius", false, "How close counts, in blocks. Default 3."),
+				DESCRIPTION);
+		objective("WAIT", Material.CLOCK, "Wait, counted from the start of the stage.", Map.of("seconds", 60),
+				new Field("seconds", FieldKind.DURATION, "Time", true, "Seconds, or e.g. 30m, 2h, 1d."),
+				DESCRIPTION);
+		objective("LEVEL", Material.EXPERIENCE_BOTTLE, "Reach an XP level.", Map.of("level", 10),
+				new Field("level", FieldKind.INT, "Level", true, "The level to reach."),
+				DESCRIPTION);
+
+		reward("XP", Material.EXPERIENCE_BOTTLE, "Give experience.", Map.of("amount", 10),
+				new Field("amount", FieldKind.INT, "Amount", true, "Points (or levels, below)."),
+				new Field("levels", FieldKind.BOOL, "Give levels", false, "On = levels, off = points."));
+		reward("ITEMS", Material.CHEST, "Give items (extra ones drop at the player's feet).", Map.of(),
+				new Field("items", FieldKind.ITEMS, "Items", true, "Click items in your inventory to add them."));
+		reward("COMMAND", Material.COMMAND_BLOCK, "Run a console command; {player} = the player's name.", Map.of(),
+				new Field("command", FieldKind.TEXT, "Command", true, "Without the /, e.g. give {player} diamond 1"),
+				new Field("description", FieldKind.TEXT, "Description", false, "Shown in reward lists; empty = hidden."));
+		reward("MONEY", Material.GOLD_INGOT, "Give money (needs Vault and an economy plugin).", Map.of("amount", 100),
+				new Field("amount", FieldKind.DOUBLE, "Amount", true, "How much money."));
+
+		condition("QUEST_COMPLETED", Material.WRITTEN_BOOK, "Must have completed another quest.", Map.of(),
+				new Field("quest", FieldKind.QUEST, "Quest", true, "Click to pick the quest."),
+				new Field("times", FieldKind.INT, "Times completed", false, "How many times it must be completed. Default 1."));
+		condition("PERMISSION", Material.NAME_TAG, "Must have a permission.", Map.of(),
+				new Field("permission", FieldKind.TEXT, "Permission", true, "e.g. signolegis.rank.knight"),
+				new Field("description", FieldKind.TEXT, "Description", false, "Shown when the player doesn't have it."));
+		condition("LEVEL", Material.EXPERIENCE_BOTTLE, "Must be at least this XP level.", Map.of("level", 5),
+				new Field("level", FieldKind.INT, "Level", true, "Minimum level."));
+	}
+
+	private EditorSchemas() { }
+
+	private static void objective(String type, Material icon, String summary, Map<String, Object> defaults, Field... fields) {
+		add(EntryKind.OBJECTIVE, type, icon, summary, defaults, fields);
+	}
+
+	private static void reward(String type, Material icon, String summary, Map<String, Object> defaults, Field... fields) {
+		add(EntryKind.REWARD, type, icon, summary, defaults, fields);
+	}
+
+	private static void condition(String type, Material icon, String summary, Map<String, Object> defaults, Field... fields) {
+		add(EntryKind.CONDITION, type, icon, summary, defaults, fields);
+	}
+
+	private static void add(EntryKind kind, String type, Material icon, String summary, Map<String, Object> defaults, Field... fields) {
+		TYPES.get(kind).put(type, new TypeInfo(type, icon, summary, List.of(fields), defaults));
+	}
+
+	/** @return The known types of this kind, in display order. */
+	public static List<TypeInfo> types(EntryKind kind) {
+		return new ArrayList<>(TYPES.get(kind).values());
+	}
+
+	/**
+	 * @return What the editor knows about this entry's type. For a type it doesn't know, a stand-in whose
+	 * fields are the entry's existing settings, edited as text.
+	 */
+	public static TypeInfo info(EntryKind kind, QuestDraft.Entry entry) {
+		TypeInfo known = TYPES.get(kind).get(entry.getType());
+		if (known != null) {
+			return known;
+		}
+		List<Field> fields = new ArrayList<>();
+		for (String key : entry.values.keySet()) {
+			if (!key.equals("type")) {
+				fields.add(new Field(key, FieldKind.TEXT, key, false, "Unknown type: edited as text."));
+			}
+		}
+		return new TypeInfo(entry.getType(), Material.PAPER, "A type the editor doesn't know.", fields, Map.of());
+	}
+}

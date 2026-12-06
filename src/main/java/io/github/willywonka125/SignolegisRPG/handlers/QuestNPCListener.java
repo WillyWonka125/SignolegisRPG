@@ -92,7 +92,8 @@ public class QuestNPCListener implements Listener {
 		List<Quest> quests = new ArrayList<>();
 		for (String id : trait.getQuests()) {
 			Quest quest = qr.getQuest(id);
-			if (quest != null) {
+			// Hidden quests stay secret until the player meets their prerequisites.
+			if (quest != null && qm.isVisible(player, quest)) {
 				quests.add(quest);
 			}
 		}

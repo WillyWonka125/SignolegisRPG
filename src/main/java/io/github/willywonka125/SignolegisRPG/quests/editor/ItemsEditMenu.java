@@ -1,0 +1,160 @@
+package io.github.willywonka125.SignolegisRPG.quests.editor;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.bukkit.ChatColor;
+import org.bukkit.Material;
+import org.bukkit.entity.HumanEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import io.github.willywonka125.SignolegisRPG.quests.QuestMenuItems;
+import io.github.willywonka125.SignolegisRPG.util.Text;
+
+/**
+ * Edits an item list (COLLECT, DELIVER, ITEMS reward). Click an item in your own inventory to add it
+ * (material, amount, and its name/lore if it has them); nothing is taken from you.
+ */
+class ItemsEditMenu extends EditorMenu {
+
+	private static final int MAX_ITEMS = 45;
+
+	private final QuestDraft.Entry entry;
+	private final String key;
+	private final Runnable back;
+
+	ItemsEditMenu(QuestEditor editor, Player player, QuestDraft.Entry entry, String key, Runnable back) {
+		super(editor, player, 54, "Items");
+		this.entry = entry;
+		this.key = key;
+		this.back = back;
+	}
+
+	/** @return The entry's item list (created if missing). Each item is a map: material, amount, name, lore. */
+	@SuppressWarnings("unchecked")
+	private List<Map<String, Object>> items() {
+		Object value = entry.values.get(key);
+		if (!(value instanceof List<?>)) {
+			value = new ArrayList<Map<String, Object>>();
+			entry.values.put(key, value);
+		}
+		return (List<Map<String, Object>>) value;
+	}
+
+	@Override
+	protected void draw() {
+		if (draft() == null) {
+			return;
+		}
+		inv.clear();
+		List<Map<String, Object>> items = items();
+		for (int i = 0; i < items.size() && i < MAX_ITEMS; i++) {
+			Map<String, Object> item = items.get(i);
+			Material material = Material.matchMaterial(String.valueOf(item.get("material")));
+			int amount = amount(item);
+			List<String> lore = new ArrayList<>();
+			lore.add(ChatColor.WHITE + "Amount: " + amount);
+			if (item.get("name") != null) {
+				lore.add(ChatColor.GRAY + "Must be named: " + ChatColor.RESET + Text.color(String.valueOf(item.get("name"))));
+			}
+			if (item.get("lore") instanceof List<?> l && !l.isEmpty()) {
+				lore.add(ChatColor.GRAY + "Must have its lore (" + l.size() + " line(s))");
+			}
+			if (material == null || !material.isItem()) {
+				lore.add(ChatColor.RED + "Unknown material: " + item.get("material"));
+			}
+			lore.add("");
+			lore.add(ChatColor.DARK_GRAY + "Left-click +1, shift + left-click +10");
+			lore.add(ChatColor.DARK_GRAY + "Right-click -1");
+			lore.add(deleteHint(i));
+			String name = ChatColor.YELLOW + Text.pretty(String.valueOf(item.get("material")));
+			ItemStack stack = QuestMenuItems.item(material == null || !material.isItem() ? Material.BARRIER : material, name, lore);
+			stack.setAmount(Math.max(1, Math.min(amount, stack.getMaxStackSize())));
+			inv.setItem(i, stack);
+		}
+		button(ADD_SLOT, Material.HOPPER, ChatColor.GREEN + "Add items",
+				ChatColor.GRAY + "Click an item in your own inventory",
+				ChatColor.GRAY + "to add it (with its name and lore).",
+				ChatColor.GRAY + "Nothing is taken from you.");
+		backButton();
+	}
+
+	@Override
+	public void handleClick(HumanEntity who, int slot, ClickType click) {
+		if (draft() == null) {
+			return;
+		}
+		if (slot == BACK_SLOT) {
+			back.run();
+			return;
+		}
+		List<Map<String, Object>> items = items();
+		if (slot >= items.size() || slot >= MAX_ITEMS) {
+			return;
+		}
+		Map<String, Object> item = items.get(slot);
+		switch (click) {
+		case LEFT -> item.put("amount", amount(item) + 1);
+		case SHIFT_LEFT -> item.put("amount", amount(item) + 10);
+		case RIGHT -> item.put("amount", Math.max(1, amount(item) - 1));
+		case SHIFT_RIGHT -> {
+			if (confirmClick(slot)) {
+				items.remove(slot);
+			}
+		}
+		default -> { }
+		}
+		draw();
+	}
+
+	@Override
+	public void handleBottomClick(HumanEntity who, ItemStack clicked, ClickType click) {
+		if (clicked == null || clicked.getType().isAir() || draft() == null) {
+			return;
+		}
+		Map<String, Object> item = new LinkedHashMap<>();
+		item.put("material", clicked.getType().name());
+		item.put("amount", clicked.getAmount());
+		ItemMeta meta = clicked.getItemMeta();
+		if (meta != null && meta.hasDisplayName()) {
+			item.put("name", uncolor(meta.getDisplayName()));
+		}
+		if (meta != null && meta.hasLore()) {
+			List<String> lore = new ArrayList<>();
+			for (String line : meta.getLore()) {
+				lore.add(uncolor(line));
+			}
+			item.put("lore", lore);
+		}
+		// Same item already listed: add to its amount instead of a second entry.
+		for (Map<String, Object> existing : items()) {
+			if (Objects.equals(existing.get("material"), item.get("material")) && Objects.equals(existing.get("name"), item.get("name"))
+					&& Objects.equals(existing.get("lore"), item.get("lore"))) {
+				existing.put("amount", amount(existing) + clicked.getAmount());
+				draw();
+				return;
+			}
+		}
+		if (items().size() >= MAX_ITEMS) {
+			player.sendMessage(ChatColor.RED + "That's the most items one list can have.");
+			return;
+		}
+		items().add(item);
+		draw();
+	}
+
+	private static int amount(Map<String, Object> item) {
+		return item.get("amount") instanceof Number n ? n.intValue() : 1;
+	}
+
+	/** Turns colors back into &-codes, the way quest files write them. */
+	private static String uncolor(String text) {
+		return text.replace(ChatColor.COLOR_CHAR, '&');
+	}
+}

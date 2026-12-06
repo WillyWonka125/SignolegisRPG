@@ -25,6 +25,8 @@ public class MenuListener implements Listener {
 			e.setCancelled(true);
 			if (e.getRawSlot() < menu.getInventory().getSize()) {
 				menu.handleClick(e.getWhoClicked(), e.getRawSlot(), e.getClick());
+			} else {
+				menu.handleBottomClick(e.getWhoClicked(), e.getCurrentItem(), e.getClick());
 			}
 		}
 	}

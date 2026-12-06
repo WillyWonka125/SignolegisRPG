@@ -17,13 +17,13 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 /**
  * Builds the item icons and hover text shared by the quest menus.
  */
-final class QuestMenuItems {
+public final class QuestMenuItems {
 
 	private QuestMenuItems() {
 	}
 
 	/** @return An icon with a name and hover lines. */
-	static ItemStack item(Material material, String name, List<String> lore) {
+	public static ItemStack item(Material material, String name, List<String> lore) {
 		ItemStack item = new ItemStack(material);
 		ItemMeta meta = item.getItemMeta();
 		if (meta != null) {
@@ -78,7 +78,7 @@ final class QuestMenuItems {
 	}
 
 	/** Splits text into lines of at most about maxLength characters, on spaces. */
-	static List<String> wrap(String text, int maxLength) {
+	public static List<String> wrap(String text, int maxLength) {
 		List<String> lines = new ArrayList<>();
 		StringBuilder line = new StringBuilder();
 		for (String word : text.split(" ")) {

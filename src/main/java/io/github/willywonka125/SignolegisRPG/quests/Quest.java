@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A quest as defined in quests.yml. Read-only once loaded.
+ * A quest as defined in its file (quests/<id>.yml). Read-only once loaded.
  */
 public class Quest {
 
@@ -17,6 +17,9 @@ public class Quest {
 	private final List<Stage> stages;
 	private final List<Reward> rewards;
 	private final Map<String, String> dialogue;
+	private final boolean hidden;
+	private final boolean announce;
+	private final boolean announceRepeat;
 
 	/**
 	 * @param id Key in quests.yml.
@@ -28,9 +31,13 @@ public class Quest {
 	 * @param stages Stages, in order (at least one).
 	 * @param rewards Given on completion.
 	 * @param dialogue NPC lines by key (offer, accept, in_progress, complete, after).
+	 * @param hidden true = NPCs don't show it to players who don't meet its prerequisites yet.
+	 * @param announce true = tell players (once) when they can start it.
+	 * @param announceRepeat true = tell them again each time it can be done again (after a cooldown).
 	 */
 	public Quest(String id, String name, String description, int maxCompletions, long cooldown, List<Condition> prerequisites,
-			List<Stage> stages, List<Reward> rewards, Map<String, String> dialogue) {
+			List<Stage> stages, List<Reward> rewards, Map<String, String> dialogue, boolean hidden, boolean announce,
+			boolean announceRepeat) {
 
 		this.id = id;
 		this.name = name;
@@ -41,6 +48,9 @@ public class Quest {
 		this.stages = List.copyOf(stages);
 		this.rewards = List.copyOf(rewards);
 		this.dialogue = Map.copyOf(dialogue);
+		this.hidden = hidden;
+		this.announce = announce;
+		this.announceRepeat = announceRepeat;
 
 	}
 
@@ -76,6 +86,21 @@ public class Quest {
 	/** @return How many times a player can complete the quest; 0 = unlimited. */
 	public int getMaxCompletions() {
 		return maxCompletions;
+	}
+
+	/** @return true if NPCs keep the quest secret until the player meets its prerequisites. */
+	public boolean isHidden() {
+		return hidden;
+	}
+
+	/** @return true if players are told (once) when they can start this quest. */
+	public boolean isAnnounce() {
+		return announce;
+	}
+
+	/** @return true if players are told again each time this quest can be done again. */
+	public boolean isAnnounceRepeat() {
+		return announceRepeat;
 	}
 
 	/**

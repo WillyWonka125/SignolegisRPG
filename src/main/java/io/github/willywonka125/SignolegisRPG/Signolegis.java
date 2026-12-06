@@ -17,7 +17,9 @@ import io.github.willywonka125.SignolegisRPG.handlers.QuestListener;
 import io.github.willywonka125.SignolegisRPG.handlers.QuestNPCListener;
 import io.github.willywonka125.SignolegisRPG.quests.QuestAdminCommand;
 import io.github.willywonka125.SignolegisRPG.quests.QuestManager;
+import io.github.willywonka125.SignolegisRPG.quests.QuestNotifier;
 import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
+import io.github.willywonka125.SignolegisRPG.quests.editor.QuestEditor;
 import io.github.willywonka125.SignolegisRPG.util.PendingCommand;
 import io.github.willywonka125.SignolegisRPG.util.ChestStateFile;
 import io.github.willywonka125.SignolegisRPG.util.DataFile;
@@ -46,6 +48,7 @@ public class Signolegis extends JavaPlugin  {
 	private QuestRegister qr = null;
 	private QuestManager qm = null;
 	private QuestAdminCommand questAdmin = null;
+	private QuestEditor questEditor = null;
 
 	// Event Listeners
 	private ChestHandler ch = null;
@@ -55,6 +58,7 @@ public class Signolegis extends JavaPlugin  {
 	private ChestAccessListener chestAccessListener = null;
 	private QuestListener questListener = null;
 	private QuestNPCListener questNPCListener = null;
+	private QuestNotifier questNotifier = null;
 
 	// Theme!
 	ChatColor primaryColor = ChatColor.AQUA;
@@ -93,13 +97,15 @@ public void onEnable() {
 		// Costructors
 		cr = new ChestRegister(this, df);
 		r = new LoreRegister(this, df);
-		// Quests: register (quests.yml) first, then the manager, then everything that uses them.
+		// Quests: register (quest files) first, then the manager, then everything that uses them.
 		qr = new QuestRegister(this);
 		qr.loadAll();
 		qm = new QuestManager(this);
+		questEditor = new QuestEditor(this);
 		questAdmin = new QuestAdminCommand(this);
 		questListener = new QuestListener(this);
 		questNPCListener = new QuestNPCListener(this);
+		questNotifier = new QuestNotifier(this);
 		q = new Quests(this);
 		gu = new GeneralUtil(this);
 		ch = new ChestHandler(this);
@@ -119,7 +125,8 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(chestAccessListener, this);
 		getServer().getPluginManager().registerEvents(questListener, this);
 		getServer().getPluginManager().registerEvents(questNPCListener, this);
-		//getServer().getPluginManager().registerEvents(im, this);
+		getServer().getPluginManager().registerEvents(questNotifier, this);
+		getServer().getPluginManager().registerEvents(questEditor, this);
 	   
 	   //Citizens Setup
 	   net.citizensnpcs.api.CitizensAPI.getTraitFactory().registerTrait(net.citizensnpcs.api.trait.TraitInfo.create(QuestNPC.class).withName("QuestNPC"));
@@ -129,11 +136,15 @@ public void onEnable() {
 
 	   // Quest progress for online players (after /reload) + live-objective and autosave tasks
 	   qm.start();
+	   questNotifier.start();
 	   
 	   getLogger().info("SignolegisRPG has started.");
    }
 
    public void onDisable() {
+	   if (df == null) {
+		   return; // onEnable stopped early (e.g. Citizens missing), so there is nothing to save
+	   }
 	   this.saveConfig(); //I think this makes the plugin unable to accept config changes made while running
 	   df.saveDataFile();
 	   ch.saveOpenInventories();
@@ -167,7 +178,7 @@ public void onEnable() {
 		   primaryColor + "/sg rc,registerchest <chestname>" + secondaryColor +" - Register the chest you are looking at.",
 		   primaryColor + "/sg dc,deletechest [name]" + secondaryColor + " - Delete (unregister) the chest you are looking at, or chest [name].",
 		   primaryColor + "/sg ce,chesteditor" + secondaryColor + " - Opens the chest edit menu for the chest you're looking at.",
-		   primaryColor + "/sg quest" + secondaryColor + " - Quest admin: reload, list, start, reset.",
+		   primaryColor + "/sg quest" + secondaryColor + " - Quest admin: edit, reload, list, here, start, reset.",
 		   primaryColor + "/sg nq,npcquest" + secondaryColor + " - Quests offered by the selected NPC: add, remove, list."
    };
    
@@ -375,6 +386,7 @@ public void onEnable() {
    }
 
    //Getters!
+   public QuestEditor getQuestEditor() { return questEditor; }
    public DataFile getDataFile() { return df; }
    public LoreRegister getRegister() { return r; }
    public ChestRegister getChestRegister () { return cr; }

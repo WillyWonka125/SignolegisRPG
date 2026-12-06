@@ -80,14 +80,14 @@ public class QuestManager {
 		Bukkit.getScheduler().runTask(si, () -> checkLive(player));
 	}
 
-	/** Call after quests.yml is reloaded: fixes everyone online whose stage no longer exists. */
+	/** Call after quests are reloaded or edited: fixes everyone online whose stage no longer exists. */
 	public void validateAll() {
 		for (Player p : Bukkit.getOnlinePlayers()) {
 			onJoin(p);
 		}
 	}
 
-	/** Fixes stage numbers that no longer exist (an admin removed stages from quests.yml). */
+	/** Fixes stage numbers and objectives that no longer exist (an admin removed them from a quest). */
 	private void validate(Player player) {
 		PlayerQuestData data = getData(player);
 		for (ActiveQuest aq : data.getActive().values()) {
@@ -97,6 +97,9 @@ public class QuestManager {
 						+ "', which no longer exists; moved to the last stage.");
 				aq.setStage(quest.getStages().size() - 1, System.currentTimeMillis());
 				data.setDirty(true);
+			}
+			if (quest != null && aq.retainProgress(quest.getStages().get(aq.getStage()).getObjectives().keySet())) {
+				data.setDirty(true); // objectives removed from the stage: their progress is dropped
 			}
 		}
 	}
@@ -113,6 +116,26 @@ public class QuestManager {
 	}
 
 	// -- Starting / abandoning ----------------------
+
+	/**
+	 * @return true if NPCs should show this quest to the player: it isn't hidden, or the player meets its
+	 * prerequisites, is on it, or has completed it before.
+	 */
+	public boolean isVisible(Player player, Quest quest) {
+		if (!quest.isHidden()) {
+			return true;
+		}
+		PlayerQuestData data = getData(player);
+		if (data.isActive(quest.getId()) || data.getCompletion(quest.getId()) != null) {
+			return true;
+		}
+		for (Condition condition : quest.getPrerequisites()) {
+			if (!condition.test(player)) {
+				return false;
+			}
+		}
+		return true;
+	}
 
 	/**
 	 * @return null if the player may start the quest now, otherwise why not (a message for the player).
@@ -170,6 +193,7 @@ public class QuestManager {
 		ActiveQuest aq = new ActiveQuest(quest.getId(), now, giverNpc);
 		data.addActive(aq);
 		data.setTracked(quest.getId()); // a newly started quest becomes the one shown in the HUD
+		data.setNotified(quest.getId(), true); // the player found it; don't announce it later
 		store.save(player.getUniqueId());
 
 		player.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "Quest started: " + ChatColor.RESET + ChatColor.YELLOW + Text.color(quest.getName()));
@@ -366,6 +390,7 @@ public class QuestManager {
 				si.getLogger().warning("Quest '" + quest.getId() + "': a reward failed for " + player.getName() + ": " + ex);
 			}
 		}
+		Bukkit.getPluginManager().callEvent(new QuestCompleteEvent(player, quest));
 	}
 
 	// -- Admin --------------------------------------

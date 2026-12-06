@@ -1,6 +1,8 @@
 package io.github.willywonka125.SignolegisRPG.chests;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -166,6 +168,11 @@ public class ChestRegister {
 		return getChest(findRegisteredKey(holder));
 	}
 	
+	/** @return All registered chests (read-only). */
+	public Collection<RegisteredChest> getChests() {
+		return Collections.unmodifiableCollection(registeredChests.values());
+	}
+
 	public boolean isRegistered(String key) {
 		return registeredChests.containsKey(key);
 	}

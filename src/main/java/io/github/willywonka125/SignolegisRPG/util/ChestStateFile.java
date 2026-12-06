@@ -31,7 +31,12 @@ import io.github.willywonka125.SignolegisRPG.Signolegis;
  *       &lt;group&gt;:
  *         slots: ...
  *         last_refill: ...
+ *     shared:
+ *       all:
+ *         last_refill: ...         (SHARED chests keep their items in the real chest; only refill state is stored)
+ *     anchor: &lt;millis&gt;           (start of the FIXED refill schedule)
  * </pre>
+ * Every owner can also have refills (how many refills so far) and refill_pending (a quest asked for a refill).
  */
 public class ChestStateFile {
 
@@ -41,9 +46,16 @@ public class ChestStateFile {
 	public static final String PLAYERS = "players";
 	/** Owner type for per-group contents (owner id = group name). */
 	public static final String GROUPS = "groups";
+	/** Owner type for SHARED chests (owner id = {@link #SHARED_ID}): only refill state, no slots. */
+	public static final String SHARED = "shared";
+	/** The one owner id used with {@link #SHARED}. */
+	public static final String SHARED_ID = "all";
 
 	private static final String PATH_SLOTS = "slots";
 	private static final String PATH_LAST_REFILL = "last_refill";
+	private static final String PATH_REFILLS = "refills";
+	private static final String PATH_REFILL_PENDING = "refill_pending";
+	private static final String PATH_ANCHOR = "anchor";
 
 	private final Signolegis si;
 	private final File file;
@@ -150,6 +162,36 @@ public class ChestStateFile {
 	 */
 	public void setLastRefill(String key, String ownerType, String ownerId, long millis) {
 		state.set(ownerPath(key, ownerType, ownerId) + "." + PATH_LAST_REFILL, millis);
+	}
+
+	/** @return How many times this owner's contents have been refilled (the first fill doesn't count). */
+	public int getRefills(String key, String ownerType, String ownerId) {
+		return state.getInt(ownerPath(key, ownerType, ownerId) + "." + PATH_REFILLS, 0);
+	}
+
+	/** Does not save. */
+	public void setRefills(String key, String ownerType, String ownerId, int refills) {
+		state.set(ownerPath(key, ownerType, ownerId) + "." + PATH_REFILLS, refills);
+	}
+
+	/** @return true if a quest completion asked for this owner's contents to be refilled on the next open. */
+	public boolean isRefillPending(String key, String ownerType, String ownerId) {
+		return state.getBoolean(ownerPath(key, ownerType, ownerId) + "." + PATH_REFILL_PENDING, false);
+	}
+
+	/** Does not save. */
+	public void setRefillPending(String key, String ownerType, String ownerId, boolean pending) {
+		state.set(ownerPath(key, ownerType, ownerId) + "." + PATH_REFILL_PENDING, pending ? true : null);
+	}
+
+	/** @return When the chest's FIXED refill schedule started (milliseconds), or 0 if it hasn't started yet. */
+	public long getAnchor(String key) {
+		return state.getLong(chestPath(key) + "." + PATH_ANCHOR, 0L);
+	}
+
+	/** Restarts the chest's FIXED refill schedule from this time. Does not save. */
+	public void setAnchor(String key, long millis) {
+		state.set(chestPath(key) + "." + PATH_ANCHOR, millis);
 	}
 
 	// -- Whole chests -------------------------------

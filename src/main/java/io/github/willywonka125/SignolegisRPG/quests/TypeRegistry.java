@@ -54,27 +54,27 @@ public class TypeRegistry<T> {
 	 */
 	public T create(ConfigurationSection section, String where) {
 		if (section == null) {
-			logger.warning("quests.yml (" + where + "): " + kind + " has no settings.");
+			logger.warning("Quest (" + where + "): " + kind + " has no settings.");
 			return null;
 		}
 		String type = section.getString("type");
 		if (type == null || type.isBlank()) {
-			logger.warning("quests.yml (" + where + "): " + kind + " has no 'type'.");
+			logger.warning("Quest (" + where + "): " + kind + " has no 'type'.");
 			return null;
 		}
 		Function<ConfigurationSection, T> factory = factories.get(type.toUpperCase());
 		if (factory == null) {
-			logger.warning("quests.yml (" + where + "): unknown " + kind + " type '" + type + "'. Known types: " + String.join(", ", factories.keySet()));
+			logger.warning("Quest (" + where + "): unknown " + kind + " type '" + type + "'. Known types: " + String.join(", ", factories.keySet()));
 			return null;
 		}
 		try {
 			return factory.apply(section);
 		} catch (IllegalArgumentException ex) {
 			// Bad settings, reported by the type's constructor.
-			logger.warning("quests.yml (" + where + "): " + kind + " '" + type + "': " + ex.getMessage());
+			logger.warning("Quest (" + where + "): " + kind + " '" + type + "': " + ex.getMessage());
 		} catch (RuntimeException ex) {
 			// Anything unexpected (e.g. a bug in a type's constructor): still don't stop the other quests loading.
-			logger.warning("quests.yml (" + where + "): " + kind + " '" + type + "' failed to load: " + ex);
+			logger.warning("Quest (" + where + "): " + kind + " '" + type + "' failed to load: " + ex);
 		}
 		return null;
 	}

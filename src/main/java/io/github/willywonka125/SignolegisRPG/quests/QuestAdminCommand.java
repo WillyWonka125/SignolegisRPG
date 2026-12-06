@@ -13,7 +13,7 @@ import net.citizensnpcs.api.npc.NPC;
 /**
  * Admin quest commands, under /sg:
  * <ul>
- * <li>/sg quest reload | list | start &lt;player&gt; &lt;id&gt; | reset &lt;player&gt; [id]</li>
+ * <li>/sg quest edit [id] | reload | list | here | start &lt;player&gt; &lt;id&gt; | reset &lt;player&gt; [id]</li>
  * <li>/sg npcquest add &lt;id&gt; | remove &lt;id&gt; | list - on the NPC selected with /npc select</li>
  * </ul>
  */
@@ -32,11 +32,19 @@ public class QuestAdminCommand {
 		String sub = args.length > 1 ? args[1].toLowerCase() : "";
 
 		switch (sub) {
+		case "edit" -> {
+			if (args.length > 2) {
+				si.getQuestEditor().edit(player, args[2].toLowerCase());
+			} else {
+				si.getQuestEditor().openList(player);
+			}
+		}
+
 		case "reload" -> {
 			int count = qr.loadAll();
 			qr.checkNpcs();
 			qm.validateAll();
-			player.sendMessage(ChatColor.GREEN + "Reloaded quests.yml: " + count + " quest(s) loaded. Check the console for warnings.");
+			player.sendMessage(ChatColor.GREEN + "Reloaded the quests folder: " + count + " quest(s) loaded. Check the console for warnings.");
 		}
 
 		case "list" -> {
@@ -52,7 +60,7 @@ public class QuestAdminCommand {
 		}
 
 		case "here" -> {
-			// Prints a LOCATION objective for where you stand, to paste into quests.yml.
+			// Prints a LOCATION objective for where you stand, to paste into a quest file.
 			org.bukkit.Location loc = player.getLocation();
 			String line = "{ type: LOCATION, world: " + loc.getWorld().getName() + ", x: " + loc.getBlockX()
 					+ ", y: " + loc.getBlockY() + ", z: " + loc.getBlockZ() + ", radius: 5 }";
@@ -94,7 +102,8 @@ public class QuestAdminCommand {
 		}
 
 		default -> {
-			player.sendMessage(ChatColor.AQUA + "/sg quest reload" + ChatColor.GREEN + " - Reload quests.yml.");
+			player.sendMessage(ChatColor.AQUA + "/sg quest edit [id]" + ChatColor.GREEN + " - Open the quest editor.");
+			player.sendMessage(ChatColor.AQUA + "/sg quest reload" + ChatColor.GREEN + " - Reload all quest files.");
 			player.sendMessage(ChatColor.AQUA + "/sg quest list" + ChatColor.GREEN + " - List loaded quests.");
 			player.sendMessage(ChatColor.AQUA + "/sg quest here" + ChatColor.GREEN + " - LOCATION objective line for where you stand.");
 			player.sendMessage(ChatColor.AQUA + "/sg quest start <player> <id>" + ChatColor.GREEN + " - Force-start a quest.");

@@ -1,0 +1,303 @@
+package io.github.willywonka125.SignolegisRPG.quests.editor;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.logging.Level;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+
+import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
+import net.citizensnpcs.api.event.NPCRightClickEvent;
+import net.citizensnpcs.api.npc.NPC;
+
+/**
+ * The in-game quest editor (/sg quest edit).
+ * <p>
+ * Each admin edits one {@link QuestDraft} at a time. Nothing changes for players until Save, which checks
+ * the draft the same way loading does, writes quests/&lt;id&gt;.yml and reloads just that quest.
+ * Closing the menu keeps the draft; /sg quest edit &lt;id&gt; picks it up again.
+ * <p>
+ * Text is typed in chat (a "prompt"): the menu closes, the next chat message is the answer, then the menu reopens.
+ */
+public class QuestEditor implements Listener {
+
+	/** Waiting for a chat message. onInput returns an error to show (and ask again), or null if the input was used. */
+	private record Prompt(Function<String, String> onInput, Runnable reopen) { }
+
+	/** Waiting for a right-click on an NPC. */
+	private record NpcPick(Consumer<NPC> onPick, Runnable reopen) { }
+
+	private final Signolegis si;
+	private final QuestRegister qr;
+	private final Map<UUID, QuestDraft> drafts = new ConcurrentHashMap<>();
+	// Read from the async chat thread, so these must be thread-safe maps.
+	private final Map<UUID, Prompt> prompts = new ConcurrentHashMap<>();
+	private final Map<UUID, NpcPick> npcPicks = new ConcurrentHashMap<>();
+	/** When each player last picked an NPC: one right-click can fire the event twice. */
+	private final Map<UUID, Long> lastPick = new ConcurrentHashMap<>();
+
+	public QuestEditor(Signolegis instance) {
+		si = instance;
+		qr = si.getQuestRegister();
+	}
+
+	public Signolegis getPlugin() {
+		return si;
+	}
+
+	// -- Drafts -------------------------------------
+
+	/** @return The player's draft, or null if they aren't editing anything. */
+	public QuestDraft getDraft(Player player) {
+		return drafts.get(player.getUniqueId());
+	}
+
+	/** Opens the list of all quests. */
+	public void openList(Player player) {
+		new QuestListEditMenu(this, player, 0).show();
+	}
+
+	/** Starts (or resumes) editing a quest and opens its menu. */
+	public void edit(Player player, String id) {
+		QuestDraft current = getDraft(player);
+		if (current != null && current.getId().equals(id)) {
+			player.sendMessage(ChatColor.YELLOW + "Resuming your unsaved changes to '" + id + "'.");
+			new QuestEditMenu(this, player).show();
+			return;
+		}
+		File file = qr.getFile(id);
+		if (!file.exists()) {
+			player.sendMessage(ChatColor.RED + "There is no quest file for '" + id + "' (quests/" + id + ".yml).");
+			return;
+		}
+		start(player, QuestDraft.load(id, file));
+	}
+
+	/** Starts a new, empty quest. */
+	public void create(Player player, String id) {
+		start(player, QuestDraft.blank(id));
+	}
+
+	/** Starts a new quest that is a copy of an existing one. */
+	public void copy(Player player, String sourceId, String newId) {
+		QuestDraft source = QuestDraft.load(sourceId, qr.getFile(sourceId));
+		QuestDraft copy = source.copyAs(newId);
+		copy.name = source.name + " (copy)";
+		start(player, copy);
+	}
+
+	private void start(Player player, QuestDraft draft) {
+		QuestDraft old = drafts.put(player.getUniqueId(), draft);
+		if (old != null && !old.getId().equals(draft.getId())) {
+			player.sendMessage(ChatColor.YELLOW + "Your unsaved changes to '" + old.getId() + "' were dropped.");
+		}
+		warnOtherEditors(player, draft.getId());
+		new QuestEditMenu(this, player).show();
+	}
+
+	/** Two admins editing the same quest: whoever saves last overwrites the other. */
+	private void warnOtherEditors(Player player, String id) {
+		for (Map.Entry<UUID, QuestDraft> e : drafts.entrySet()) {
+			if (!e.getKey().equals(player.getUniqueId()) && e.getValue().getId().equals(id)) {
+				Player other = Bukkit.getPlayer(e.getKey());
+				String name = other != null ? other.getName() : "someone";
+				player.sendMessage(ChatColor.GOLD + "Note: " + name + " is also editing '" + id + "'. Whoever saves last overwrites the other's changes.");
+			}
+		}
+	}
+
+	/** @return true if the id is free for a new quest (and valid); otherwise tells the player why not. */
+	public boolean checkNewId(Player player, String id) {
+		if (!QuestRegister.ID_PATTERN.matcher(id).matches()) {
+			player.sendMessage(ChatColor.RED + "Quest ids may only use a-z, 0-9 and _ (e.g. lost_ring).");
+			return false;
+		}
+		if (qr.getFile(id).exists() || qr.isQuest(id)) {
+			player.sendMessage(ChatColor.RED + "A quest with id '" + id + "' already exists.");
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Checks the draft and, if it's fine, writes the file and makes it live.
+	 * @return true if saved; false if there were problems (they are listed to the player).
+	 */
+	public boolean save(Player player) {
+		QuestDraft draft = getDraft(player);
+		if (draft == null) {
+			return false;
+		}
+		String id = draft.getId();
+		List<String> problems = qr.check(id, draft.toYaml());
+		if (!problems.isEmpty()) {
+			player.sendMessage(ChatColor.RED + "Not saved. Fix these first:");
+			for (int i = 0; i < problems.size() && i < 8; i++) {
+				String problem = problems.get(i);
+				if (problem.startsWith("Quest (")) {
+					problem = problem.substring("Quest ".length()); // the player knows which quest
+				}
+				player.sendMessage(ChatColor.RED + " - " + ChatColor.GRAY + problem);
+			}
+			if (problems.size() > 8) {
+				player.sendMessage(ChatColor.GRAY + " ...and " + (problems.size() - 8) + " more (see the console).");
+			}
+			return false;
+		}
+		try {
+			draft.save(qr.getFile(id));
+		} catch (IOException ex) {
+			si.getLogger().log(Level.SEVERE, "Could not save quests/" + id + ".yml", ex);
+			player.sendMessage(ChatColor.RED + "Could not write the file; see the console.");
+			return false;
+		}
+		qr.reloadQuest(id);
+		qr.checkNpcs();
+		si.getQuestManager().validateAll(); // players mid-quest: fix stages/progress that no longer exist
+		drafts.remove(player.getUniqueId());
+		player.sendMessage(ChatColor.GREEN + "Saved quest '" + id + "'. It is live now.");
+		return true;
+	}
+
+	/** Throws the player's draft away. */
+	public void discard(Player player) {
+		QuestDraft draft = drafts.remove(player.getUniqueId());
+		if (draft != null) {
+			player.sendMessage(ChatColor.YELLOW + "Discarded your changes to '" + draft.getId() + "'.");
+		}
+	}
+
+	/**
+	 * Deletes a quest (after /sg confirm). The file is moved to quests/deleted/, not erased, so it can be restored.
+	 * Players' saved progress is kept; it is ignored while the quest doesn't exist.
+	 */
+	public void delete(Player player, String id) {
+		si.queueConfirm(player, () -> {
+			File file = qr.getFile(id);
+			File deletedFolder = new File(qr.getFolder(), "deleted");
+			deletedFolder.mkdirs();
+			File target = new File(deletedFolder, id + "-" + System.currentTimeMillis() + ".yml");
+			if (file.exists() && !file.renameTo(target)) {
+				player.sendMessage(ChatColor.RED + "Could not move quests/" + id + ".yml; nothing was deleted.");
+				return;
+			}
+			qr.unloadQuest(id);
+			player.sendMessage(ChatColor.GREEN + "Deleted quest '" + id + "'. The file was moved to quests/deleted/" + target.getName() + ".");
+		}, "delete quest " + id, "Delete quest '" + id + "'? Its file is moved to quests/deleted/; NPCs that offer it will list it as not loaded.");
+	}
+
+	// -- Chat prompts and NPC picking ---------------
+
+	/**
+	 * Closes the menu and asks the player to type something in chat.
+	 * @param question What to ask.
+	 * @param onInput Uses the answer. Returns an error message to ask again, or null when done.
+	 * @param reopen Reopens the menu afterwards (also after "cancel").
+	 */
+	public void prompt(Player player, String question, Function<String, String> onInput, Runnable reopen) {
+		npcPicks.remove(player.getUniqueId());
+		prompts.put(player.getUniqueId(), new Prompt(onInput, reopen));
+		Bukkit.getScheduler().runTask(si, () -> {
+			player.closeInventory();
+			player.sendMessage(ChatColor.GOLD + "» " + ChatColor.YELLOW + question);
+			player.sendMessage(ChatColor.GRAY + "Type it in chat (& color codes work), or type 'cancel' to go back.");
+		});
+	}
+
+	/**
+	 * Closes the menu and waits for the player to right-click an NPC (or type its id in chat).
+	 * @param onPick Uses the NPC.
+	 * @param reopen Reopens the menu afterwards (also after "cancel").
+	 */
+	public void pickNpc(Player player, String question, Consumer<NPC> onPick, Runnable reopen) {
+		prompt(player, question + " Right-click the NPC, or type its id.", text -> {
+			NPC npc;
+			try {
+				npc = io.github.willywonka125.SignolegisRPG.quests.Npcs.get(Integer.parseInt(text.trim()));
+			} catch (NumberFormatException ex) {
+				return "That's not an NPC id (a number).";
+			}
+			if (npc == null) {
+				return "There is no NPC with id " + text.trim() + ".";
+			}
+			onPick.accept(npc);
+			return null;
+		}, reopen);
+		npcPicks.put(player.getUniqueId(), new NpcPick(onPick, reopen));
+	}
+
+	@EventHandler(priority = EventPriority.LOWEST)
+	public void onChat(AsyncPlayerChatEvent e) {
+		Prompt prompt = prompts.get(e.getPlayer().getUniqueId());
+		if (prompt == null) {
+			return;
+		}
+		e.setCancelled(true); // the answer isn't shown to anyone else
+		String text = e.getMessage();
+		Player player = e.getPlayer();
+		// Chat arrives on another thread; Bukkit may only be used on the main thread.
+		Bukkit.getScheduler().runTask(si, () -> answer(player, prompt, text));
+	}
+
+	private void answer(Player player, Prompt prompt, String text) {
+		if (prompts.get(player.getUniqueId()) != prompt) {
+			return; // answered or replaced in the meantime
+		}
+		if (text.trim().equalsIgnoreCase("cancel")) {
+			prompts.remove(player.getUniqueId());
+			npcPicks.remove(player.getUniqueId());
+			prompt.reopen().run();
+			return;
+		}
+		String error = prompt.onInput().apply(text.trim());
+		if (error != null) {
+			player.sendMessage(ChatColor.RED + error + ChatColor.GRAY + " Try again, or type 'cancel'.");
+			return;
+		}
+		prompts.remove(player.getUniqueId());
+		npcPicks.remove(player.getUniqueId());
+		prompt.reopen().run();
+	}
+
+	/** Runs before QuestNPCListener; cancelling stops the normal quest giver/objective handling. */
+	@EventHandler(priority = EventPriority.LOWEST)
+	public void onNpcClick(NPCRightClickEvent e) {
+		UUID uuid = e.getClicker().getUniqueId();
+		NpcPick pick = npcPicks.remove(uuid);
+		if (pick == null) {
+			// The second event of the same click must not open the NPC's quest menu.
+			Long last = lastPick.get(uuid);
+			if (last != null && System.currentTimeMillis() - last < 500) {
+				e.setCancelled(true);
+			}
+			return;
+		}
+		lastPick.put(uuid, System.currentTimeMillis());
+		e.setCancelled(true);
+		prompts.remove(e.getClicker().getUniqueId());
+		pick.onPick().accept(e.getNPC());
+		pick.reopen().run();
+	}
+
+	/** Prompts end when the player leaves; the draft stays until the server stops. */
+	@EventHandler
+	public void onQuit(PlayerQuitEvent e) {
+		prompts.remove(e.getPlayer().getUniqueId());
+		npcPicks.remove(e.getPlayer().getUniqueId());
+		lastPick.remove(e.getPlayer().getUniqueId());
+	}
+}
