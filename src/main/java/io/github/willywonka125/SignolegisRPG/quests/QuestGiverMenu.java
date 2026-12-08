@@ -17,9 +17,9 @@ import io.github.willywonka125.SignolegisRPG.util.Menu;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /**
- * Menu for an NPC that offers several quests. One icon per quest; hover for a rundown, click to accept.
+ * Menu for an NPC that offers several quests. One icon per quest; hover for a rundown, click to hear the NPC's offer.
  * <ul>
- * <li>Book: available - click to accept</li>
+ * <li>Book: available - click to hear the offer (with [Accept] in chat)</li>
  * <li>Writable book: in progress (shows the current stage)</li>
  * <li>Enchanted book: completed for good</li>
  * <li>Barrier: locked (shows why: prerequisites, cooldown)</li>
@@ -31,6 +31,7 @@ public class QuestGiverMenu implements Menu {
 	private final QuestManager qm;
 	private final Player player;
 	private final int npcId;
+	private final String npcName;
 	private final List<Quest> quests;
 	private final Inventory inv;
 
@@ -42,6 +43,7 @@ public class QuestGiverMenu implements Menu {
 		this.qm = si.getQuestManager();
 		this.player = player;
 		this.npcId = npcId;
+		this.npcName = npcName;
 		this.quests = new ArrayList<>(quests.subList(0, Math.min(quests.size(), 54)));
 		int rows = Math.max(1, (this.quests.size() + 8) / 9);
 		this.inv = Bukkit.createInventory(this, rows * 9, npcName + "'s Quests");
@@ -67,7 +69,7 @@ public class QuestGiverMenu implements Menu {
 				icon = Material.BOOK;
 				QuestMenuItems.addRewards(lore, quest);
 				lore.add("");
-				lore.add(ChatColor.GREEN + "Click to accept");
+				lore.add(ChatColor.GREEN + "Click to talk about this quest");
 			} else if (qm.isFinishedForGood(player, quest)) {
 				icon = Material.ENCHANTED_BOOK;
 				lore.add("");
@@ -96,10 +98,10 @@ public class QuestGiverMenu implements Menu {
 			player.sendMessage(ChatColor.RED + reason);
 			return;
 		}
-		// Close first (next tick: closing inside a click event is unreliable), then start.
+		// Close first (next tick: closing inside a click event is unreliable), then the NPC makes the offer in chat.
 		Bukkit.getScheduler().runTask(si, () -> {
 			player.closeInventory();
-			qm.start(player, quest, npcId, false);
+			qm.offerInChat(player, quest, npcId, npcName);
 		});
 	}
 

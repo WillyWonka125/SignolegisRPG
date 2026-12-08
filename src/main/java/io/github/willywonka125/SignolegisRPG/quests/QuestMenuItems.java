@@ -6,7 +6,11 @@ import java.util.Map;
 
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -29,12 +33,25 @@ public final class QuestMenuItems {
 		if (meta != null) {
 			meta.setDisplayName(name);
 			meta.setLore(lore);
-			// Hide vanilla tooltip extras. Not ItemFlag.values(): newer versions include HIDE_LORE, which hides our text.
-			meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_STORED_ENCHANTMENTS,
-					ItemFlag.HIDE_WRITABLE_BOOK_CONTENT);
+			hideExtras(meta);
 			item.setItemMeta(meta);
 		}
 		return item;
+	}
+
+	/**
+	 * Hides vanilla tooltip extras (attributes, enchantments, book contents) so only our name and lore show.
+	 * Not ItemFlag.values(): newer versions include HIDE_LORE, which hides our text.
+	 * <p>
+	 * HIDE_ATTRIBUTES only hides attributes the item sets itself, not an item type's built-in ones (e.g. a
+	 * player head's "Waypoint Transmit Range"). Giving the item one harmless attribute of its own replaces the
+	 * built-in ones, and the flag then hides that.
+	 */
+	public static void hideExtras(ItemMeta meta) {
+		meta.addAttributeModifier(Attribute.LUCK, new AttributeModifier(new NamespacedKey("signolegis", "menu_icon"), 0,
+				AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.ANY));
+		meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_STORED_ENCHANTMENTS,
+				ItemFlag.HIDE_WRITABLE_BOOK_CONTENT);
 	}
 
 	/** Adds the quest's description (if any), word-wrapped. */

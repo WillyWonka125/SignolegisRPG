@@ -67,6 +67,7 @@ public class QuestLogMenu implements Menu {
 			skull.setLore(List.of(
 					ChatColor.GREEN + "Active quests: " + ChatColor.WHITE + data.getActive().size(),
 					ChatColor.GREEN + "Quests completed: " + ChatColor.WHITE + data.getTotalCompleted()));
+			QuestMenuItems.hideExtras(skull);
 			head.setItemMeta(skull);
 		}
 		inv.setItem(HEAD_SLOT, head);
@@ -114,7 +115,7 @@ public class QuestLogMenu implements Menu {
 			lore.add(ChatColor.DARK_GREEN + "Completed" + (count > 1 ? " " + count + " times" : ""));
 			if (!qm.isFinishedForGood(player, quest)) {
 				String reason = qm.whyCannotStart(player, quest);
-				lore.add(reason == null ? ChatColor.GREEN + "Can be done again" : ChatColor.GRAY + reason);
+				lore.add(reason == null ? ChatColor.GREEN + "Available again" : ChatColor.GRAY + reason);
 			}
 			inv.setItem(slot, QuestMenuItems.item(Material.ENCHANTED_BOOK, ChatColor.GREEN + Text.color(quest.getName()), lore));
 			slot++;

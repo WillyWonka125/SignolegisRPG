@@ -17,6 +17,8 @@ import io.github.willywonka125.SignolegisRPG.quests.progress.PlayerQuestData;
 import io.github.willywonka125.SignolegisRPG.quests.progress.QuestProgressStore;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 import net.md_5.bungee.api.ChatMessageType;
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.TextComponent;
 
 /**
@@ -221,6 +223,26 @@ public class QuestManager {
 	// -- Offers (quests offered in chat) -------------
 
 	/** Remembers that an NPC offered this quest, so /quests accept &lt;id&gt; can accept it. */
+	/**
+	 * The NPC offers the quest in chat: its offer line (or the quest description), then a clickable [Accept]
+	 * that runs /quests accept &lt;id&gt;. Used for single-quest NPCs and when a quest is picked in the NPC's menu.
+	 */
+	public void offerInChat(Player player, Quest quest, int npcId, String npcName) {
+		if (quest.getDialogue("offer") != null) {
+			sendDialogue(player, quest, npcId, "offer");
+		} else {
+			player.sendMessage(ChatColor.GOLD + "[" + npcName + "] " + ChatColor.WHITE + Text.color(quest.getDescription()));
+		}
+		offer(player, quest, npcId);
+		TextComponent accept = new TextComponent(ChatColor.GREEN + "" + ChatColor.BOLD + "[Accept]");
+		accept.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/quests accept " + quest.getId()));
+		accept.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+				new net.md_5.bungee.api.chat.hover.content.Text("Start '" + Text.strip(quest.getName()) + "'")));
+		TextComponent line = new TextComponent(ChatColor.YELLOW + "Quest: " + Text.color(quest.getName()) + "  ");
+		line.addExtra(accept);
+		player.spigot().sendMessage(line);
+	}
+
 	public void offer(Player player, Quest quest, int npcId) {
 		offers.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>())
 				.put(quest.getId(), new Offer(npcId, System.currentTimeMillis()));

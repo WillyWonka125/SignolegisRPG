@@ -23,9 +23,6 @@ import io.github.willywonka125.SignolegisRPG.util.QuestNPC;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 import net.citizensnpcs.api.event.NPCRightClickEvent;
 import net.citizensnpcs.api.npc.NPC;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
 
 /**
  * Right-clicking a Citizens NPC:
@@ -123,19 +120,7 @@ public class QuestNPCListener implements Listener {
 
 		String reason = qm.whyCannotStart(player, quest);
 		if (reason == null) {
-			// Offer it, with a clickable [Accept] that runs /quests accept <id>.
-			if (quest.getDialogue("offer") != null) {
-				qm.sendDialogue(player, quest, npcId, "offer");
-			} else {
-				player.sendMessage(ChatColor.GOLD + "[" + npc.getName() + "] " + ChatColor.WHITE + Text.color(quest.getDescription()));
-			}
-			qm.offer(player, quest, npcId);
-			TextComponent accept = new TextComponent(ChatColor.GREEN + "" + ChatColor.BOLD + "[Accept]");
-			accept.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/quests accept " + quest.getId()));
-			accept.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new net.md_5.bungee.api.chat.hover.content.Text("Start '" + Text.strip(quest.getName()) + "'")));
-			TextComponent line = new TextComponent(ChatColor.YELLOW + "Quest: " + Text.color(quest.getName()) + "  ");
-			line.addExtra(accept);
-			player.spigot().sendMessage(line);
+			qm.offerInChat(player, quest, npcId, npc.getName());
 			return;
 		}
 

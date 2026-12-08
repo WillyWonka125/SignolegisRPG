@@ -65,7 +65,7 @@ class QuestEditMenu extends EditorMenu {
 				ChatColor.DARK_GRAY + "Shift = 5 at a time; 0 = unlimited");
 		button(COOLDOWN_SLOT, Material.CLOCK, ChatColor.YELLOW + "Cooldown",
 				ChatColor.WHITE + (d.cooldown == 0 ? "None" : Text.formatDuration(d.cooldown)),
-				ChatColor.GRAY + "Wait before it can be done again.",
+				ChatColor.GRAY + "Wait before it can be repeated.",
 				"", ChatColor.DARK_GRAY + "Click to change");
 		button(GIVERS_SLOT, Material.VILLAGER_SPAWN_EGG, ChatColor.YELLOW + "Quest NPCs", giversLore(d));
 

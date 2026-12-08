@@ -178,7 +178,7 @@ public void onEnable() {
 		   primaryColor + "/sg rc,registerchest <chestname>" + secondaryColor +" - Register the chest you are looking at.",
 		   primaryColor + "/sg dc,deletechest [name]" + secondaryColor + " - Delete (unregister) the chest you are looking at, or chest [name].",
 		   primaryColor + "/sg ce,chesteditor" + secondaryColor + " - Opens the chest edit menu for the chest you're looking at.",
-		   primaryColor + "/sg quest" + secondaryColor + " - Quest admin: edit, reload, list, here, start, reset.",
+		   primaryColor + "/sg q,quest" + secondaryColor + " - Quest admin: edit, reload, list, here, start, reset.",
 		   primaryColor + "/sg nq,npcquest" + secondaryColor + " - Quests offered by the selected NPC: add, remove, list."
    };
    
@@ -330,7 +330,7 @@ public void onEnable() {
     		   player.openInventory(editMenu.getInventory());
            }
            
-           case "quest" -> questAdmin.handleQuest(player, args);
+           case "quest", "q" -> questAdmin.handleQuest(player, args);
 
            case "npcquest", "nq" -> questAdmin.handleNpcQuest(player, args);
 
