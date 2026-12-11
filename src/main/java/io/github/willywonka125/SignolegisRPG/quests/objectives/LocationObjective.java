@@ -41,6 +41,23 @@ public class LocationObjective implements Objective {
 				"Go to " + (int) x + ", " + (useY ? (int) y + ", " : "") + (int) z + " (" + world + ")");
 	}
 
+	public String getWorld() {
+		return world;
+	}
+
+	public double getX() {
+		return x;
+	}
+
+	public double getZ() {
+		return z;
+	}
+
+	/** @return The target height, or null if height doesn't matter. */
+	public Double getY() {
+		return useY ? y : null;
+	}
+
 	/** @return true if the location is within the radius. */
 	public boolean isAt(Location loc) {
 		if (loc.getWorld() == null || !loc.getWorld().getName().equals(world)) {

@@ -37,6 +37,10 @@
 #   {place.name} {place.id} {place.world} {place.x} {place.z} {place.kind} {place.type} ("town", "wizard tower") {place.tier}
 #   {place.distance} (blocks, rounded) {place.direction} (north, north-east, ...)   - needs a target
 #   {reward.<name>} for each reward amount
+#   {zone.level} the suggested quest level of the zone the target (or giver) is in
+#
+# Each generated quest's level (which XP rewards scale with) is that zone level, unless the template sets
+# level: itself. Give XP by size: { type: XP, size: quick } (quick, standard, long or story).
 # A value that is only a placeholder keeps its type: id: "{place.id}" becomes a number.
 #
 # Generated quests can be done once each (max_completions and cooldown at the top level are

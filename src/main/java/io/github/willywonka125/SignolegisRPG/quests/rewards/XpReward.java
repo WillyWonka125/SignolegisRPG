@@ -1,39 +1,65 @@
 package io.github.willywonka125.SignolegisRPG.quests.rewards;
 
+import java.util.Locale;
+
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
 
+import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.progression.Levels;
+import io.github.willywonka125.SignolegisRPG.progression.Progression;
 import io.github.willywonka125.SignolegisRPG.quests.Reward;
 
 /**
- * XP: experience points, or levels.
- * <pre>{ type: XP, amount: 50 }          # 50 experience points
- * { type: XP, amount: 2, levels: true }  # 2 levels</pre>
+ * XP: SignolegisRPG level XP (not vanilla XP). Scaled by the quest's level (quest setting "level", default 1).
+ * <pre>{ type: XP, size: standard }   # quick 10%, standard 25%, long 75%, story 150% of a level's XP
+ * { type: XP, amount: 500 }        # a fixed amount</pre>
+ * Both are capped at one level's XP at the quest's level, except size: story. The player's pace multiplier and
+ * story boost are applied when it's given. The quest's level reaches this reward as "quest_level".
  */
 public class XpReward implements Reward {
 
-	private final int amount;
-	private final boolean levels;
+	private final Signolegis si;
+	private final String size;
+	private final long amount;
+	private final int questLevel;
 
 	public XpReward(ConfigurationSection section) {
-		amount = section.getInt("amount", 0);
-		if (amount < 1) {
-			throw new IllegalArgumentException("'amount' must be at least 1");
+		si = JavaPlugin.getPlugin(Signolegis.class);
+		if (section.getBoolean("levels", false)) {
+			throw new IllegalArgumentException("'levels: true' is gone: XP rewards now give SignolegisRPG XP. Use size or amount.");
 		}
-		levels = section.getBoolean("levels", false);
+		questLevel = Math.max(1, section.getInt("quest_level", 1));
+		String s = section.getString("size");
+		if (s != null && !s.isEmpty()) {
+			size = s.toLowerCase(Locale.ROOT);
+			if (!Progression.SIZES.contains(size)) {
+				throw new IllegalArgumentException("'size' must be one of " + Progression.SIZES + ", not '" + s + "'");
+			}
+			amount = 0;
+		} else {
+			size = null;
+			amount = section.getLong("amount", 0);
+			if (amount < 1) {
+				throw new IllegalArgumentException("needs 'size' (" + String.join(", ", Progression.SIZES) + ") or an 'amount' of at least 1");
+			}
+		}
+	}
+
+	/** @return XP before the player's pace multiplier. */
+	private long baseXp() {
+		Progression p = si.getProgression();
+		return size != null ? p.questXp(questLevel, size) : p.cappedXp(questLevel, amount);
 	}
 
 	@Override
 	public void give(Player player) {
-		if (levels) {
-			player.giveExpLevels(amount);
-		} else {
-			player.giveExp(amount);
-		}
+		si.getLevels().giveXp(player, baseXp());
 	}
 
 	@Override
 	public String getDescription() {
-		return amount + (levels ? (amount == 1 ? " level" : " levels") : " XP");
+		return Levels.format(baseXp()) + " XP";
 	}
 }

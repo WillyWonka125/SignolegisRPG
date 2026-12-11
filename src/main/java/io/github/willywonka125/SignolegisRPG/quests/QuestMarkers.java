@@ -127,14 +127,26 @@ public class QuestMarkers implements Listener {
 		}
 	}
 
+	/** What a quest giver has for a player. */
+	public enum GiverState { AVAILABLE, IN_PROGRESS }
+
 	/** @return The marker this player should see above the NPC, or null for none. */
 	private String markerText(Player player, NPC npc, QuestNPC trait) {
+		GiverState state = giverState(player, npc, trait);
+		return state == null ? null : state == GiverState.AVAILABLE ? AVAILABLE : IN_PROGRESS;
+	}
+
+	/**
+	 * @return AVAILABLE if the NPC has a quest the player can start now, IN_PROGRESS if the player is on
+	 * a quest from it, else null. Also used for the locator bar.
+	 */
+	public GiverState giverState(Player player, NPC npc, QuestNPC trait) {
 		QuestManager qm = si.getQuestManager();
 		QuestRegister qr = si.getQuestRegister();
 		for (String id : trait.getQuests()) {
 			Quest quest = qr.getQuest(id);
 			if (quest != null && qm.isVisible(player, quest) && qm.whyCannotStart(player, quest) == null) {
-				return AVAILABLE;
+				return GiverState.AVAILABLE;
 			}
 		}
 		if (!trait.getPools().isEmpty()) {
@@ -142,11 +154,11 @@ public class QuestMarkers implements Listener {
 			// today there are none yet, but it will have some, so show the "!" anyway.
 			List<Quest> offers = si.getGeneratedQuests().existingOffers(Giver.npcKey(npc.getId()));
 			if (offers == null) {
-				return AVAILABLE;
+				return GiverState.AVAILABLE;
 			}
 			for (Quest quest : offers) {
 				if (qm.whyCannotStart(player, quest) == null) {
-					return AVAILABLE;
+					return GiverState.AVAILABLE;
 				}
 			}
 		}
@@ -154,7 +166,7 @@ public class QuestMarkers implements Listener {
 		String giverKey = Giver.npcKey(npc.getId());
 		for (ActiveQuest aq : qm.getData(player).getActive().values()) {
 			if (aq.getGiverNpc() == npc.getId() || generated.isFrom(aq.getQuestId(), giverKey)) {
-				return IN_PROGRESS;
+				return GiverState.IN_PROGRESS;
 			}
 		}
 		return null;

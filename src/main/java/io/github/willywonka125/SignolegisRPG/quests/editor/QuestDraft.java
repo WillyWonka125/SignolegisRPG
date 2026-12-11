@@ -50,6 +50,8 @@ public class QuestDraft {
 	public String description;
 	public int maxCompletions;
 	public long cooldown;
+	/** The quest's level: XP rewards scale with it. */
+	public int level;
 	public boolean hidden;
 	public boolean announce;
 	public boolean announceRepeat;
@@ -66,6 +68,7 @@ public class QuestDraft {
 		description = file.getString("description", "");
 		maxCompletions = file.getInt("max_completions", 1);
 		cooldown = file.getLong("cooldown", 0L);
+		level = Math.max(1, file.getInt("level", 1));
 		hidden = file.getBoolean("hidden", false);
 		announce = file.getBoolean("announce", true);
 		announceRepeat = file.getBoolean("announce_repeat", false);
@@ -156,6 +159,7 @@ public class QuestDraft {
 		file.set("description", description);
 		file.set("max_completions", maxCompletions);
 		file.set("cooldown", cooldown);
+		file.set("level", level);
 		file.set("hidden", hidden ? true : null);
 		file.set("announce", announce ? null : false); // only written when it isn't the default
 		file.set("announce_repeat", announceRepeat ? true : null);

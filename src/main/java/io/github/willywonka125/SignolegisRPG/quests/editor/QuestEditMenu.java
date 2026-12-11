@@ -31,6 +31,7 @@ class QuestEditMenu extends EditorMenu {
 	private static final int STAGES_SLOT = 30;
 	private static final int REWARDS_SLOT = 31;
 	private static final int DIALOGUE_SLOT = 32;
+	private static final int LEVEL_SLOT = 33;
 	private static final int DISCARD_SLOT = 48;
 	private static final int SAVE_SLOT = 50;
 
@@ -104,6 +105,13 @@ class QuestEditMenu extends EditorMenu {
 				ChatColor.WHITE + "" + d.dialogue.size() + " of " + QuestDraft.DIALOGUE_KEYS.length + " lines set",
 				ChatColor.GRAY + "What the quest giver says.", "", ChatColor.DARK_GRAY + "Click to edit");
 
+		button(LEVEL_SLOT, Material.EXPERIENCE_BOTTLE, ChatColor.YELLOW + "Quest level",
+				ChatColor.WHITE + "Level " + d.level,
+				ChatColor.GRAY + "XP rewards scale with it: a standard",
+				ChatColor.GRAY + "quest gives 25% of this level's XP.",
+				"", ChatColor.DARK_GRAY + "Left-click +1, right-click -1",
+				ChatColor.DARK_GRAY + "Shift = 10 at a time");
+
 		button(BACK_SLOT, Material.ARROW, ChatColor.YELLOW + "All quests", ChatColor.GRAY + "Your changes are kept.");
 		button(DISCARD_SLOT, Material.BARRIER, ChatColor.RED + "Discard changes",
 				isArmed(DISCARD_SLOT) ? ChatColor.RED + "" + ChatColor.BOLD + "Click again to discard!" : ChatColor.GRAY + "Click twice to throw your changes away.");
@@ -153,6 +161,11 @@ class QuestEditMenu extends EditorMenu {
 		case COMPLETIONS_SLOT -> {
 			int step = click.isShiftClick() ? 5 : 1;
 			d.maxCompletions = Math.max(0, d.maxCompletions + (click.isRightClick() ? -step : step));
+			draw();
+		}
+		case LEVEL_SLOT -> {
+			int step = click.isShiftClick() ? 10 : 1;
+			d.level = Math.max(1, d.level + (click.isRightClick() ? -step : step));
 			draw();
 		}
 		case COOLDOWN_SLOT -> editor.prompt(player, "Type the cooldown: seconds, or e.g. 30m, 12h, 1d. 0 = none.", text -> {

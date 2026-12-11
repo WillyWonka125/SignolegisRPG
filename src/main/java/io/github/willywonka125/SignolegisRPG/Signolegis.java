@@ -28,6 +28,11 @@ import io.github.willywonka125.SignolegisRPG.integration.places.PlacesSetup;
 import io.github.willywonka125.SignolegisRPG.quests.QuestAdminCommand;
 import io.github.willywonka125.SignolegisRPG.quests.QuestManager;
 import io.github.willywonka125.SignolegisRPG.quests.QuestMarkers;
+import io.github.willywonka125.SignolegisRPG.quests.QuestWaypoints;
+import io.github.willywonka125.SignolegisRPG.progression.Gear;
+import io.github.willywonka125.SignolegisRPG.progression.LevelCommand;
+import io.github.willywonka125.SignolegisRPG.progression.Levels;
+import io.github.willywonka125.SignolegisRPG.progression.Progression;
 import io.github.willywonka125.SignolegisRPG.quests.QuestNotifier;
 import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
 import io.github.willywonka125.SignolegisRPG.quests.editor.QuestEditor;
@@ -84,6 +89,11 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private QuestNPCListener questNPCListener = null;
 	private QuestNotifier questNotifier = null;
 	private QuestMarkers questMarkers = null;
+	private QuestWaypoints questWaypoints = null;
+	private Progression progression = null;
+	private Levels levels = null;
+	private Gear gear = null;
+	private LevelCommand levelCommand = null;
 
 	// Theme!
 	ChatColor primaryColor = ChatColor.AQUA;
@@ -145,6 +155,11 @@ public void onEnable() {
 		questNPCListener = new QuestNPCListener(this);
 		questNotifier = new QuestNotifier(this);
 		questMarkers = new QuestMarkers(this);
+		questWaypoints = new QuestWaypoints(this);
+		progression = new Progression(this);
+		levels = new Levels(this, progression);
+		gear = new Gear(this, progression);
+		levelCommand = new LevelCommand(this);
 		q = new Quests(this);
 		gu = new GeneralUtil(this);
 		ch = new ChestHandler(this);
@@ -168,6 +183,8 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(questNPCListener, this);
 		getServer().getPluginManager().registerEvents(questNotifier, this);
 		getServer().getPluginManager().registerEvents(questMarkers, this);
+		getServer().getPluginManager().registerEvents(questWaypoints, this);
+		getServer().getPluginManager().registerEvents(levels, this);
 		getServer().getPluginManager().registerEvents(questEditor, this);
 		getServer().getPluginManager().registerEvents(generatedQuests, this);
 		getServer().getPluginManager().registerEvents(anchorGivers, this);
@@ -183,6 +200,8 @@ public void onEnable() {
 	   qm.start();
 	   questNotifier.start();
 	   questMarkers.start();
+	   questWaypoints.start();
+	   levels.start();
 	   generatedQuests.start();
 	   anchorGivers.start();
 	   new PlaceProgressTracker(this).start();
@@ -243,6 +262,8 @@ public void onEnable() {
 		   primaryColor + "/sg swg here" + secondaryColor + " - Generated places, quest anchors and planned buildings where you stand.",
 		   primaryColor + "/sg gen" + secondaryColor + " - Generated quests: templates, generate, offers, list, refresh.",
 		   primaryColor + "/sg givers" + secondaryColor + " - Quest givers at generated towns/sites: here, fill, reset, clear, list.",
+		   primaryColor + "/sg level [player]" + secondaryColor + " - Level, XP, power and zone. Also: set, give, zone.",
+		   primaryColor + "/sg gear [level <n>|clear]" + secondaryColor + " - Gear level of the item in your hand.",
 		   primaryColor + "/sg fb,feedback <text>" + secondaryColor + " - Write a note to feedback.txt in the plugin folder (with time and position).",
 		   primaryColor + "/sg reload" + secondaryColor + " - Reload config.yml, data.yml (chests, lores), chest_state.yml and the quests."
    };
@@ -435,6 +456,8 @@ public void onEnable() {
            case "swg" -> placesCommand.handle(player, args);
            case "gen" -> genCommand.handle(player, args);
            case "givers" -> giversCommand.handle(player, args);
+           case "level", "lvl" -> levelCommand.handleLevel(player, args);
+           case "gear" -> levelCommand.handleGear(player, args);
 
            case "confirm" -> {
         	   
@@ -501,7 +524,7 @@ public void onEnable() {
 
    private static final List<String> SUBCOMMANDS = List.of("help", "listlores", "registerlore", "getlore", "deletelore",
 		   "registerchest", "deletechest", "listchests", "chesteditor", "resetrefills", "quest", "npcquest", "swg", "gen",
-		   "givers", "feedback", "reload", "confirm");
+		   "givers", "level", "gear", "feedback", "reload", "confirm");
 
    @Override
    public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
@@ -518,6 +541,11 @@ public void onEnable() {
 		   case "swg" -> options.add("here");
 		   case "gen" -> options.addAll(List.of("templates", "generate", "offers", "list", "refresh"));
 		   case "givers" -> options.addAll(List.of("here", "fill", "reset", "clear", "list"));
+		   case "level", "lvl" -> {
+			   options.addAll(List.of("set", "give", "zone"));
+			   getServer().getOnlinePlayers().forEach(p -> options.add(p.getName()));
+		   }
+		   case "gear" -> options.addAll(List.of("level", "clear"));
 		   default -> { }
 		   }
 	   } else if (args.length == 3) {
@@ -531,6 +559,8 @@ public void onEnable() {
 			   for (OfflinePlayer p : Bukkit.getOfflinePlayers()) {
 				   if (p.getName() != null) options.add(p.getName());
 			   }
+		   } else if ((sub.equals("level") || sub.equals("lvl")) && (action.equals("set") || action.equals("give"))) {
+			   getServer().getOnlinePlayers().forEach(p -> options.add(p.getName()));
 		   } else if (sub.equals("gen") && action.equals("generate")) {
 			   options.addAll(generatedQuests.getTemplates().keySet());
 		   }
@@ -556,6 +586,11 @@ public void onEnable() {
 
    //Getters!
    public ChestHandler getChestHandler() { return ch; }
+   public QuestMarkers getQuestMarkers() { return questMarkers; }
+   public QuestWaypoints getQuestWaypoints() { return questWaypoints; }
+   public Progression getProgression() { return progression; }
+   public Levels getLevels() { return levels; }
+   public Gear getGear() { return gear; }
    public QuestEditor getQuestEditor() { return questEditor; }
    public DataFile getDataFile() { return df; }
    public LoreRegister getRegister() { return r; }

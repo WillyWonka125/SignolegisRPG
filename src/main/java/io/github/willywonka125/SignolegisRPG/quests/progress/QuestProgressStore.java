@@ -96,6 +96,9 @@ public class QuestProgressStore {
 		data.setTracked(yml.getString("tracked"));
 		data.setHudEnabled(yml.getBoolean("hud", true));
 		data.setNotifyEnabled(yml.getBoolean("notify", true));
+		data.setWaypointsEnabled(yml.getBoolean("waypoints", true));
+		data.setLevel(yml.getInt("level.level", 1), yml.getLong("level.xp", 0));
+		data.setBoost(yml.getDouble("level.boost.multiplier", 1.0), yml.getInt("level.boost.levels_left", 0));
 		for (String questId : yml.getStringList("notified")) {
 			data.setNotified(questId, true);
 		}
@@ -113,6 +116,13 @@ public class QuestProgressStore {
 		yml.set("tracked", data.getTracked());
 		yml.set("hud", data.isHudEnabled());
 		yml.set("notify", data.isNotifyEnabled());
+		yml.set("waypoints", data.isWaypointsEnabled());
+		yml.set("level.level", data.getLevel());
+		yml.set("level.xp", data.getXp());
+		if (data.getBoostLevelsLeft() > 0) {
+			yml.set("level.boost.multiplier", data.getBoostMultiplier());
+			yml.set("level.boost.levels_left", data.getBoostLevelsLeft());
+		}
 		yml.set("notified", new ArrayList<>(data.getNotified()));
 		for (ActiveQuest aq : data.getActive().values()) {
 			String base = "active." + aq.getQuestId();

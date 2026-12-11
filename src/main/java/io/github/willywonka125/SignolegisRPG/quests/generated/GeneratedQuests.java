@@ -238,6 +238,7 @@ public class GeneratedQuests implements Listener {
 					false), 500, "north");
 		}
 		t.rewardAmounts().keySet().forEach(name -> values.put("reward." + name, 10));
+		values.put("zone.level", 1);
 		@SuppressWarnings("unchecked")
 		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(t.body(), values);
 		List<String> problems = new ArrayList<>();
@@ -510,6 +511,10 @@ public class GeneratedQuests implements Listener {
 			putPlace(values, target, distance, direction(target.x() - gx, target.z() - gz));
 		}
 		int tier = target != null ? target.tier() : 0;
+		// The quest's level: the zone its target is in (or the giver's, without a target).
+		int zoneLevel = target != null ? si.getProgression().zoneAt(target.x(), target.z()).questLevel()
+				: si.getProgression().zoneAt(at).questLevel();
+		values.put("zone.level", zoneLevel);
 		for (Map.Entry<String, RewardFormula> e : t.rewardAmounts().entrySet()) {
 			values.put("reward." + e.getKey(), scaler.amount(t, e.getKey(), e.getValue(), tier, distance));
 		}
@@ -517,6 +522,7 @@ public class GeneratedQuests implements Listener {
 		@SuppressWarnings("unchecked")
 		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(t.body(), values);
 		prepareBody(body);
+		body.putIfAbsent("level", zoneLevel);
 		String id = QuestRegister.GENERATED_PREFIX + t.id() + "_" + (++counter);
 		GeneratedInfo info = new GeneratedInfo(t.id(), giver.key(), giver.npcId(), System.currentTimeMillis(), world.getName(),
 				world.getUID().toString(), world.getSeed(), t.shared(), target != null ? target.key() : null);

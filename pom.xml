@@ -26,6 +26,14 @@
   </repositories>
 
   <dependencies>
+    <!-- The Spigot server itself (from BuildTools, in the local Maven repository). Only used by
+         util/WaypointPackets for the locator bar, which Spigot's API doesn't cover. -->
+    <dependency>
+      <groupId>org.spigotmc</groupId>
+      <artifactId>spigot</artifactId>
+      <version>26.3-R0.1-SNAPSHOT</version>
+      <scope>provided</scope>
+    </dependency>
     <dependency>
       <groupId>org.spigotmc</groupId>
       <artifactId>spigot-api</artifactId>

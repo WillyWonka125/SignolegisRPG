@@ -30,6 +30,55 @@ public class PlayerQuestData {
 	/** Whether the player wants "new quest available" messages. */
 	private boolean notifyEnabled = true;
 
+	// -- Level (SignolegisRPG's own; vanilla XP is separate) --
+	private int level = 1;
+	/** XP towards the next level. */
+	private long xp = 0;
+	/** Story boost: XP multiplier and how many more level-ups it lasts (0 = none). */
+	private double boostMultiplier = 1.0;
+	private int boostLevelsLeft = 0;
+
+	public int getLevel() {
+		return level;
+	}
+
+	public long getXp() {
+		return xp;
+	}
+
+	/** Sets level and XP towards the next level (use Levels to give XP, so level-ups happen). */
+	public void setLevel(int level, long xp) {
+		this.level = Math.max(1, level);
+		this.xp = Math.max(0, xp);
+		dirty = true;
+	}
+
+	public double getBoostMultiplier() {
+		return boostMultiplier;
+	}
+
+	public int getBoostLevelsLeft() {
+		return boostLevelsLeft;
+	}
+
+	public void setBoost(double multiplier, int levelsLeft) {
+		boostMultiplier = levelsLeft > 0 ? multiplier : 1.0;
+		boostLevelsLeft = Math.max(0, levelsLeft);
+		dirty = true;
+	}
+
+	/** Whether the player wants quest givers and targets on their locator bar. */
+	private boolean waypointsEnabled = true;
+
+	public boolean isWaypointsEnabled() {
+		return waypointsEnabled;
+	}
+
+	public void setWaypointsEnabled(boolean waypointsEnabled) {
+		this.waypointsEnabled = waypointsEnabled;
+		dirty = true;
+	}
+
 	public boolean isNotifyEnabled() {
 		return notifyEnabled;
 	}

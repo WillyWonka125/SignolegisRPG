@@ -4,7 +4,6 @@ template:
   weight: 5
   cooldown: 12h
   reward_amounts:
-    xp: 40
     money: 15
 
 name: "Thin the Herd"
@@ -14,7 +13,7 @@ stages:
     objectives:
       zombies: { type: KILL, entity: ZOMBIE, amount: 10 }
 rewards:
-  - { type: XP, amount: "{reward.xp}" }
+  - { type: XP, size: quick }
   - { type: MONEY, amount: "{reward.money}" }
 dialogue:
   offer: "Zombies again, every night. Put down ten of them and I'll make it worth your while."

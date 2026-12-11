@@ -350,7 +350,9 @@ public class QuestRegister {
 		List<Reward> questRewards = new ArrayList<>();
 		List<Map<?, ?>> rewardMaps = s.getMapList("rewards");
 		for (int i = 0; i < rewardMaps.size(); i++) {
-			Reward r = rewards.create(toSection(rewardMaps.get(i)), id + ", reward " + (i + 1));
+			ConfigurationSection rewardSection = toSection(rewardMaps.get(i));
+			rewardSection.set("quest_level", s.getInt("level", 1)); // XP rewards scale with the quest's level
+			Reward r = rewards.create(rewardSection, id + ", reward " + (i + 1));
 			if (r != null) {
 				questRewards.add(r);
 			}

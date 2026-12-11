@@ -6,7 +6,7 @@ import org.bukkit.entity.Player;
 import io.github.willywonka125.SignolegisRPG.quests.Condition;
 
 /**
- * LEVEL: the player is at least an experience level.
+ * LEVEL: the player is at least this SignolegisRPG level (not the vanilla XP level).
  * <pre>{ type: LEVEL, level: 5 }</pre>
  */
 public class LevelCondition implements Condition {
@@ -22,7 +22,7 @@ public class LevelCondition implements Condition {
 
 	@Override
 	public boolean test(Player player) {
-		return player.getLevel() >= level;
+		return org.bukkit.plugin.java.JavaPlugin.getPlugin(io.github.willywonka125.SignolegisRPG.Signolegis.class).getLevels().getLevel(player) >= level;
 	}
 
 	@Override

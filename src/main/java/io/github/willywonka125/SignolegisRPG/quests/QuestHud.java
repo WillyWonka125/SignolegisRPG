@@ -27,6 +27,7 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  * <li><b>Boss bar</b>: quest name + the next unfinished objective; the bar fills with the stage's progress.</li>
  * <li><b>Sidebar scoreboard</b>: quest name, stage, every objective of the stage with progress, other active quests.</li>
  * </ul>
+ * The sidebar's top line is the player's level and zone (progression.sidebar); with no quest it shows only that.
  * Each can be turned off server-wide in config.yml (quests.hud.bossbar / quests.hud.scoreboard), and each
  * player can hide both with /quests hud. The sidebar never replaces another plugin's scoreboard.
  */
@@ -57,6 +58,17 @@ public class QuestHud {
 
 	private boolean scoreboardEnabled() {
 		return si.getConfig().getBoolean("quests.hud.scoreboard", true);
+	}
+
+	private boolean levelLineEnabled() {
+		return si.getConfig().getBoolean("progression.sidebar", true);
+	}
+
+	/** @return e.g. "Level 12 (45%) | Zone 2" for the top of the sidebar. */
+	private String levelLine(Player player) {
+		int percent = (int) Math.floor(si.getLevels().getFraction(player) * 100);
+		return ChatColor.GREEN + "Level " + si.getLevels().getLevel(player) + ChatColor.GRAY + " (" + percent + "%)"
+				+ ChatColor.DARK_GRAY + " | " + ChatColor.AQUA + "Zone " + si.getProgression().zoneAt(player.getLocation()).number();
 	}
 
 	/**
@@ -91,7 +103,13 @@ public class QuestHud {
 		Quest quest = aq == null ? null : si.getQuestRegister().getQuest(aq.getQuestId());
 		Stage stage = quest == null ? null : qm.currentStage(quest, aq);
 		if (stage == null) {
-			hide(player);
+			removeBar(player);
+			// No quest: the sidebar still shows the player's level, if that's on.
+			if (data.isHudEnabled() && scoreboardEnabled() && levelLineEnabled()) {
+				showSidebar(player, ChatColor.GOLD + "" + ChatColor.BOLD + "Signolegis", List.of(levelLine(player)));
+			} else {
+				removeSidebar(player);
+			}
 			return;
 		}
 
@@ -126,6 +144,10 @@ public class QuestHud {
 
 		if (scoreboardEnabled()) {
 			List<String> lines = new ArrayList<>();
+			if (levelLineEnabled()) {
+				lines.add(levelLine(player));
+				lines.add(" ");
+			}
 			lines.add(ChatColor.YELLOW + "Stage " + (aq.getStage() + 1) + "/" + quest.getStages().size());
 			lines.addAll(wrap(ChatColor.WHITE + Text.strip(stage.getDescription()), MAX_DESCRIPTION_LINES, ""));
 			lines.add("");

@@ -24,7 +24,7 @@ import net.md_5.bungee.api.chat.TextComponent;
  * <li>/quests - open the quest log</li>
  * <li>/quests accept &lt;id&gt; - accept a quest an NPC just offered (the [Accept] button runs this)</li>
  * <li>/quests abandon &lt;id&gt; - abandon a quest (asks to confirm)</li>
- * <li>/quests track &lt;id&gt; | hud | notify - HUD and message settings</li>
+ * <li>/quests track &lt;id&gt; | hud | notify | waypoints - HUD, message and locator bar settings</li>
  * </ul>
  */
 public class Quests implements CommandExecutor, TabCompleter {
@@ -46,6 +46,7 @@ public class Quests implements CommandExecutor, TabCompleter {
 				primaryColor + "/quests track <quest id>" + secondaryColor + " - Shows a quest on your screen.",
 				primaryColor + "/quests hud" + secondaryColor + " - Turns the on-screen quest display on/off.",
 				primaryColor + "/quests notify" + secondaryColor + " - Turns 'new quest available' messages on/off.",
+				primaryColor + "/quests waypoints" + secondaryColor + " - Turns quest givers and targets on your locator bar on/off.",
 				primaryColor + "/quests abandon <quest id>" + secondaryColor + " - Abandons a quest (progress is lost)."
 		};
 	}
@@ -84,6 +85,16 @@ public class Quests implements CommandExecutor, TabCompleter {
 			qm.getData(player).setNotifyEnabled(on);
 			player.sendMessage(on ? ChatColor.GREEN + "You'll be told when new quests are available."
 					: ChatColor.YELLOW + "No more 'new quest available' messages. /quests notify to turn them back on.");
+		}
+
+		case "waypoints" -> {
+			boolean on = !qm.getData(player).isWaypointsEnabled();
+			qm.getData(player).setWaypointsEnabled(on);
+			if (!on) {
+				si.getQuestWaypoints().clear(player);
+			}
+			player.sendMessage(on ? ChatColor.GREEN + "Quest givers and targets will show on your locator bar."
+					: ChatColor.YELLOW + "Quest waypoints off. /quests waypoints to turn them back on.");
 		}
 
 		case "accept" -> {
@@ -133,7 +144,7 @@ public class Quests implements CommandExecutor, TabCompleter {
 	public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
 		List<String> options = new ArrayList<>();
 		if (args.length == 1) {
-			options.addAll(List.of("track", "hud", "notify", "abandon"));
+			options.addAll(List.of("track", "hud", "notify", "waypoints", "abandon"));
 		} else if (args.length == 2 && sender instanceof Player player
 				&& (args[0].equalsIgnoreCase("track") || args[0].equalsIgnoreCase("abandon"))) {
 			options.addAll(si.getQuestManager().getData(player).getActive().keySet());

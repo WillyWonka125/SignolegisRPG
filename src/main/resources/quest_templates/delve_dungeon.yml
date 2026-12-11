@@ -9,7 +9,6 @@ template:
     min_distance: 100
     max_distance: 1500
   reward_amounts:
-    xp: { base: 40, per_tier: 25, per_100_blocks: 5 }
     money: { base: 20, per_tier: 15, per_100_blocks: 2 }
 
 name: "Into {place.name}"
@@ -19,7 +18,7 @@ stages:
     objectives:
       enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
 rewards:
-  - { type: XP, amount: "{reward.xp}" }
+  - { type: XP, size: standard }
   - { type: MONEY, amount: "{reward.money}" }
 dialogue:
   offer: "There's a bounty on {place.name}, {place.distance} blocks {place.direction}. Whoever gets inside first collects. Interested?"

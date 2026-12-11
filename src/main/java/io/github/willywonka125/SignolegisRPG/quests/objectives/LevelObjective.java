@@ -7,7 +7,7 @@ import io.github.willywonka125.SignolegisRPG.quests.Objective;
 import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
 
 /**
- * LEVEL: reach an experience level (live).
+ * LEVEL: reach a SignolegisRPG level (live; not the vanilla XP level).
  * <pre>{ type: LEVEL, level: 10 }</pre>
  * Optional: description.
  */
@@ -26,7 +26,7 @@ public class LevelObjective implements Objective {
 
 	@Override
 	public int liveProgress(Player player, ActiveQuest quest) {
-		return player.getLevel();
+		return org.bukkit.plugin.java.JavaPlugin.getPlugin(io.github.willywonka125.SignolegisRPG.Signolegis.class).getLevels().getLevel(player);
 	}
 
 	/** "level 7/10" so it isn't read as a count of something. */

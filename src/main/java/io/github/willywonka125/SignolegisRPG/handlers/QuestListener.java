@@ -9,7 +9,6 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerLevelChangeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
@@ -88,7 +87,7 @@ public class QuestListener implements Listener {
 	}
 
 	@EventHandler
-	public void onLevelChange(PlayerLevelChangeEvent e) {
+	public void onLevelUp(io.github.willywonka125.SignolegisRPG.progression.LevelUpEvent e) {
 		qm.checkLive(e.getPlayer());
 	}
 }

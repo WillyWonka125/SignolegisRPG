@@ -7,7 +7,6 @@ template:
     min_distance: 100
     max_distance: 1000
   reward_amounts:
-    xp: { base: 25, per_100_blocks: 5 }
     money: { base: 10, per_100_blocks: 3 }
 
 name: "The {place.type} out {place.direction}"
@@ -17,7 +16,7 @@ stages:
     objectives:
       visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
 rewards:
-  - { type: XP, amount: "{reward.xp}" }
+  - { type: XP, size: quick }
   - { type: MONEY, amount: "{reward.money}" }
 dialogue:
   offer: "Could you look in on {place.name}? It's about {place.distance} blocks {place.direction}."

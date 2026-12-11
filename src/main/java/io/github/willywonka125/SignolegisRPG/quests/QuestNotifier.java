@@ -16,7 +16,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerLevelChangeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
@@ -102,10 +101,8 @@ public class QuestNotifier implements Listener {
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR)
-	public void onLevelChange(PlayerLevelChangeEvent e) {
-		if (e.getNewLevel() > e.getOldLevel()) {
-			schedule(e.getPlayer());
-		}
+	public void onLevelUp(io.github.willywonka125.SignolegisRPG.progression.LevelUpEvent e) {
+		schedule(e.getPlayer());
 	}
 
 	/**

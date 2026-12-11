@@ -10,6 +10,14 @@ quests:
   # A "!" above quest NPCs that have a quest you can start, and a gray "?" above NPCs whose quest
   # you're on. Each player only sees their own markers.
   markers: true
+  # The locator bar (the bar above the hotbar that shows other players) also shows quest givers
+  # that have a quest you can start (yellow), and where to go for the quest shown on your
+  # screen (aqua): LOCATION spots, ENTER places, TALK/DELIVER NPCs. Each player sees their own
+  # and can turn them off with /quests waypoints. Needs the locatorBar game rule (on by default).
+  locator_bar:
+    enabled: true
+    # How far away (blocks) quest givers show up. Quest targets show up at any distance.
+    giver_range: 300
   # Generated quests: made from the templates in quests/templates for NPCs with a pool
   # (/sg npcquest pool <name>). See quests/templates/README.txt.
   generated:
@@ -78,3 +86,45 @@ swg:
     names: [Aldric, Mara, Edwin, Isolde, Garrick, Wren, Tobias, Elspeth, Bram, Rowena, Osric, Maud,
       Cedric, Hilda, Fenwick, Agnes, Leofric, Brenna, Godwin, Ysolde, Corin, Ethel, Hamund, Tamsin,
       Alaric, Sybil, Dunstan, Merry, Oswin, Gwen, Rolf, Edith, Percival, Nell, Thorne, Avice]
+
+# Player levels, zones and gear (SignolegisRPG's own XP: vanilla XP, enchanting and anvils are untouched).
+# Numbers marked DRAFT are placeholders to tune. /sg reload applies changes.
+progression:
+  # XP needed to go from level L to L+1: base x L ^ exponent (DRAFT). Level 10 needs about 3,162.
+  xp:
+    base: 100
+    exponent: 1.5
+  # No level cap. Up to this level each level gives 1 power; after it, power_per_level_after_cap.
+  soft_cap_level: 100
+  power_per_level_after_cap: 0.5
+  # Rings around 0,0 by straight-line distance (blocks). quest_level is the suggested level for quests
+  # there: generated quests use it ({zone.level} in templates). quest_level values are DRAFT.
+  zones:
+    - { from: 0, name: Vanilla, quest_level: 5 }
+    - { from: 10000, quest_level: 20 }
+    - { from: 20000, quest_level: 40 }
+    - { from: 40000, quest_level: 60 }
+    - { from: 80000, quest_level: 85 }
+    - { from: 170000, name: Endless, quest_level: 110 }
+  # Gear above the player's level works less well (DRAFT):
+  # max(floor, 1 - ratio_penalty x (gear level / player level - 1)). At or below: 100%.
+  # Level 10 player: gear 20 = 70%, gear 30 = 40%, gear 50 = 20% (the floor).
+  gear:
+    ratio_penalty: 0.30
+    floor: 0.20
+  # XP multiplier by player level (DRAFT). Each row counts from its level until the next row's.
+  pace:
+    - { from: 1, multiplier: 3.0 }      # fast start
+    - { from: 15, multiplier: 1.0 }     # plateau, and on from here
+  # Finishing one of these quests (the first time) multiplies XP for the next levels (DRAFT).
+  # Example: - { quest: chapter_1, levels: 15, multiplier: 2.5 }
+  story_boosts: []
+  # Show "Level 12 (45%) | Zone 2" at the top of the quest sidebar (players hide it with /quests hud).
+  sidebar: true
+  # Quest XP rewards { type: XP, size: standard }: a share of one level's XP at the quest's level
+  # (quest setting "level"). Capped at one level's XP, except story.
+  quest_xp:
+    quick: 0.10
+    standard: 0.25
+    long: 0.75
+    story: 1.5

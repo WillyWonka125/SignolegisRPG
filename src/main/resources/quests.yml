@@ -4,6 +4,7 @@
 #   name, description      Shown in menus (description = hover text in the NPC quest menu).
 #   max_completions        How many times a player can complete it (0 = unlimited). Default 1.
 #   cooldown               Seconds before it can be started again after completing (0 = none). Default 0.
+#   level                  The quest's level (default 1). XP rewards are a share of that level's XP.
 #   prerequisites          Conditions a player must meet to start the quest. Optional.
 #   hidden                 true = NPCs don't show the quest until the player meets its prerequisites. Default false.
 #   announce               Tell players (once) when they can start it, if an NPC offers it. Default true.
@@ -34,9 +35,12 @@
 #             line from /sg quest here while standing in it. Any place: optional subtype (town, inn,
 #             graveyard...), min_tier, world. Counts at once if already inside.
 #   WAIT      { type: WAIT, seconds: 600 }                           counted from the stage's start
-#   LEVEL     { type: LEVEL, level: 10 }
+#   LEVEL     { type: LEVEL, level: 10 }                             SignolegisRPG level, not vanilla XP
 # Reward types:
-#   XP        { type: XP, amount: 50 }        (add "levels: true" to give levels instead of points)
+#   XP        { type: XP, size: standard }    SignolegisRPG level XP (vanilla XP is untouched). Size is a share
+#                                             of one level's XP at the quest's level: quick 10%, standard 25%,
+#                                             long 75%, story 150%. Or a fixed { type: XP, amount: 500 }.
+#                                             Capped at one level's XP, except story. Pace multipliers apply.
 #   ITEMS     { type: ITEMS, items: [ ... ] } (anything that doesn't fit is dropped at the player's feet)
 #   COMMAND   { type: COMMAND, command: "say {player} did it", description: "..." }
 #             run from the console; only listed in menus if it has a description
@@ -59,12 +63,13 @@ quests:
     description: "Introduce yourself to the town baker."
     max_completions: 1
     cooldown: 0
+    level: 1
     stages:
       - description: "Talk to the baker"
         objectives:
           talk_baker: { type: TALK, npc: 12 }
     rewards:
-      - { type: XP, amount: 10 }
+      - { type: XP, size: quick }
     dialogue:
       offer: "Oh, a new face! Come say hello sometime."
       complete: "Welcome to town, friend."
@@ -93,7 +98,7 @@ quests:
             items:
               - { material: WHEAT, amount: 16 }
     rewards:
-      - { type: XP, amount: 50 }
+      - { type: XP, size: standard }
       - type: ITEMS
         items:
           - { material: BREAD, amount: 8 }
@@ -125,7 +130,7 @@ quests:
           get_stronger: { type: LEVEL, level: 10 }
           report_back: { type: TALK, npc: 12, description: "Report to the baker" }
     rewards:
-      - { type: XP, amount: 2, levels: true }
+      - { type: XP, size: long }
       - { type: COMMAND, command: "give {player} diamond 1", description: "1 Diamond" }
     dialogue:
       offer: "The old mill went quiet three days ago. Would you take a look?"

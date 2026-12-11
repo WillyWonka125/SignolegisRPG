@@ -105,13 +105,14 @@ public final class EditorSchemas {
 		objective("WAIT", Material.CLOCK, "Wait, counted from the start of the stage.", Map.of("seconds", 60),
 				new Field("seconds", FieldKind.DURATION, "Time", true, "Seconds, or e.g. 30m, 2h, 1d."),
 				DESCRIPTION);
-		objective("LEVEL", Material.EXPERIENCE_BOTTLE, "Reach an XP level.", Map.of("level", 10),
+		objective("LEVEL", Material.EXPERIENCE_BOTTLE, "Reach a level (SignolegisRPG level, not vanilla XP).", Map.of("level", 10),
 				new Field("level", FieldKind.INT, "Level", true, "The level to reach."),
 				DESCRIPTION);
 
-		reward("XP", Material.EXPERIENCE_BOTTLE, "Give experience.", Map.of("amount", 10),
-				new Field("amount", FieldKind.INT, "Amount", true, "Points (or levels, below)."),
-				new Field("levels", FieldKind.BOOL, "Give levels", false, "On = levels, off = points."));
+		reward("XP", Material.EXPERIENCE_BOTTLE, "Give level XP, scaled by the quest's level.", Map.of("size", "standard"),
+				new Field("size", FieldKind.CHOICE, "Size", false, "Share of a level's XP: quick 10%, standard 25%, long 75%, story 150%.",
+						List.of("quick", "standard", "long", "story")),
+				new Field("amount", FieldKind.INT, "Fixed amount", false, "Instead of a size. Capped at one level's XP."));
 		reward("ITEMS", Material.CHEST, "Give items (extra ones drop at the player's feet).", Map.of(),
 				new Field("items", FieldKind.ITEMS, "Items", true, "Click items in your inventory to add them."));
 		reward("COMMAND", Material.COMMAND_BLOCK, "Run a console command; {player} = the player's name.", Map.of(),
@@ -126,7 +127,7 @@ public final class EditorSchemas {
 		condition("PERMISSION", Material.NAME_TAG, "Must have a permission.", Map.of(),
 				new Field("permission", FieldKind.TEXT, "Permission", true, "e.g. signolegis.rank.knight"),
 				new Field("description", FieldKind.TEXT, "Description", false, "Shown when the player doesn't have it."));
-		condition("LEVEL", Material.EXPERIENCE_BOTTLE, "Must be at least this XP level.", Map.of("level", 5),
+		condition("LEVEL", Material.EXPERIENCE_BOTTLE, "Must be at least this level (SignolegisRPG level, not vanilla XP).", Map.of("level", 5),
 				new Field("level", FieldKind.INT, "Level", true, "Minimum level."));
 	}
 
