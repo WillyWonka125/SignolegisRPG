@@ -1,0 +1,22 @@
+# Creepers sneaking up to the gate posts. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 6
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "Creepers at the Gate"
+description: "Creepers keep slipping up to the wall at night and blowing up the gate posts. {giver.name} wants them stopped."
+stages:
+  - description: "Put down five creepers"
+    objectives:
+      creepers: { type: KILL, entity: CREEPER, amount: 5 }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Creepers keep slipping up to the wall and blowing up our gate posts. Put down five of them and I'll pay you for it."
+  accept: "Hit them from range if you can. They don't like to be seen coming."
+  complete: "Five creepers fewer. The gate posts thank you."

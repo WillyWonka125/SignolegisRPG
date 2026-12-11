@@ -1,0 +1,25 @@
+# Two stages, no target: clear the skeletons, then report to the librarian.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 6
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "Stolen From the Stacks"
+description: "Skeletons have been carrying off the old ledgers. {giver.name} wants them stopped."
+stages:
+  - description: "Put down eight skeletons"
+    objectives:
+      skeletons: { type: KILL, entity: SKELETON, amount: 8 }
+  - description: "Report back to the librarian"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Bony little thieves are dragging my ledgers into the dark. Eight of them should be enough to scare the rest."
+  in_progress: "Are the skeletons quiet now?"
+  complete: "Good. Maybe the ledgers will stay on the shelf this time."

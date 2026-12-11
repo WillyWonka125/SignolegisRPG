@@ -1,0 +1,49 @@
+# Deep template: a husk in a scarecrow's coat walks out of a crypt with the field's golden sheaf. Target: a crypt. See README.txt.
+template:
+  creator: Claude
+  pools: [farmer]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [crypt]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 30, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Golden Sheaf of {place.name}"
+description: "A {boss.name} took the golden sheaf from {giver.name}'s field and went down into {place.name}, about {place.distance} blocks {place.direction}."
+quest_items:
+  sheaf:
+    material: WHEAT
+    name: "&6Golden Sheaf"
+    lore: ["&7The first cut of the harvest.", "&7It should go back to the field."]
+stages:
+  - description: "Drive off the scarecrows in {place.name}"
+    objectives:
+      scarecrows: { type: KILL, entity: ZOMBIE, amount: 6 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: HUSK
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: ZOMBIE
+        abilities: [slam, summon]
+        drop: sheaf
+  - description: "Bring the golden sheaf back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: sheaf } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Something in a husk's old coat took my golden sheaf and ran for {place.name}, {place.distance} blocks {place.direction}. My scarecrows couldn't stop it. Will you?"
+  accept: "Thank you. Watch the crypt steps, the dead are thick down there."
+  in_progress: "Is the sheaf still with you?"
+  complete: "My golden sheaf. The field will bloom again. Take this hoe, it has cut more wheat than I can count."

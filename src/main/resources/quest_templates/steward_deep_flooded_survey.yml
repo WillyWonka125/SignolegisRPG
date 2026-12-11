@@ -1,0 +1,52 @@
+# Deep template: a surveyor's chain sank in a dungeon, and a drowned boss holds the stake; bring both back. Target: a dungeon.
+template:
+  creator: Claude
+  pools: [steward]
+  weight: 5
+  target:
+    place: dungeon
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 30, per_tier: 8, per_100_blocks: 3 }
+
+name: "The Sunken Survey of {place.name}"
+description: "The survey of the boundary was lost in {place.name}, about {place.distance} blocks {place.direction}. {boss.name} took the surveyor's stake. {giver.name} needs both pieces to settle the land."
+quest_items:
+  survey_chain:
+    material: LEAD
+    name: "&eSurvey Chain"
+    lore: ["&7Measured links, every one marked.", "&7Slick with the water."]
+  survey_stake:
+    material: STICK
+    name: "&6{relic.name}"
+    lore: ["&7The surveyor's marking stake.", "&7Carved with a boundary line."]
+stages:
+  - description: "Find the sunken survey chain in {place.name}"
+    objectives:
+      chain: { type: FIND, item: survey_chain, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something long and wet lies under the mud here." }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: DROWNED
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: ZOMBIE
+        abilities: [slam, summon]
+        drop: survey_stake
+  - description: "Bring the chain and the stake to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: survey_chain }, { quest_item: survey_stake } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Our boundary survey sank in {place.name}, {place.distance} blocks {place.direction}, and {boss.name} took the stake. Bring me the chain and the stake, and the land is settled."
+  accept: "Keep to the dry stones. The water is deeper than it looks."
+  in_progress: "Have you found the chain and the stake?"
+  complete: "The line is drawn true again. Take this tool, the parish owes you a good turn."

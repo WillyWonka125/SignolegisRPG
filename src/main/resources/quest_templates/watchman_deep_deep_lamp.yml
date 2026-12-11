@@ -1,0 +1,49 @@
+# Deep template: a drowned warden took the watch lamp down into a deep dungeon; go in, break it, bring the lamp back. Target: a deep dungeon.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [deep]
+    min_distance: 250
+    max_distance: 2500
+  reward_amounts:
+    money: { base: 40, per_tier: 15, per_100_blocks: 3 }
+
+name: "The Deep Lamp"
+description: "{boss.name} carried the watch lamp down into {place.name}, about {place.distance} blocks {place.direction}. The lamp is the only light the night watch has left."
+quest_items:
+  lamp:
+    material: SOUL_LANTERN
+    name: "&b{relic.name}"
+    lore: ["&7The flame stays low, but it stays.", "&7Cold to hold, but steady."]
+stages:
+  - description: "Go down into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name} in the dark"
+    objectives:
+      boss:
+        type: BOSS
+        entity: DROWNED
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: ZOMBIE
+        abilities: [slam, teleport]
+        drop: lamp
+  - description: "Bring the lamp back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: lamp } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{boss.name} took our watch lamp into {place.name}, {place.distance} blocks {place.direction}. Without it, we walk the walls in the dark. Will you bring it back?"
+  accept: "Keep your torch lit and your sword ready. The water down there is not kind."
+  in_progress: "Is the lamp still burning?"
+  complete: "It's lit. The watch can see the walls again. Take this; it was carried by the best of us."

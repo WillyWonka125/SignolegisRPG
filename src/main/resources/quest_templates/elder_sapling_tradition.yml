@@ -1,0 +1,27 @@
+# Old custom: gather saplings to plant one for each child. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 6
+  cooldown: 1d
+  reward_amounts:
+    money: 12
+
+name: "Saplings for the Children"
+description: "An old custom at {giver.place}: a tree is planted for every child born this year. {giver.name} needs saplings."
+stages:
+  - description: "Gather six oak saplings"
+    objectives:
+      saplings: { type: COLLECT, items: [ { material: OAK_SAPLING, amount: 6 } ] }
+  - description: "Tell {giver.name} the saplings are ready"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+  - { type: ITEMS, items: [ { material: OAK_SAPLING, amount: 2 } ] }
+dialogue:
+  offer: "Every child born here gets a tree, that's the old custom. This year there are six of them. Find six oak saplings for me."
+  accept: "Plant them where the sun reaches, and keep the deer off."
+  in_progress: "Six saplings, the children are counting on them."
+  complete: "Six trees for six children. Take two saplings for yourself. You've earned a shady spot one day."

@@ -69,6 +69,17 @@ public interface Places {
 	List<AnchorRef> anchorsOf(World world, PlaceKind kind, long id, String role);
 
 	/**
+	 * Spots for quest bosses and hidden quest items in a place, known even before it generates where possible:
+	 * role BOSS_SPAWN = a dungeon's or volcano's boss dais; HIDING_SPOT = a building's hiding spots, or the
+	 * spot on top of a dungeon's or volcano's loot chests. Default: {@link #anchorsOf}.
+	 * @return The spots (may be empty).
+	 */
+	default List<AnchorRef> spotsOf(PlaceRef place, String role) {
+		World w = org.bukkit.Bukkit.getWorld(place.world());
+		return w == null ? List.of() : anchorsOf(w, place.kind(), place.id(), role);
+	}
+
+	/**
 	 * Buildings a settlement is planned to have, known before it generates. Likely, not certain: a
 	 * building can still be skipped on bad ground.
 	 * @return How many of each kind (e.g. INN=1, HOUSE=40), by building kind name. Empty if unknown.

@@ -1,0 +1,21 @@
+# Skeletons in the dead oaks. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 5
+  cooldown: 12h
+  reward_amounts:
+    money: 14
+
+name: "Bones in the Dead Oaks"
+description: "Skeletons have moved into the dead oaks near {giver.place}. {giver.name} wants the old wood cleared before it's cut."
+stages:
+  - description: "Kill eight skeletons"
+    objectives:
+      skeletons: { type: KILL, entity: SKELETON, amount: 8 }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "There are bones rattling in the dead oaks, and I won't send my crew in until they're gone. Eight skeletons should do it."
+  complete: "The dead oaks are quiet now. We'll start cutting in the morning."

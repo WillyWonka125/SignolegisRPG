@@ -1,0 +1,26 @@
+# Gather apples and hand them over for a few seeds. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [farmer]
+  weight: 7
+  reward_amounts:
+    money: 10
+
+name: "Apples for the Cellar"
+description: "{giver.name} wants twelve apples for the cellar store."
+stages:
+  - description: "Gather twelve apples"
+    objectives:
+      apples: { type: COLLECT, items: [ { material: APPLE, amount: 12 } ] }
+  - description: "Hand the apples to {giver.name}"
+    objectives:
+      deliver: { type: DELIVER, npc: "{giver.npc}", items: [ { material: APPLE, amount: 12 } ] }
+rewards:
+  - { type: XP, size: standard }
+  - type: ITEMS
+    items:
+      - { material: WHEAT_SEEDS, amount: 8 }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Apples keep the winter off us. Twelve from you, and I'll give you a few seeds back."
+  complete: "Lovely apples. Take these seeds and plant them somewhere sunny."

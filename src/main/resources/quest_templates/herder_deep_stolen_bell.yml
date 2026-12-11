@@ -1,0 +1,48 @@
+# Deep template: a ravager took the flock bell into a crypt; defeat it and bring the bell back. Target: a dungeon. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 5
+  target:
+    place: dungeon
+    min_distance: 150
+    max_distance: 1800
+  reward_amounts:
+    money: { base: 35, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Bell of {place.name}"
+description: "{boss.name} dragged the flock bell down into {place.name}, about {place.distance} blocks {place.direction}. The sheep won't settle without it. {giver.name} wants it back."
+quest_items:
+  bell:
+    material: BELL
+    name: "&6{relic.name}"
+    lore: ["&7Rung at every dawn for three generations.", "&7The flock follows its sound."]
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: RAVAGER
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: VINDICATOR
+        abilities: [slam, summon]
+        drop: bell
+  - description: "Bring the bell back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: bell } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{boss.name} tore through my pen and took the bell. It went into {place.name}, {place.distance} blocks {place.direction}. My flock is lost without it. Will you get it back?"
+  accept: "Thank you. Keep your eyes open down there."
+  in_progress: "Can you hear the bell yet?"
+  complete: "Ah, the bell. The sheep are calm again. Take this, you earned it."

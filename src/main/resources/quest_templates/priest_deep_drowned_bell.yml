@@ -1,0 +1,49 @@
+# Deep template: drowned minions guard a sunken chapel bell; a boss holds it. Bring it back. Target: a crypt.
+template:
+  creator: Claude
+  pools: [priest]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [crypt]
+    min_distance: 200
+    max_distance: 1800
+  reward_amounts:
+    money: { base: 35, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Bell of {place.name}"
+description: "The chapel bell of {place.name} was taken {place.distance} blocks {place.direction}. {boss.name} rang it once and carried it below. {giver.name} wants it back."
+quest_items:
+  bell:
+    material: BELL
+    name: "&6{relic.name}"
+    lore: ["&7Rung at every burial for a hundred years.", "&7It still has a low, sad tone."]
+stages:
+  - description: "Cut through the drowned at {place.name}"
+    objectives:
+      drowned: { type: KILL, entity: DROWNED, amount: 6 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: HUSK
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: ZOMBIE
+        abilities: [slam, summon]
+        drop: bell
+  - description: "Bring the bell back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: bell } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The water came up through the floor of our chapel, and when it went down, the bell was gone. {boss.name} has it, {place.distance} blocks {place.direction}. Please bring it back."
+  accept: "Mind the water. The drowned were burial folk once, so go gently."
+  in_progress: "Can you still hear the bell? I can't, not since it was taken."
+  complete: "The bell is home. Its note is clear again. Take this armour; it was blessed on the day we raised the tower."

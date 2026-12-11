@@ -37,4 +37,9 @@ public class TalkObjective implements Objective {
 		// Looked up each time: the NPC may be renamed, or not exist yet when quests.yml loads.
 		return description != null ? description : "Talk to " + Npcs.name(npc);
 	}
+
+	@Override
+	public double complexity() {
+		return 0.5;
+	}
 }

@@ -1,0 +1,49 @@
+# Deep template: a great beast sleeps on the ore of a deep dungeon; slay it and bring back its pick. Target: a deep dungeon. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [deep]
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 40, per_tier: 12, per_100_blocks: 3 }
+
+name: "The Ore King of {place.name}"
+description: "{boss.name} has been sleeping on the richest vein in {place.name}, about {place.distance} blocks {place.direction}. {giver.name}'s pick was lost to it."
+quest_items:
+  pick:
+    material: GOLDEN_PICKAXE
+    name: "&6{relic.name}"
+    lore: ["&7Our crew's best pick.", "&7Bent but still sharp."]
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: RAVAGER
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: SKELETON
+        abilities: [slam, teleport]
+        drop: pick
+  - description: "Bring the pick back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: pick } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{boss.name} is sleeping on the best vein in {place.name}, {place.distance} blocks {place.direction}, and my pick is stuck under it. I want that pick back. I can't go in alone."
+  accept: "Go slow near the ore. The thing wakes up loud."
+  in_progress: "Is my pick still down there?"
+  complete: "My pick, bent but whole. You did what my crew couldn't. Take this one, it's the best I have."

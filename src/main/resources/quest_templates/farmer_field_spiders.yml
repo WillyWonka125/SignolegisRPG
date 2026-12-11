@@ -1,0 +1,28 @@
+# Spiders have webbed up a cottage out in the countryside. See README.txt.
+template:
+  creator: Claude
+  pools: [farmer]
+  weight: 6
+  target:
+    place: site
+    subtype: [cottage]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "Webs at {place.name}"
+description: "Spiders have webbed up the cottage at {place.name}, {place.distance} blocks {place.direction}."
+stages:
+  - description: "Go to {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Clear out eight spiders"
+    objectives:
+      spiders: { type: KILL, entity: SPIDER, amount: 8 }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "There's a cottage out {place.direction} that's been overrun with spiders. Eight of them should do. Would you go?"
+  complete: "Spiders gone? Good. I'll tell the cottager you came."

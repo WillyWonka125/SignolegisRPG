@@ -1,0 +1,21 @@
+# The chapel needs candles for the lord's vigil. No target: works anywhere. See README.txt.
+template:
+  creator: Claude
+  pools: [steward]
+  weight: 7
+  cooldown: 1d
+  reward_amounts:
+    money: 10
+
+name: "Candles for the Vigil"
+description: "The lord's vigil is tonight and the chapel has run out of candles. {giver.name} needs eight."
+stages:
+  - description: "Bring 8 candles to {giver.name}"
+    objectives:
+      candles: { type: DELIVER, npc: "{giver.npc}", items: [ { material: CANDLE, amount: 8 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The vigil is tonight and the chapel's down to its last stub. Eight candles, if you can find them."
+  complete: "That'll light the whole nave. Thank you."

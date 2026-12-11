@@ -1,0 +1,27 @@
+# Visit a shrine to find a familiar that wandered off.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 6
+  target:
+    place: site
+    subtype: [shrine]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "The Wandering Toad of {place.name}"
+description: "{giver.name}'s familiar, a toad, went off to the shrine at {place.name}. It's {place.distance} blocks {place.direction}."
+stages:
+  - description: "Find the shrine at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+  - { type: ITEMS, items: [ { material: LILY_PAD, amount: 2 } ] }
+dialogue:
+  offer: "My toad has gone off to the shrine at {place.name}. It likes the cold stones there. Go and fetch the little fellow, {place.distance} blocks {place.direction}."
+  accept: "It's a green one with a bad temper. Don't let it bite."
+  complete: "You found him! Now I'm missing my toad's company less. Thank you."

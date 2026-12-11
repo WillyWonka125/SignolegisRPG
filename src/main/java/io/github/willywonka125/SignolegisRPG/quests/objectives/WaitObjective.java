@@ -47,4 +47,10 @@ public class WaitObjective implements Objective {
 	public String getDescription() {
 		return description;
 	}
+
+	/** 0.5 + 1 per 5 minutes. */
+	@Override
+	public double complexity() {
+		return 0.5 + seconds / 300.0;
+	}
 }

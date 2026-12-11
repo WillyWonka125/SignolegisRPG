@@ -1,0 +1,28 @@
+# Check on a trader's stock at a roadside inn and report back. See README.txt.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 7
+  target:
+    place: site
+    subtype: [inn]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 12, per_100_blocks: 3 }
+
+name: "Stock at {place.name}"
+description: "{giver.name} sent goods to {place.name}, an inn about {place.distance} blocks {place.direction}, and has had no word since."
+stages:
+  - description: "Visit {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "My carter went to {place.name}, {place.distance} blocks {place.direction}, and never came back to the post. Go and see whether the goods are still there."
+  complete: "So the goods are safe and the carter's drinking at the bar. Good work."

@@ -1,0 +1,29 @@
+# Check the estate's boundary from a lookout and report back. See README.txt.
+template:
+  creator: Claude
+  pools: [steward]
+  weight: 6
+  cooldown: 1d
+  target:
+    place: site
+    subtype: [lookout]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 12, per_100_blocks: 3 }
+
+name: "The Boundary from {place.name}"
+description: "A neighbour claims the estate's northern boundary has moved. From the lookout at {place.name}, about {place.distance} blocks {place.direction}, the markers can be seen."
+stages:
+  - description: "Climb the lookout at {place.name}"
+    objectives:
+      look: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Tell {giver.name} what you saw"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Our neighbour says the boundary stones have moved in the night. Go up to the lookout at {place.name}, {place.distance} blocks {place.direction}, and see if he's lying."
+  complete: "The stones are where they should be, and the neighbour can keep his claims to himself. Good eyes."

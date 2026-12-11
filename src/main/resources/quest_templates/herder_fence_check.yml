@@ -1,0 +1,25 @@
+# Check the fences at a farm. A single visit. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 7
+  target:
+    place: site
+    subtype: [farmstead, windmill]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "Fences at {place.name}"
+description: "{giver.name} has heard the fences at {place.name} are down, about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Check the fences at {place.name}"
+    objectives:
+      check: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The fences out at {place.name} were down last time I heard. It's {place.distance} blocks {place.direction}. Would you look in?"
+  complete: "Good of you to look. We'll mend them before the rain."

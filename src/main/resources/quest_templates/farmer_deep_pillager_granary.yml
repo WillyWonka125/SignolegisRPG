@@ -1,0 +1,53 @@
+# Deep template: find a torn tally in a village, then a pillager captain takes the grain key; bring both back. Target: a village. See README.txt.
+template:
+  creator: Claude
+  pools: [farmer]
+  weight: 5
+  target:
+    place: settlement
+    subtype: [village]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 25, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Granary Key of {place.name}"
+description: "Raiders took the granary key from {place.name}, about {place.distance} blocks {place.direction}. {giver.name} wants the key and the tally back."
+quest_items:
+  tally:
+    material: PAPER
+    name: "&fTorn Tally"
+    lore: ["&7A list of sacks, torn in half.", "&7The other half is missing."]
+  key:
+    material: IRON_NUGGET
+    name: "&7Granary Key"
+    lore: ["&7The key to the grain store."]
+stages:
+  - description: "Search {place.name} for the torn tally"
+    objectives:
+      find: { type: FIND, item: tally, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Torn paper, tucked behind a sack." }
+  - description: "Defeat {boss.name}, the raider who took the key"
+    objectives:
+      boss:
+        type: BOSS
+        entity: PILLAGER
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: VINDICATOR
+        abilities: [slam, summon]
+        drop: key
+  - description: "Bring the key and the tally back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: key }, { quest_item: tally } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A raider captain took the granary key from {place.name}, {place.distance} blocks {place.direction}, and half the tally with it. Get the key and the other half back to me."
+  accept: "Look behind the sacks first. The captain's men were careless with paper."
+  in_progress: "Do you have the key yet?"
+  complete: "The key, and the tally. Now I know how much grain we lost. Take this, it's from the captain's own pack."

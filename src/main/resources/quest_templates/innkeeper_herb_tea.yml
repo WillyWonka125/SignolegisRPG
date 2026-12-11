@@ -1,0 +1,25 @@
+# Gather berries and dandelions for the evening tea. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 7
+  cooldown: 1d
+  reward_amounts:
+    money: 12
+
+name: "Evening Tea"
+description: "{giver.name} wants sweet berries and dandelions for the guests' evening tea."
+stages:
+  - description: "Gather sweet berries and dandelions"
+    objectives:
+      gather: { type: COLLECT, items: [ { material: SWEET_BERRIES, amount: 12 }, { material: DANDELION, amount: 4 } ] }
+  - description: "Take them to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "My guests want something warm and sweet before bed. Bring me a dozen berries and a few dandelions, and I'll brew you a cup too."
+  in_progress: "Berries and dandelions, friend. That's all the tea needs."
+  complete: "Smells lovely. Here, a cup for you, on the house."

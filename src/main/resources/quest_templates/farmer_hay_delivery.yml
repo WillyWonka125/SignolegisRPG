@@ -1,0 +1,20 @@
+# Bring hay in before winter. No target: works anywhere. See README.txt.
+template:
+  creator: Claude
+  pools: [farmer]
+  weight: 8
+  reward_amounts:
+    money: 12
+
+name: "Hay for the Winter"
+description: "{giver.name} needs hay bales for the animals before the cold sets in."
+stages:
+  - description: "Bring eight hay bales"
+    objectives:
+      hay: { type: DELIVER, npc: "{giver.npc}", items: [ { material: HAY_BLOCK, amount: 8 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The cows will go hungry if I don't get hay in. Eight bales, please. I'll pay what I can."
+  complete: "Good, the hay's in. The cows thank you, and so do I."

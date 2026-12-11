@@ -1,0 +1,26 @@
+# Sit with the flock for a while, then report. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 6
+  cooldown: 1d
+  reward_amounts:
+    money: 10
+
+name: "A Night With the Flock"
+description: "Something has been prowling the pasture near {giver.place}. {giver.name} wants someone to sit with the flock for a while."
+stages:
+  - description: "Keep watch over the flock for ten minutes"
+    objectives:
+      watch: { type: WAIT, seconds: 600, description: "Keep watch over the flock" }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "I can't sleep for worrying about the flock. Sit with them ten minutes and tell me if anything comes near."
+  accept: "Stay by the gate. The sheep will settle once you're there."
+  in_progress: "Quiet out there?"
+  complete: "Nothing came, you say? Then I can finally get some rest. Thank you."

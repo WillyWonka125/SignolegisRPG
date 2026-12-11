@@ -1,0 +1,24 @@
+# Watch the stall while the merchant is away, then report to them. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 5
+  cooldown: 12h
+  reward_amounts:
+    money: 10
+
+name: "Mind the Stall"
+description: "{giver.name} has to step away from the stall for a while. Someone needs to keep an eye on the goods until they're back."
+stages:
+  - description: "Keep an eye on the stall for ten minutes"
+    objectives:
+      wait: { type: WAIT, seconds: 600 }
+  - description: "Tell {giver.name} the stall is safe"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "I need to be off for a bit. Mind the stall for ten minutes and don't let anyone walk off with the good cloth."
+  complete: "Nothing missing, I see. Thank you for minding it."

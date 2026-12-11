@@ -1,0 +1,36 @@
+# Deep template: a thief hid the village purse at a spot nearby; find it and bring it back. Target: a village or town.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 5
+  target:
+    place: settlement
+    subtype: [village, town]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 3 }
+
+name: "The Stolen Purse"
+description: "A thief hid the village purse near {place.name}, about {place.distance} blocks {place.direction}. {giver.name} has no coin left to pay the watch."
+quest_items:
+  purse:
+    material: BUNDLE
+    name: "&6Village Purse"
+    lore: ["&7Heavy with coin.", "&7The stitching says the year of the last harvest."]
+stages:
+  - description: "Search {place.name} for the purse"
+    objectives:
+      find: { type: FIND, item: purse, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something buried under a loose board, out of sight of the road." }
+  - description: "Bring the purse to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: purse } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A thief took our purse and hid it somewhere near {place.name}, {place.distance} blocks {place.direction}. Find it before the guard goes unpaid."
+  accept: "Check under boards and in the old sheds. Thieves never go far."
+  in_progress: "Any luck with that purse?"
+  complete: "All of it, every coin. Take this; it's from the town's own store."

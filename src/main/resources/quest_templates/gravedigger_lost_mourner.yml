@@ -1,0 +1,29 @@
+# Carry news of a death to a village, then report back. See README.txt.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 6
+  target:
+    place: settlement
+    subtype: [hamlet, village]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 12, per_100_blocks: 3 }
+
+name: "News for {place.name}"
+description: "A family in {place.name}, {place.distance} blocks {place.direction}, has lost someone. {giver.name} wants the word carried there by someone who can tell them how it was."
+stages:
+  - description: "Take the news to {place.name}"
+    objectives:
+      arrive: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Tell {giver.name} the family was reached"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A family out in {place.name} needs to hear about their loss. It's {place.distance} blocks {place.direction}. Would you go and tell them?"
+  accept: "Be gentle with them. Come back when it's done."
+  complete: "Then they know, and they're not alone with it. Thank you."

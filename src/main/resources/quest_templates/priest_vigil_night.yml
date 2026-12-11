@@ -1,0 +1,21 @@
+# Keep a vigil through the night, then report back. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [priest]
+  weight: 6
+  cooldown: 1d
+
+name: "The Night Vigil"
+description: "{giver.name} keeps a vigil for the dead every night. Tonight it needs company."
+stages:
+  - description: "Sit with the candles for ten minutes"
+    objectives:
+      keep_vigil: { type: WAIT, seconds: 600, description: "Keep the vigil" }
+  - description: "Tell {giver.name} the vigil was kept"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: quick }
+dialogue:
+  offer: "Would you sit with me tonight? Ten minutes is all I ask. Keep watch and then tell me you did."
+  complete: "Then the dead were not alone tonight. Thank you."

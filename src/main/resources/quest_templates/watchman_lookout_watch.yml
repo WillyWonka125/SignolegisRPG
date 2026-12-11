@@ -1,0 +1,30 @@
+# Climb to an empty lookout and keep watch for a few minutes. See README.txt.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 7
+  cooldown: 1d
+  target:
+    place: site
+    subtype: [lookout]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 12, per_100_blocks: 2 }
+
+name: "Watch from {place.name}"
+description: "The lookout at {place.name}, {place.distance} blocks {place.direction}, has nobody in it after dark."
+stages:
+  - description: "Climb up to {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Keep watch for five minutes"
+    objectives:
+      watch: { type: WAIT, seconds: 300 }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Nobody's been up at {place.name} since dusk. Go up and keep watch there for five minutes. Shout if you see anything."
+  accept: "Keep your eyes on the road and the treeline."
+  complete: "Anything to report? No? Then the night's been kind."

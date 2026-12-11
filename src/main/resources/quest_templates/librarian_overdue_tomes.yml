@@ -1,0 +1,22 @@
+# The librarian wants the books back. No target: works anywhere.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 8
+  cooldown: 1d
+  reward_amounts:
+    money: 12
+
+name: "Overdue Books"
+description: "{giver.name} has a shelf of borrowed books that never came home. Bring back a few."
+stages:
+  - description: "Bring back four books"
+    objectives:
+      books: { type: DELIVER, npc: "{giver.npc}", items: [ { material: BOOK, amount: 4 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Half the parish has my books. Four of them, if you can shake them loose, and I'll be grateful."
+  accept: "Check the cottages and the inns. People always hide them under the bed."
+  complete: "Four books, no torn pages. You're a rare sort of person."

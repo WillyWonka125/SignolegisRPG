@@ -1,6 +1,7 @@
 # Be the first to reach a dungeon. Shared: one quest for everyone; the first to get there claims
 # it and it ends for the rest. See README.txt.
 template:
+  creator: Claude
   pools: [default]
   weight: 6
   shared: true

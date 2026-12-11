@@ -1,0 +1,26 @@
+# Enter a crypt dungeon to find a lost ledger.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 6
+  target:
+    place: dungeon
+    subtype: [CRYPT]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 2 }
+
+name: "The Ledger of {place.name}"
+description: "A crypt called {place.name} holds a parish ledger no one has seen since it went missing. It's {place.distance} blocks {place.direction}."
+stages:
+  - description: "Go into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The parish ledger went down into {place.name} with a grave robber, years ago. If you're brave enough, go and look for it, {place.distance} blocks {place.direction}."
+  accept: "Mind the stairs. The stone is wet."
+  complete: "You got into {place.name} and came back out. That's more than most who try."

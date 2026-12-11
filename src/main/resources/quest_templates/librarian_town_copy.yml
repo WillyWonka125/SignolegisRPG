@@ -1,0 +1,30 @@
+# Two stages with a target: visit a distant town and report back to the librarian.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 7
+  target:
+    place: settlement
+    subtype: [town]
+    min_distance: 200
+    max_distance: 1400
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 2 }
+
+name: "A Map Copied in {place.name}"
+description: "{giver.name} has heard {place.name} keeps an old map of the roads, {place.distance} blocks {place.direction}. Someone should copy it."
+stages:
+  - description: "Find {place.name}"
+    objectives:
+      enter: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Return to the librarian"
+    objectives:
+      return: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The road map in {place.name} is older than my grandfather. Go there, see it, and tell me what it says. It's {place.distance} blocks {place.direction}."
+  accept: "Bring me back what you saw, and I'll make it right."
+  in_progress: "The map's in {place.name}, the town hall. Ask for the reeve."
+  complete: "So the old roads still run there. Thank you. Let's get this written down."

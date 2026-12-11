@@ -1,0 +1,48 @@
+# Deep template: a blaze lord guards a cooled core in a volcano; slay it and bring the core back. Target: a volcano. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 5
+  target:
+    place: volcano
+    min_distance: 200
+    max_distance: 2500
+  reward_amounts:
+    money: { base: 45, per_tier: 15, per_100_blocks: 3 }
+
+name: "The Core of {place.name}"
+description: "{boss.name} has taken the cooled core from the heart of {place.name}, a volcano about {place.distance} blocks {place.direction}. Our lamps need it to burn clean."
+quest_items:
+  core:
+    material: MAGMA_CREAM
+    name: "&6{relic.name}"
+    lore: ["&7Black on the outside, glowing red within."]
+stages:
+  - description: "Clear the skeletons on the rim of {place.name}"
+    objectives:
+      skeletons: { type: KILL, entity: WITHER_SKELETON, amount: 4 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: BLAZE
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: WITHER_SKELETON
+        abilities: [fire, teleport]
+        drop: core
+  - description: "Bring the core back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: core } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{boss.name} took the cooled core from {place.name}, {place.distance} blocks {place.direction}, and the lamps have gone dim. Go and take it back."
+  accept: "Stay off the lava and stay out of its line of fire."
+  in_progress: "Has the core cooled down yet?"
+  complete: "It's still warm. The lamps will burn again. Take this sword; you have earned a good blade in that heat."

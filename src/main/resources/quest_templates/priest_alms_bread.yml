@@ -1,0 +1,24 @@
+# Collect bread for the poor, then bring it to the giver. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [priest]
+  weight: 9
+  cooldown: 1d
+
+name: "Bread for the Poor"
+description: "{giver.name} is feeding the people who came to the chapel with nothing. Bring bread for them."
+stages:
+  - description: "Gather twelve loaves of bread"
+    objectives:
+      gather: { type: COLLECT, items: [ { material: BREAD, amount: 12 } ] }
+  - description: "Bring the bread to {giver.name}"
+    objectives:
+      deliver: { type: DELIVER, npc: "{giver.npc}", items: [ { material: BREAD, amount: 12 } ] }
+rewards:
+  - { type: XP, size: standard }
+  - { type: ITEMS, items: [ { material: GOLDEN_CARROT, amount: 2 } ] }
+dialogue:
+  offer: "The hungry keep coming to the door. Could you bring me twelve loaves? I'll make sure they reach the right hands."
+  accept: "Bless you. Bring them here when you have them."
+  in_progress: "Have you got enough bread yet?"
+  complete: "They will eat well tonight. Thank you."

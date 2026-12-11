@@ -1,0 +1,26 @@
+# Carry a lamp into a crypt to light it. See README.txt.
+template:
+  creator: Claude
+  pools: [priest]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [CRYPT]
+    min_tier: 1
+    min_distance: 100
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 20, per_tier: 10, per_100_blocks: 2 }
+
+name: "A Lamp in {place.name}"
+description: "The crypt {place.direction} of here has been dark for years. {giver.name} asks for a lamp carried inside, about {place.distance} blocks away."
+stages:
+  - description: "Carry the lamp into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "There's a crypt {place.distance} blocks {place.direction} that hasn't seen light in years. Take this lamp inside and let it burn."
+  complete: "The crypt has light again, if only for a while. Thank you."

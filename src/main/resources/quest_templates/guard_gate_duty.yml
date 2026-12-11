@@ -1,0 +1,26 @@
+# Stand at the town gate for a few minutes, then report back. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 7
+  cooldown: 1d
+  reward_amounts:
+    money: 12
+
+name: "Gate Duty"
+description: "{giver.name} needs a pair of eyes on the gate for a few minutes."
+stages:
+  - description: "Stand watch at the gate"
+    objectives:
+      stand: { type: WAIT, seconds: 300 }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The gate needs watching and I've no one spare. Stand there five minutes, then come tell me it's quiet."
+  accept: "Good. Don't wander off."
+  in_progress: "Five minutes, friend. The gate won't guard itself."
+  complete: "Quiet, was it? Good. That's all a gate needs."

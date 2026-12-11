@@ -1,0 +1,54 @@
+# Deep template: find a sealed letter in a ruined mill, then a bogged archer takes the cursed grindstone; bring both back. Target: a ruin. See README.txt.
+template:
+  creator: Claude
+  pools: [miller]
+  weight: 5
+  target:
+    place: site
+    subtype: [ruin]
+    ruined: only
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 28, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Cursed Grindstone of {place.name}"
+description: "The old mill at {place.name}, {place.distance} blocks {place.direction}, has gone quiet. A bogged archer took its grindstone, and a letter tells why."
+quest_items:
+  letter:
+    material: PAPER
+    name: "&7Sealed Letter"
+    lore: ["&7The seal is broken.", "&7The ink is brown and cracked."]
+  stone:
+    material: GRINDSTONE
+    name: "&8Cursed Grindstone"
+    lore: ["&7It is cold, even in the sun."]
+stages:
+  - description: "Search {place.name} for the sealed letter"
+    objectives:
+      find: { type: FIND, item: letter, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A letter under a broken beam." }
+  - description: "Defeat {boss.name}, who has the grindstone"
+    objectives:
+      boss:
+        type: BOSS
+        entity: BOGGED
+        name: "&2{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: SKELETON
+        abilities: [teleport, summon]
+        drop: stone
+  - description: "Bring the letter and the grindstone back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: stone }, { quest_item: letter } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The mill at {place.name}, {place.distance} blocks {place.direction}, went bad after a bogged archer took its grindstone. A letter was left behind. Bring me both."
+  accept: "Read the letter first. Then you'll know who to fight."
+  in_progress: "Did you find the letter? The stone matters more, but the letter explains it."
+  complete: "So that's what was wrong with the mill. Take this bow, it was carried by a miller's son who stood up to the same thing."

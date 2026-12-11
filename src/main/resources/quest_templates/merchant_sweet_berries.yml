@@ -1,0 +1,21 @@
+# A jam order: deliver sweet berries to the giver. No target: works anywhere. See README.txt.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 8
+  cooldown: 12h
+  reward_amounts:
+    money: 12
+
+name: "Jam Order"
+description: "{giver.name} has a jam order from the inn and is short of sweet berries. Sixteen would fill it."
+stages:
+  - description: "Bring 16 sweet berries to {giver.name}"
+    objectives:
+      berries: { type: DELIVER, npc: "{giver.npc}", items: [ { material: SWEET_BERRIES, amount: 16 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The inn wants jam by the weekend and I've got no berries. Sixteen sweet berries and I'll square you up."
+  complete: "Perfect. Those will go straight into the pot."

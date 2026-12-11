@@ -1,0 +1,25 @@
+# Clear spiders out of the armoury cellar, then report back. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 5
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "Spiders in the Cellar"
+description: "Spiders have got into the armoury cellar and the cats won't go down there. {giver.name} wants them cleared."
+stages:
+  - description: "Clear the spiders from the cellar"
+    objectives:
+      spiders: { type: KILL, entity: SPIDER, amount: 8 }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Spiders have got into the armoury cellar. Clear out eight of them, then come tell me it's safe."
+  accept: "Mind the ones in the corners. They hide."
+  complete: "The cellar's clear. Thank you. I'll sleep better tonight."

@@ -1,0 +1,25 @@
+# Gather redstone dust for a lamp test, then show the sample. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 6
+  cooldown: 12h
+  reward_amounts:
+    money: 10
+
+name: "Redstone Sample"
+description: "{giver.name} is testing a lamp that runs on redstone dust and needs a fair stock to try it."
+stages:
+  - description: "Gather sixteen redstone dust"
+    objectives:
+      gather: { type: COLLECT, items: [ { material: REDSTONE, amount: 16 } ] }
+  - description: "Show the sample to the miner"
+    objectives:
+      show: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "I want to test a lamp that runs on redstone. Sixteen dust should give me a fair trial."
+  accept: "Carry it carefully, it doesn't stack well in a pouch."
+  complete: "Good dust. That'll do for the test. Thank you."

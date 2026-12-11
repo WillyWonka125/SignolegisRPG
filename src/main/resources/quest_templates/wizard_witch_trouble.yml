@@ -1,0 +1,29 @@
+# Three stages, no target: deal with a witch, bring back the proof, then report.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 5
+  cooldown: 1d
+  reward_amounts:
+    money: 16
+
+name: "Trouble with the Witches"
+description: "Witches in the swamps are brewing up trouble. {giver.name} wants four of them dealt with."
+stages:
+  - description: "Put down four witches"
+    objectives:
+      witches: { type: KILL, entity: WITCH, amount: 4 }
+  - description: "Gather eight glowstone dust"
+    objectives:
+      dust: { type: COLLECT, items: [ { material: GLOWSTONE_DUST, amount: 8 } ] }
+  - description: "Report back to the wizard"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The witches have a new brew that's giving the village sleepwalkers. Four of them down, and bring me some glowstone dust to test the cure."
+  accept: "Watch the potions. They splash."
+  in_progress: "Any witches left in the swamp?"
+  complete: "Four less brews on the boil. Let's see if the cure works."

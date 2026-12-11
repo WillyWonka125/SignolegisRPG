@@ -1,0 +1,21 @@
+# Bring apples to the giver for cider. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 7
+  cooldown: 1d
+  reward_amounts:
+    money: 12
+
+name: "Apples for the Cider"
+description: "{giver.name} is pressing cider this week and needs a dozen apples."
+stages:
+  - description: "Bring 12 apples to {giver.name}"
+    objectives:
+      apples: { type: DELIVER, npc: "{giver.npc}", items: [ { material: APPLE, amount: 12 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The orchard behind my shop dropped plenty this year. I need a dozen apples for the press."
+  complete: "Sweet ones. The cider will be good this year."

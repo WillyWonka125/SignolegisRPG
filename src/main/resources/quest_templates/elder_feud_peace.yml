@@ -1,0 +1,27 @@
+# Two families in a hamlet or village are feuding over a fence line. Go and speak for the elder's peace. See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 8
+  cooldown: 1d
+  target:
+    place: settlement
+    subtype: [hamlet, village]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "Peace in {place.name}"
+description: "A feud over a fence line is splitting {place.name}, about {place.distance} blocks {place.direction}. {giver.name} asks for someone to speak for the elder."
+stages:
+  - description: "Speak for the elder at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Two families in {place.name} haven't spoken in a year over a fence. Go {place.direction}, {place.distance} blocks, and tell them I sent you. They'll listen to that."
+  accept: "A word from an elder goes further than a sword."
+  complete: "Peace in {place.name}. Now they only argue about the weather. Thank you."

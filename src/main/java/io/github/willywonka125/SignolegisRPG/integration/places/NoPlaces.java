@@ -8,14 +8,14 @@ import org.bukkit.Location;
 import org.bukkit.World;
 
 /**
- * Used when no generated places are available (SettlementsWorldGen missing, too old or switched off):
+ * Used when no generated places are available (swg.enabled is false):
  * every question gets an empty answer, so quests that need places simply aren't possible.
  */
 public class NoPlaces implements Places {
 
 	private final String reason;
 
-	/** @param reason Why there are no places, shown to admins (e.g. "SettlementsWorldGen is not installed"). */
+	/** @param reason Why there are no places, shown to admins (e.g. "swg.enabled is false"). */
 	public NoPlaces(String reason) {
 		this.reason = reason;
 	}

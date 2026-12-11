@@ -1,0 +1,26 @@
+# Shared bounty: first to bring the new almanac's proof to the city wins.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 5
+  shared: true
+  target:
+    place: settlement
+    subtype: [city]
+    min_distance: 250
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "First Copy to {place.name}"
+description: "The new almanac is due in {place.name}, a city {place.distance} blocks {place.direction}. The first to reach it gets the bounty."
+stages:
+  - description: "Reach {place.name} with the almanac"
+    objectives:
+      enter: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The almanac has to be in {place.name} before the guild's market day. It's {place.distance} blocks {place.direction}. First one there collects the bounty."
+  complete: "You're first. The almanac will be read in every hall in {place.name} by morning."

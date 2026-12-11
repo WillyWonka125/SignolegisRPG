@@ -1,0 +1,31 @@
+# The old stones at a countryside stone circle have started to hum. Go and see. See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 7
+  cooldown: 1d
+  target:
+    place: site
+    subtype: [stone_circle]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 12, per_100_blocks: 3 }
+
+name: "The Humming Stones"
+description: "The stone circle at {place.name}, about {place.distance} blocks {place.direction}, has started to hum at dusk. {giver.name} wants to know why."
+stages:
+  - description: "Visit the stone circle at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Tell {giver.name} what you found"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The old stones at {place.name} have been humming again, the way they did when I was a girl. Go and listen, {place.distance} blocks {place.direction}."
+  accept: "Stand in the middle and keep your ears open."
+  in_progress: "What do the stones say?"
+  complete: "The stones are quiet again. My grandmother would have wanted to hear this. Thank you."

@@ -1,0 +1,49 @@
+# Deep template: a dark caster took a staff into a crypt; clear the guards, beat the caster, bring the staff back. Target: a crypt. See README.txt.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [crypt]
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 40, per_tier: 15, per_100_blocks: 3 }
+
+name: "The Staff of {place.name}"
+description: "{boss.name} took the staff of {giver.place} down into the crypts of {place.name}, about {place.distance} blocks {place.direction}. {giver.name} wants it back."
+quest_items:
+  staff:
+    material: BLAZE_ROD
+    name: "&5{relic.name}"
+    lore: ["&7A wooden staff, cold to the touch.", "&7Carved with rows of tiny eyes."]
+stages:
+  - description: "Clear the guards in {place.name}"
+    objectives:
+      guards: { type: KILL, entity: SKELETON, amount: 8 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: EVOKER
+        name: "&5{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: VINDICATOR
+        abilities: [summon, teleport]
+        drop: staff
+  - description: "Bring the staff back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: staff } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{boss.name} stole the staff from {giver.place} and went down into {place.name}, {place.distance} blocks {place.direction}. Its guards are in the way. Will you go?"
+  accept: "Be wary of the summons. Bring the staff back and the town will remember it."
+  in_progress: "Have you reached the staff yet?"
+  complete: "The staff is back where it belongs. Take this, it was made to channel what the caster could not."

@@ -1,0 +1,26 @@
+# Be the first merchant to reach a town with fresh stock. Shared: one quest for everyone. See README.txt.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 6
+  shared: true
+  target:
+    place: settlement
+    subtype: [town, city]
+    min_distance: 200
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 2 }
+
+name: "First to {place.name}"
+description: "A cart of fresh stock can fetch a good price in {place.name}, about {place.distance} blocks {place.direction}. The first merchant to get there takes the bounty."
+stages:
+  - description: "Reach {place.name} first"
+    objectives:
+      arrive: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Every merchant in the district wants {place.name}'s market, {place.distance} blocks {place.direction}. Whoever gets there first takes the bounty for the wait."
+  complete: "You beat the rest of them to {place.name}. The bounty's yours, and so is the first sale."

@@ -1,0 +1,25 @@
+# Cut down skeletons raiding the scrap heap. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 7
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "Bone-Picked Scrap"
+description: "Skeletons have been raiding {giver.name}'s scrap heap around {giver.place} for bones and arrowheads."
+stages:
+  - description: "Cut down skeletons"
+    objectives:
+      skeletons: { type: KILL, entity: SKELETON, amount: 8 }
+  - description: "Report back to the smith"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Skeletons keep raiding my scrap heap for arrowheads. Eight of them and you've earned a drink."
+  accept: "Good. Watch their bows, they shoot hard."
+  complete: "Eight, and my scrap heap is quiet again. Here's your pay."

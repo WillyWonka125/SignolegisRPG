@@ -1,0 +1,53 @@
+# Deep template: a treasure map is hidden in a dungeon, and a drowned lord guards the pearl. Find the map, beat the guard, bring both back. Target: a dungeon (deep). See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [deep]
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 40, per_tier: 15, per_100_blocks: 3 }
+
+name: "The Drowned Chart"
+description: "A sailor left a chart of the sunken treasure at {place.name}, about {place.distance} blocks {place.direction}. {boss.name} guards the pearl that goes with it. {giver.name} wants both."
+quest_items:
+  chart:
+    material: MAP
+    name: "&b{relic.name} Chart"
+    lore: ["&7A map of the drowned road, marked in red ink."]
+  pearl:
+    material: HEART_OF_THE_SEA
+    name: "&3{boss.name}'s Heart"
+    lore: ["&7Cold to the touch, even in a hand that has been warm."]
+stages:
+  - description: "Find the chart hidden in {place.name}"
+    objectives:
+      find: { type: FIND, item: chart, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A wet, folded paper under a stone." }
+  - description: "Defeat {boss.name} and take the pearl"
+    objectives:
+      boss:
+        type: BOSS
+        entity: DROWNED
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: DROWNED
+        abilities: [teleport, summon]
+        drop: pearl
+  - description: "Bring the chart and the pearl to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: chart }, { quest_item: pearl } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A sailor drank here one night and told me about a sunken road. He left his chart at {place.name}, {place.distance} blocks {place.direction}. {boss.name} keeps the pearl that opens it. Bring me both."
+  accept: "Do not trust the water down there. Trust the chart."
+  in_progress: "Do you have the chart? And the pearl?"
+  complete: "The sailor's chart and the heart of the sea. The road is open again. Take this blade. You will need it on the next trip."

@@ -1,0 +1,49 @@
+# Deep template: the inn's bell was taken by a dead thief's ghost in a crypt. Kill the zombies, the witch, then bring the bell back. Target: a dungeon (crypt). See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [crypt]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 30, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Stolen Bell of {giver.place}"
+description: "Someone rang the inn bell in the night and then carried it off. The trail leads into {place.name}, about {place.distance} blocks {place.direction}. {boss.name} is down there with it."
+quest_items:
+  bell:
+    material: BELL
+    name: "&6{relic.name}"
+    lore: ["&7The inn bell from {giver.place}.", "&7It still rings a little when you move."]
+stages:
+  - description: "Clear the zombies in {place.name}"
+    objectives:
+      clear: { type: KILL, entity: ZOMBIE, amount: 3 }
+  - description: "Defeat {boss.name} and take back the bell"
+    objectives:
+      boss:
+        type: BOSS
+        entity: WITCH
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: ZOMBIE
+        abilities: [summon, teleport]
+        drop: bell
+  - description: "Bring the bell back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: bell } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Someone rang our bell in the middle of the night, then took it. The sound led to {place.name}, {place.distance} blocks {place.direction}. {boss.name} has it. Will you get it back?"
+  accept: "Keep your torch lit. The bell is loud, so you will hear it if you get close."
+  in_progress: "Can you still hear it ringing?"
+  complete: "Our bell, back on its hook. The guests can sleep again. Take this. You earned it."

@@ -1,0 +1,48 @@
+# Deep template: fire spirits have taken the ward stone of a volcano; clear the minions, break the boss, bring the stone back. Target: a volcano.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 5
+  target:
+    place: volcano
+    min_distance: 250
+    max_distance: 2500
+  reward_amounts:
+    money: { base: 40, per_tier: 15, per_100_blocks: 4 }
+
+name: "The Ward Stone of {place.name}"
+description: "Fire has come out of {place.name}, about {place.distance} blocks {place.direction}. {boss.name} took the ward stone down into the heat. Without it, the fire will reach {giver.place}."
+quest_items:
+  ward:
+    material: NETHER_STAR
+    name: "&d{relic.name}"
+    lore: ["&7It keeps the fire in its place.", "&7It is warm to the touch."]
+stages:
+  - description: "Cut down the blazes at {place.name}"
+    objectives:
+      blazes: { type: KILL, entity: BLAZE, amount: 6 }
+  - description: "Defeat {boss.name} in the heat"
+    objectives:
+      boss:
+        type: BOSS
+        entity: WITHER_SKELETON
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: BLAZE
+        abilities: [fire, teleport]
+        drop: ward
+  - description: "Bring the ward stone back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: ward } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Something took the ward stone from {place.name}, {place.distance} blocks {place.direction}. The fire is spreading. {boss.name} is down there with it."
+  accept: "Stay out of the lava. Get the stone and come back fast."
+  in_progress: "The fire is getting closer. Do you have the stone?"
+  complete: "The fire is settling. Thank you. Take this blade; you'll need it at the next ridge."

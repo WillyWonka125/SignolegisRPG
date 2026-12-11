@@ -50,6 +50,7 @@ public class GenCommand {
 				if (t.shared()) {
 					line.append(", shared");
 				}
+				line.append(", by ").append(t.creator().equals("claude") ? "Claude" : "Human");
 				if (t.cooldown() > 0) {
 					line.append(", cooldown ").append(Text.formatDuration(t.cooldown()));
 				}
@@ -137,6 +138,13 @@ public class GenCommand {
 			}
 		}
 
+		case "install" -> {
+			int copied = gen.installBundledTemplates();
+			int loaded = gen.loadTemplates();
+			player.sendMessage(ChatColor.GREEN + "Copied " + copied + " bundled template(s) the server didn't have; "
+					+ loaded + " template(s) loaded. (Existing files were not changed.)");
+		}
+
 		case "refresh" -> {
 			gen.refresh();
 			player.sendMessage(ChatColor.GREEN + "Every giver's offers were dropped; new ones are made when someone talks to them.");
@@ -147,6 +155,7 @@ public class GenCommand {
 			player.sendMessage(ChatColor.AQUA + "/sg gen generate <template> [player]" + ChatColor.GREEN + " - Make one around you now and offer it.");
 			player.sendMessage(ChatColor.AQUA + "/sg gen offers" + ChatColor.GREEN + " - The selected NPC's offers today.");
 			player.sendMessage(ChatColor.AQUA + "/sg gen list" + ChatColor.GREEN + " - Every generated quest.");
+			player.sendMessage(ChatColor.AQUA + "/sg gen install" + ChatColor.GREEN + " - Copy bundled templates the server doesn't have yet.");
 			player.sendMessage(ChatColor.AQUA + "/sg gen refresh" + ChatColor.GREEN + " - Replace every giver's offers now.");
 			player.sendMessage(ChatColor.GRAY + "NPC pools: /sg npcquest pool <name|none>. Templates reload with /sg quest reload.");
 		}

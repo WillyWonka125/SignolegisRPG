@@ -13,18 +13,18 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 
-import dev.worldgen.settlements.api.AnchorInfo;
-import dev.worldgen.settlements.api.AnchorRole;
-import dev.worldgen.settlements.api.CountrysideInfo;
-import dev.worldgen.settlements.api.DungeonInfo;
-import dev.worldgen.settlements.api.PlannedBuilding;
-import dev.worldgen.settlements.api.PoiInfo;
-import dev.worldgen.settlements.api.PoiKind;
-import dev.worldgen.settlements.api.SettlementInfo;
-import dev.worldgen.settlements.api.SettlementsAPI;
-import dev.worldgen.settlements.api.SiteState;
-import dev.worldgen.settlements.api.VolcanoInfo;
-import dev.worldgen.settlements.api.WorldTreeInfo;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.AnchorInfo;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.AnchorRole;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.CountrysideInfo;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.DungeonInfo;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.PlannedBuilding;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.PoiInfo;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.PoiKind;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.SettlementInfo;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.SettlementsAPI;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.SiteState;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.VolcanoInfo;
+import io.github.willywonka125.SignolegisRPG.worldgen.api.WorldTreeInfo;
 import io.github.willywonka125.SignolegisRPG.integration.places.AnchorRef;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceKind;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
@@ -33,7 +33,7 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /**
  * {@link Places} on top of the SettlementsWorldGen API. The only class (with {@link SwgEvents}) that
- * uses SettlementsWorldGen types; it is only loaded when that plugin is installed (see {@link SwgBridge}).
+ * uses the worldgen package's types.
  */
 class SwgPlaces implements Places {
 
@@ -60,7 +60,7 @@ class SwgPlaces implements Places {
 
 	@Override
 	public String describe() {
-		return "SettlementsWorldGen " + version + (worlds.isEmpty() ? ", all of its worlds" : ", worlds " + String.join(", ", worlds));
+		return "world generator" + (worlds.isEmpty() ? ", all of its worlds" : ", worlds " + String.join(", ", worlds));
 	}
 
 	@Override
@@ -185,6 +185,44 @@ class SwgPlaces implements Places {
 			}
 		}
 		return out;
+	}
+
+	@Override
+	public List<AnchorRef> spotsOf(PlaceRef place, String role) {
+		World w = Bukkit.getWorld(place.world());
+		if (w == null || !isActive(w)) {
+			return List.of();
+		}
+		List<AnchorRef> out = new ArrayList<>();
+		boolean boss = "BOSS_SPAWN".equalsIgnoreCase(role);
+		boolean hide = "HIDING_SPOT".equalsIgnoreCase(role);
+		if (place.kind() == PlaceKind.DUNGEON) {
+			api.dungeon(w, place.id(), place.x(), place.z()).ifPresent(d -> {
+				if (boss) {
+					out.add(spot("BOSS_SPAWN", "boss dais", w, d.bossSpawn().x(), d.bossSpawn().y(), d.bossSpawn().z()));
+				}
+				if (hide) {
+					d.chests().forEach(c -> out.add(spot("HIDING_SPOT", "loot chest", w, c.pos().x(), c.pos().y() + 1, c.pos().z())));
+				}
+			});
+			return out;
+		}
+		if (place.kind() == PlaceKind.VOLCANO) {
+			api.volcanoesNear(w, place.x(), place.z(), FIND_RADIUS).stream().filter(v -> v.id() == place.id()).findFirst().ifPresent(v -> {
+				if (boss) {
+					out.add(spot("BOSS_SPAWN", "boss dais", w, v.bossSpawn().x(), v.bossSpawn().y(), v.bossSpawn().z()));
+				}
+				if (hide) {
+					v.chests().forEach(c -> out.add(spot("HIDING_SPOT", "loot chest", w, c.pos().x(), c.pos().y() + 1, c.pos().z())));
+				}
+			});
+		}
+		out.addAll(anchorsOf(w, place.kind(), place.id(), role));
+		return out;
+	}
+
+	private static AnchorRef spot(String role, String hint, World w, int x, int y, int z) {
+		return new AnchorRef(role, hint, w.getName(), x, y, z, 0);
 	}
 
 	private static Optional<AnchorRole> role(String role) {

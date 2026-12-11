@@ -1,0 +1,31 @@
+# Ask a brewer in a town for a dark ale recipe, then report back. See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 6
+  cooldown: 1d
+  target:
+    place: settlement
+    subtype: [town, city]
+    min_distance: 200
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "The Brewer's Recipe"
+description: "The brewer in {place.name}, about {place.distance} blocks {place.direction}, knows a dark ale {giver.name} wants to learn."
+stages:
+  - description: "Find the brewer in {place.name}"
+    objectives:
+      visit: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Tell {giver.name} what you learned"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The brewer in {place.name} makes a dark ale I'd kill for. Go and ask him for the recipe, {place.distance} blocks {place.direction}."
+  accept: "Be polite, mind. He's proud of it."
+  in_progress: "Did he share the recipe?"
+  complete: "Dark and malty, just as I hoped. Thank you, you've made my week."

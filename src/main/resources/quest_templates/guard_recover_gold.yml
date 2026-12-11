@@ -1,0 +1,25 @@
+# Bring back gold ingots for the strongbox. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 6
+  cooldown: 1d
+  reward_amounts:
+    money: 18
+
+name: "Missing Gold"
+description: "Gold has gone missing from the guard strongbox. {giver.name} wants it made good."
+stages:
+  - description: "Bring four gold ingots to {giver.name}"
+    objectives:
+      gold: { type: DELIVER, npc: "{giver.npc}", items: [ { material: GOLD_INGOT, amount: 4 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+  - type: ITEMS
+    items:
+      - { material: EMERALD, amount: 2 }
+dialogue:
+  offer: "Four gold ingots went out of the strongbox last week and nobody will own to it. Bring four of your own and we'll call it square."
+  accept: "Sensible. The strongbox needs them more than you do."
+  complete: "Four ingots, and the books balance again. Thank you."

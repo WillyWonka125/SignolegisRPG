@@ -1,0 +1,29 @@
+# A ledger was dropped at a mine. Fetch it and come back to the giver. See README.txt.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 6
+  cooldown: 1d
+  target:
+    place: site
+    subtype: [mine]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "The Lost Ledger at {place.name}"
+description: "A clerk left a ledger at {place.name}, a mine about {place.distance} blocks {place.direction}. Without it the accounts won't balance."
+stages:
+  - description: "Search the mine at {place.name}"
+    objectives:
+      mine: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Return the ledger to {giver.name}"
+    objectives:
+      back: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "My clerk dropped the ledger when he ran from the miners at {place.name}, {place.distance} blocks {place.direction}. Go and find it for me, the sums are due tonight."
+  complete: "The ledger, thank the stars. Your pay is in the box."

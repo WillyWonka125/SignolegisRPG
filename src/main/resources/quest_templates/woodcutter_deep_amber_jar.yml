@@ -1,0 +1,56 @@
+# Deep template: a map shows where a jar of amber is hidden in a settlement; a cave spider guards it. Target: a deep dungeon. See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [deep]
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 40, per_tier: 12, per_100_blocks: 3 }
+
+name: "The Amber of {place.name}"
+description: "A jar of pine amber was lost in {place.name}, {place.distance} blocks {place.direction}. A cave spider nest guards the way. {giver.name} wants it back."
+quest_items:
+  map:
+    material: MAP
+    name: "&7Crude Map"
+    lore: ["&7Marks where the amber was left."]
+  amber:
+    material: HONEY_BOTTLE
+    name: "&6{relic.name}"
+    lore: ["&7Pine resin, clear as glass."]
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Find the map to the amber"
+    objectives:
+      find: { type: FIND, item: map, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A rolled sheet, pinned under a stone." }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: CAVE_SPIDER
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: SPIDER
+        abilities: [summon, fire]
+        drop: amber
+  - description: "Bring the map and the amber to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: map }, { quest_item: amber } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Our pine amber is buried in {place.name}, {place.distance} blocks {place.direction}, and a cave spider sits on it. Find the map, then bring the amber home."
+  accept: "Keep your torch lit and watch the ceiling."
+  in_progress: "Have you found the amber yet?"
+  complete: "Pine amber, and the map too. You're a steady hand. Take this."

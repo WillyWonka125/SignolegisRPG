@@ -1,0 +1,31 @@
+# A regular left a cloak at a roadside inn. Go and ask after it, then report back. See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 7
+  cooldown: 1d
+  target:
+    place: site
+    subtype: [inn]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 12, per_100_blocks: 3 }
+
+name: "The Forgotten Cloak"
+description: "A regular left a green cloak at {place.name}, about {place.distance} blocks {place.direction}. {giver.name} wants it back."
+stages:
+  - description: "Ask after the cloak at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "One of my regulars left his green cloak at {place.name}, {place.distance} blocks {place.direction}. Would you ask after it for me?"
+  accept: "Follow the road {place.direction}. Look for the innkeeper there."
+  in_progress: "Did you find the green cloak?"
+  complete: "He'll be glad to have it back. Here's your coin, and a bed here is yours any night."

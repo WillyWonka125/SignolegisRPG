@@ -1,0 +1,31 @@
+# Two stages with a target: gather amethyst, then carry it to a wizard tower to be charged.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 7
+  target:
+    place: site
+    subtype: [wizard_tower]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 12, per_100_blocks: 2 }
+
+name: "Charged at {place.name}"
+description: "{giver.name} wants focus crystals taken to the tower at {place.name}, {place.distance} blocks {place.direction}, to be charged."
+stages:
+  - description: "Gather six amethyst shards"
+    objectives:
+      shards: { type: COLLECT, items: [ { material: AMETHYST_SHARD, amount: 6 } ] }
+  - description: "Take the shards to {place.name}"
+    objectives:
+      enter: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+  - { type: ITEMS, items: [ { material: SPYGLASS, amount: 1 } ] }
+dialogue:
+  offer: "Six amethyst shards, and then take them to the tower at {place.name}. It's {place.distance} blocks {place.direction}. They hold a charge only up there."
+  accept: "Don't drop them. Amethyst cracks if you're careless."
+  in_progress: "The shards are for {place.name}. Don't go to the shop instead."
+  complete: "Still humming. Good work, traveller."

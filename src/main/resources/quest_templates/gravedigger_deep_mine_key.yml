@@ -1,0 +1,36 @@
+# Deep template: a miner's key hidden in an old mine; find it and bring it back. Target: a mine site.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 5
+  target:
+    place: site
+    subtype: [mine]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "The Key to {place.name}"
+description: "The key to the grave-gate at {place.name} was hidden down in the old mine, {place.distance} blocks {place.direction}. Without it, the dead cannot be brought up for burial. {giver.name} wants it found."
+quest_items:
+  key:
+    material: TRIPWIRE_HOOK
+    name: "&e{relic.name}"
+    lore: ["&7Heavy iron, worn smooth by hands.", "&7It opens the grave-gate."]
+stages:
+  - description: "Search {place.name} for the key"
+    objectives:
+      find: { type: FIND, item: key, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A cache under a loose rail, down the old shaft." }
+  - description: "Bring the key to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: key } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The grave-gate key went missing down in the old mine at {place.name}, {place.distance} blocks {place.direction}. The last digger hid it there. Bring it to me."
+  accept: "Look for a loose rail down the old shaft. He never went down far."
+  in_progress: "Did you find the key? The gate is still shut."
+  complete: "The key. Now the gate can open and the dead can go to rest properly. Take this pick; it is the digger's own."

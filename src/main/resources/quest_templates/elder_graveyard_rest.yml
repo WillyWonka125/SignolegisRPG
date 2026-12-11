@@ -1,0 +1,31 @@
+# The dead at a countryside graveyard don't rest well. Go and lay them to rest. See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 7
+  cooldown: 1d
+  target:
+    place: site
+    subtype: [graveyard]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "Restless at {place.name}"
+description: "The dead at {place.name}, about {place.distance} blocks {place.direction}, are up and walking. {giver.name} asks for help laying them down."
+stages:
+  - description: "Go to the graveyard at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Lay eight of the restless dead to rest"
+    objectives:
+      dead: { type: KILL, entity: ZOMBIE, amount: 8 }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "My sister's buried at {place.name}, {place.distance} blocks {place.direction}, and the dead there won't lie still. Go and settle eight of them."
+  accept: "Take a lantern. The gravedigger will show you the way in."
+  in_progress: "Are the graves quiet yet?"
+  complete: "Then they can rest. Thank you for doing what I couldn't."

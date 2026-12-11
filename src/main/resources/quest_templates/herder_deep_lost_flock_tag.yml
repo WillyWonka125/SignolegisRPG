@@ -1,0 +1,53 @@
+# Deep template: a clue tag is hidden at a camp; find it, then beat the raider who has the crook. Target: a bandit camp. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 5
+  target:
+    place: site
+    subtype: [bandit_camp]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 4 }
+
+name: "Tags and Crooks at {place.name}"
+description: "Raiders took my ram's tag and my shepherd's crook to {place.name}, {place.distance} blocks {place.direction}. {giver.name} wants both back."
+quest_items:
+  tag:
+    material: NAME_TAG
+    name: "&e{relic.name}"
+    lore: ["&7A brass tag with the ram's name."]
+  crook:
+    material: CARROT_ON_A_STICK
+    name: "&6Shepherd's Crook"
+    lore: ["&7Worn smooth by years of use."]
+stages:
+  - description: "Search {place.name} for the lost tag"
+    objectives:
+      find: { type: FIND, item: tag, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A glint of brass, pushed under a crate." }
+  - description: "Defeat {boss.name} and take the crook"
+    objectives:
+      boss:
+        type: BOSS
+        entity: PILLAGER
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: VINDICATOR
+        abilities: [summon, teleport]
+        drop: crook
+  - description: "Bring the tag and the crook to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: tag }, { quest_item: crook } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Raiders took my ram's tag and my crook to {place.name}. The tag is hidden there somewhere, and their leader carries the crook. Bring both back."
+  accept: "Be careful. Those men don't like shepherds."
+  in_progress: "Have you found the tag?"
+  complete: "My ram's name, and my old crook. I can't thank you enough. Take this."

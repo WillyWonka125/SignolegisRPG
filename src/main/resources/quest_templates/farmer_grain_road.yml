@@ -1,0 +1,26 @@
+# First to a short-of-grain farmstead gets the bounty. See README.txt.
+template:
+  creator: Claude
+  pools: [farmer]
+  weight: 6
+  shared: true
+  target:
+    place: site
+    subtype: [farmstead]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 2 }
+
+name: "Grain Is Short at {place.name}"
+description: "The farmstead at {place.name}, {place.distance} blocks {place.direction}, is short of grain. The first to get there gets the bounty."
+stages:
+  - description: "Reach the farmstead at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The farmstead out {place.direction} is short of grain for winter. Whoever gets there first gets the bounty. Interested?"
+  complete: "You got there first. The bounty's yours."

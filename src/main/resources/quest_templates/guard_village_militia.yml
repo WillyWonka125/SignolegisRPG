@@ -1,0 +1,29 @@
+# Check that a village militia is still posted, then report back. See README.txt.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 8
+  target:
+    place: settlement
+    subtype: [village, hamlet]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "The Watch at {place.name}"
+description: "The village watch at {place.name} has stopped answering letters. It's about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Go to {place.name} and check on the watch"
+    objectives:
+      visit: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The watch at {place.name} hasn't answered my letters. It's {place.distance} blocks {place.direction}. Go and see they're still posted, then tell me."
+  accept: "Ask the sergeant for the roll. If he hasn't got one, that's an answer too."
+  complete: "Still posted, are they? Then the letters were lost on the road. Thank you."

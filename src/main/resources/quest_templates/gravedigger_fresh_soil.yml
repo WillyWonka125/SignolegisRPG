@@ -1,0 +1,21 @@
+# Bring dirt to fill in the collapsed graves. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 7
+  cooldown: 1d
+  reward_amounts:
+    money: 12
+
+name: "Fill the Sunken Graves"
+description: "Some of the graves near {giver.place} have sunk. {giver.name} needs fresh soil to fill them."
+stages:
+  - description: "Bring twenty-four dirt to {giver.name}"
+    objectives:
+      soil: { type: DELIVER, npc: "{giver.npc}", items: [ { material: DIRT, amount: 24 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Three graves have sunk since the rain. Bring me twenty-four dirt, and I'll get them level again."
+  complete: "Level again. Thank you, that's a big help."

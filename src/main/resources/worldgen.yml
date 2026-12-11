@@ -1,0 +1,311 @@
+# SignolegisRPG world generator settings (formerly SettlementsWorldGen's config.yml). /sg reload or /swg reload applies them.
+#
+# Vanilla terrain + procedurally generated settlements, roads, bridges and ruins.
+# Use /swg reload after editing. Changes only affect chunks generated AFTER the reload.
+#
+# IMPORTANT: settlement positions and street layouts are computed from the world seed plus the
+# "layout" and "settlement-types" settings below. Changing those in a world that already has
+# explored land will make settlements that are cut off at the border between old and new chunks.
+# Tweak them on a fresh test world, then keep them fixed for your real world.
+# Everything else (materials, lamps, villagers, bridge looks...) is safe to change at any time.
+
+# Water surface level of the world (vanilla overworld: 63).
+sea-level: 63
+
+layout:
+  # The world is cut into square regions of this many chunks. Each region holds at most one
+  # settlement. Smaller = settlements closer together. 40 chunks = 640 blocks.
+  region-size-chunks: 40
+  # Chance that a region contains a settlement.
+  settlement-chance: 0.8
+  # Minimum gap (chunks) between a settlement and its region border.
+  edge-margin-chunks: 3
+  # Change this number to get a completely different layout for the same seed.
+  salt: 0
+
+# Each type: weight (relative frequency), radius in chunks, street density, style.
+#   style: village | town | city   (controls buildings, street paving, castle and walls)
+#   street-line-chance: how many side lanes branch off the main streets (0..1)
+#   street-segment-keep: (unused since the organic street layout; kept for compatibility)
+#   main-axes: 1 = two main streets (through-road), 2 = four main streets meeting at the square
+#   building-chance: (unused since the organic layout: streets are lined with buildings)
+#   ruined/integrity: abandoned settlement, integrity = fraction of blocks that survive
+#   fields: how much of the free land in the outer ring becomes crop fields, pastures, orchards
+#           and hay meadows (0..1). Hamlets default to 0.85; try 0.3 on villages too.
+settlement-types:
+  hamlet:
+    style: village
+    weight: 25
+    min-radius: 2
+    max-radius: 3
+    street-line-chance: 0.0
+    street-segment-keep: 0.8
+    main-axes: 1
+    building-chance: 0.75
+    fields: 0.85
+  village:
+    style: village
+    weight: 30
+    min-radius: 3
+    max-radius: 5
+    street-line-chance: 0.3
+    street-segment-keep: 0.7
+    main-axes: 2
+    building-chance: 0.8
+  town:
+    style: town
+    weight: 20
+    min-radius: 5
+    max-radius: 7
+    street-line-chance: 0.55
+    street-segment-keep: 0.9
+    main-axes: 2
+    building-chance: 0.85
+  city:
+    style: city
+    weight: 8
+    min-radius: 7
+    max-radius: 11
+    street-line-chance: 1.0
+    street-segment-keep: 1.0
+    main-axes: 2
+    building-chance: 0.95
+  ruins:
+    style: town
+    weight: 12
+    min-radius: 3
+    max-radius: 6
+    street-line-chance: 0.5
+    street-segment-keep: 0.75
+    main-axes: 2
+    building-chance: 0.75
+    ruined: true
+    integrity: 0.5
+
+# Level ground for settlements. When a player gets near an unsurveyed settlement, the server samples
+# real terrain heights across it (a chunk or two per tick) and picks one base height. Every chunk
+# of the settlement is then levelled to it: hills cut, dips/brooks filled, shallow caves sealed,
+# trees cleared. Terrain around the settlement slopes back to natural ground. Chunks that
+# generated before the survey finished get built shortly afterwards. Chosen heights are saved in
+# plugins/SignolegisRPG/worldgen/data/<world>.yml and never change.
+terrain:
+  flatten: true
+  # Width (blocks) of the slope from the settlement edge back to natural terrain. Max is
+  # edge-margin-chunks * 16.
+  blend-distance: 24
+  # Skip a settlement if its site varies more than this many blocks (10th-90th percentile).
+  max-relief: 30
+  # Skip a settlement if more than this fraction of survey samples are in water.
+  max-water-fraction: 0.35
+  # Survey settlements this many chunks before they come within the server view distance.
+  survey-range-chunks: 8
+  # Gentle height variation inside settlements (each building still gets a level site).
+  # Part of this layout setting: keep it fixed in a world you're keeping.
+  variation:
+    # Fraction of the original landscape's ups and downs to keep (0 = flat, 1 = all of it).
+    follow-terrain: 0.5
+    # Rolling-hills noise amplitude in blocks (full in cities, less in towns/villages).
+    noise: 3
+    # Never deviate more than this many blocks from the base height.
+    max: 8
+
+# Castles and town walls (layout settings: keep fixed in a world you're keeping).
+fortifications:
+  # Cities are built around a castle on a raised mound, with the market square at its gate.
+  city-castle: true
+  # Stone curtain walls with towers and gatehouses around cities; palisades around some towns.
+  walls: true
+  # Chance that a town gets a wooden palisade.
+  town-palisade-chance: 0.5
+
+streets:
+  main-width: 5
+  side-width: 3
+  # Lamp posts along main streets in towns and cities.
+  lamps: true
+
+roads:
+  enabled: true
+  width: 3
+  # Connect to a settlement up to this many regions away if the neighbouring region is empty.
+  max-region-gap: 2
+  # How much roads meander (0 = straight lines).
+  wiggle: 0.18
+  # Build (overgrown) roads to ruined settlements too.
+  connect-ruins: true
+  # Stop roads at the shore instead of bridging across ocean biomes (rivers/lakes still get bridges).
+  avoid-ocean: true
+  # Smooth out steep stretches: roads cut through crests, cross dips on embankments (railings
+  # where the drop is 3+) and ramp up cliffs instead of climbing them block by block. A road can
+  # only plan about 20 blocks ahead, so very tall cliffs still get a steep stair.
+  grading: true
+  # Where a graded road would run 5+ blocks below the natural ground it goes through a tunnel:
+  # timber-framed, lantern-lit, with stone portals. Needs grading.
+  tunnels: true
+
+# Trees, bushes, shrubs and flowers on the open land between buildings, streets and fields, in
+# species that suit the climate (oak/birch, spruce in the north, acacia, palms in deserts...).
+# Ruins get overgrown. Part of the layout: keep fixed in a world you're keeping.
+greenery:
+  enabled: true
+  # Multipliers (0..3) on the default density.
+  trees: 1.0
+  # Bushes, shrubs and flowers.
+  shrubs: 1.0
+  # Share of trees that grow full size (2x2 trunks, branching crowns), as a multiplier (0..2.5).
+  big-trees: 1.0
+
+bridges:
+  # Deck height above sea level where roads cross water.
+  deck-height-above-sea: 3
+  # Distance between support pillars / lanterns.
+  pillar-spacing: 6
+  lanterns: true
+
+buildings:
+  # Skip a building if the ground under it varies more than this many blocks.
+  max-slope: 7
+  # Skip a building if more than this fraction of its footprint is water.
+  max-water-fraction: 0.2
+  # Fill chests with vanilla village loot tables.
+  loot-chests: true
+  # Default chance that a house gets a villager (see villagers.home-chance for per-style values).
+  villager-chance: 0.5
+
+# Townsfolk. Villagers spawn once, when their chunk generates (and then live as normal vanilla
+# villagers). Each one costs some server time: lower these on a busy server.
+villagers:
+  # Chance that a home, shop or inn gets a villager inside.
+  home-chance:
+    village: 0.5
+    town: 0.6
+    city: 0.7
+  # Chance that a lived-in house has a second villager standing at the door.
+  second-at-door-chance:
+    village: 0.1
+    town: 0.2
+    city: 0.3
+  # One villager out walking per this many blocks of street (0 = none).
+  street-spacing:
+    village: 90
+    town: 56
+    city: 40
+  # Villagers around the market square.
+  market-square:
+    village: 1
+    town: 3
+    city: 6
+  # Chance that a villager in the streets, the square or at a door is a child.
+  child-chance: 0.2
+  # A bell in the market square: villagers meet there in the afternoon, like in vanilla villages.
+  market-bell: true
+
+# Underground dungeons: grids of 8x8 rooms and corridors with spawners, loot and a boss room.
+# Layout settings (everything except breach/entrance/spawner options) decide where dungeons are:
+# keep them fixed in a world you're keeping.
+dungeons:
+  enabled: true
+  # At most one dungeon per region of this many chunks.
+  region-size-chunks: 20
+  chance: 0.6
+  # Floor height range. Below Y 0 dungeons use deepslate and are harder.
+  min-y: -40
+  max-y: 10
+  # Grid size in rooms per side (each room is 8x8 blocks).
+  min-size: 3
+  max-size: 5
+  # Chance that a dungeon wall is left open where a cave runs into it.
+  cave-breach-chance: 0.5
+  # Chance of a spiral stairway up to a small crypt on the surface (skipped over water / in settlements).
+  surface-entrance-chance: 0.6
+  # Two monster spawners in each boss room.
+  boss-room-spawners: true
+
+# Volcanoes: a cone with a lava lake in the crater and a shrine on the rim; lava tubes on the
+# flanks wind down into a magma chamber (lava lake, blackstone island with a boss dais, loot).
+# Scorched land with charred trees surrounds the cone. A volcano takes over a whole settlement
+# region (no settlement there, no roads across it). Planned from the seed: keep fixed in a world
+# you're keeping. Find them with /swg volcano.
+volcanoes:
+  enabled: true
+  # The world is split into cells of this many settlement regions along each side
+  # (layout.region-size-chunks); each cell may hold one volcano. 5 regions = 3200 blocks by default.
+  spacing-regions: 5
+  # Chance that a cell holds a volcano.
+  chance: 0.6
+  # Radius of the cone's foot in blocks (the ash ring reaches ~1.45x further).
+  min-radius: 85
+  max-radius: 120
+  # Peak height above sea level.
+  min-height: 60
+  max-height: 90
+  # Number of lava tubes leading down to the magma chamber (1-4).
+  lava-tubes: 3
+  # Monster spawners in the lava tubes (magma cubes) and on the chamber island (blaze, magma cube).
+  spawners: true
+  # Scorched ground and charred, leafless trees around the cone.
+  ash-ring: true
+  # Biome painted over the cone. basalt_deltas gives falling ash, grey fog and roaming magma cubes
+  # (and the occasional ghast, as in the Nether). "none" keeps the original biome.
+  biome: basalt_deltas
+
+# On-screen titles when a player enters a settlement, dungeon or volcano.
+messages:
+  settlement-enter-title: true
+  dungeon-enter-title: true
+  volcano-enter-title: true
+
+# Countryside sites between settlements. Positions are planned from the seed (layout setting:
+# keep fixed in a world you're keeping). Find them with /swg find <type>.
+countryside:
+  enabled: true
+  # The countryside is split into cells of this many chunks; each may hold one site.
+  cell-size-chunks: 6
+  # Chance that a cell holds a site.
+  density: 0.3
+  # Relative frequency of each site type. wizard_tower is meant to be exceedingly rare.
+  weights:
+    farmstead: 22      # farmhouse, garden, chickens, beehives, well + 2-4 field/pasture/barn chunks
+    cottage: 14        # woodcutter's log cabin with woodpile
+    ruin: 12           # ruined cottage or watchtower
+    shrine: 9          # roofed wayside shrine
+    windmill: 7
+    lookout: 2         # wooden watchtower on stilts
+    graveyard: 6       # chapel and graves
+    mine: 6            # headframe, shaft and ore chamber
+    bandit_camp: 6     # tents, campfire, prisoner cage, stash
+    stone_circle: 5
+    wizard_tower: 0.4
+  # Coaching inns beside the roads between settlements.
+  roadside-inns:
+    enabled: true
+    # Distance along a road between possible inn spots (blocks).
+    spacing: 320
+    # Chance that each spot gets an inn.
+    chance: 0.7
+
+# Colossal hollow trees with a spiral stair up to a balcony, roots and a glowing canopy. Each takes
+# a settlement region that has no settlement (layout setting: keep fixed in a world you're keeping).
+# Find one with /swg find world_tree.
+world-trees:
+  enabled: true
+  # The world is split into cells of this many settlement regions per side; each may hold one tree.
+  spacing-regions: 3
+  # Chance that a cell holds a tree (one also needs an empty region in its cell).
+  chance: 0.9
+
+scattered-ruins:
+  # How much of a ruin survives (countryside "ruin" sites).
+  integrity: 0.45
+
+# swg-markers.json in each world folder, read by MC Map Viewer (map-viewer/) to draw settlements,
+# roads, countryside sites, dungeons, volcanoes, world trees and every generated building.
+map-markers:
+  enabled: true
+  # Rewrite at most this often, and only when something changed. Also written on world save,
+  # on shutdown and with /swg mapexport.
+  interval-seconds: 60
+  # Planned (not yet generated) sites are included this many 512-block regions beyond the explored area.
+  margin-regions: 1
+
+debug: false

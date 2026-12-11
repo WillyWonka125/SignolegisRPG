@@ -1,0 +1,53 @@
+# Deep template: a bandit captain has stolen the town seal; find his map, beat him, bring both back. Target: a bandit camp.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 5
+  target:
+    place: site
+    subtype: [bandit_camp]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 35, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Seal of {giver.place}"
+description: "Bandits took the town seal to {place.name}, about {place.distance} blocks {place.direction}. {boss.name} leads them. {giver.name} wants the seal back, and whatever map they used to find us."
+quest_items:
+  map:
+    material: MAP
+    name: "&e{relic.name} map"
+    lore: ["&7A rough map, marked in red."]
+  seal:
+    material: GOLD_INGOT
+    name: "&6Seal of {giver.place}"
+    lore: ["&7Stamped with the town mark.", "&7Stolen from the gate house."]
+stages:
+  - description: "Search {place.name} for the bandits' map"
+    objectives:
+      find: { type: FIND, item: map, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A torn tent, and a crate that is too heavy for its contents." }
+  - description: "Defeat {boss.name} and take back the seal"
+    objectives:
+      boss:
+        type: BOSS
+        entity: VINDICATOR
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: PILLAGER
+        abilities: [summon, slam]
+        drop: seal
+  - description: "Bring the seal and the map to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: seal }, { quest_item: map } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Bandits took our town seal and they're hiding at {place.name}, {place.distance} blocks {place.direction}. Their captain, {boss.name}, carries it on his belt. Get it back."
+  accept: "Keep your eyes open. They have a map of our walls, so they know where to come."
+  in_progress: "Did you find the seal?"
+  complete: "The seal. And their map, too. Our gate is safe again. Take this, you earned it."

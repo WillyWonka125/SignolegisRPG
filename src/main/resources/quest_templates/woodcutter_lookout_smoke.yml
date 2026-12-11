@@ -1,0 +1,33 @@
+# Watch from a lookout for illegal logging. See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 5
+  target:
+    place: site
+    subtype: [lookout]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "Smoke in the Valley"
+description: "Someone has been cutting timber without leave. {giver.name} wants the lookout at {place.name} watched, about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Climb to the lookout at {place.name}"
+    objectives:
+      climb: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Watch the valley for two minutes"
+    objectives:
+      watch: { type: WAIT, seconds: 120, description: "Watch the valley" }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Smoke in the valley last week, and I think it's from felled trees. Watch from the lookout at {place.name}, {place.distance} blocks {place.direction}, and tell me what you see."
+  accept: "Stay up there a while. Loggers don't work in a hurry."
+  in_progress: "See any smoke?"
+  complete: "Thieves in the valley, then. Thank you for keeping watch."

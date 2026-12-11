@@ -30,7 +30,10 @@ import io.github.willywonka125.SignolegisRPG.integration.places.Places;
 import io.github.willywonka125.SignolegisRPG.quests.conditions.LevelCondition;
 import io.github.willywonka125.SignolegisRPG.quests.conditions.PermissionCondition;
 import io.github.willywonka125.SignolegisRPG.quests.conditions.QuestCompletedCondition;
+import io.github.willywonka125.SignolegisRPG.quests.objectives.BossObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.CollectObjective;
+import io.github.willywonka125.SignolegisRPG.quests.objectives.FindObjective;
+import io.github.willywonka125.SignolegisRPG.quests.rewards.GearReward;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.DeliverObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.EnterObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.KillObjective;
@@ -88,12 +91,15 @@ public class QuestRegister {
 		objectives.register("WAIT", WaitObjective::new);
 		objectives.register("LEVEL", LevelObjective::new);
 		objectives.register("ENTER", EnterObjective::new);
+		objectives.register("BOSS", BossObjective::new);
+		objectives.register("FIND", FindObjective::new);
 
 		rewards = new TypeRegistry<>("reward", logger);
 		rewards.register("XP", XpReward::new);
 		rewards.register("ITEMS", ItemsReward::new);
 		rewards.register("COMMAND", CommandReward::new);
 		rewards.register("MONEY", s -> new MoneyReward(s, logger));
+		rewards.register("GEAR", GearReward::new);
 
 		conditions = new TypeRegistry<>("condition", logger);
 		conditions.register("QUEST_COMPLETED", s -> new QuestCompletedCondition(s, si));
@@ -320,6 +326,27 @@ public class QuestRegister {
 			prerequisites.add(c);
 		}
 
+		// Quest items (quest_items: key -> { material, name, lore, glint }); a broken one skips the quest.
+		Map<String, QuestItemDef> questItems = new LinkedHashMap<>();
+		ConfigurationSection itemSection = s.getConfigurationSection("quest_items");
+		if (itemSection != null) {
+			for (String key : itemSection.getKeys(false)) {
+				if (!ID_PATTERN.matcher(key).matches() || !itemSection.isConfigurationSection(key)) {
+					logger.warning("Quest (" + id + "): quest item '" + key + "' must be a-z, 0-9, _ with { material, name }.");
+					return null;
+				}
+				try {
+					questItems.put(key, QuestItemDef.parse(key, toPlainMap(itemSection.getConfigurationSection(key))));
+				} catch (IllegalArgumentException ex) {
+					logger.warning("Quest (" + id + "): " + ex.getMessage());
+					return null;
+				}
+			}
+		}
+		int level = Math.max(1, s.getInt("level", 1));
+		Map<String, String> itemNames = new LinkedHashMap<>();
+		questItems.forEach((k, d) -> itemNames.put(k, d.name()));
+
 		// Stages: at least one, each with at least one objective; any broken objective skips the quest.
 		List<Stage> stages = new ArrayList<>();
 		List<Map<?, ?>> stageMaps = s.getMapList("stages");
@@ -337,7 +364,15 @@ public class QuestRegister {
 			}
 			Map<String, Objective> stageObjectives = new LinkedHashMap<>();
 			for (String objId : objSection.getKeys(false)) {
-				Objective o = objectives.create(objSection.getConfigurationSection(objId), where + ", " + objId);
+				ConfigurationSection os = objSection.getConfigurationSection(objId);
+				if (os != null) {
+					// What some types need to know about their quest (quest items, boss strength).
+					os.set("quest_id", id);
+					os.set("objective_id", objId);
+					os.set("quest_level", level);
+					os.set("quest_item_names", itemNames);
+				}
+				Objective o = objectives.create(os, where + ", " + objId);
 				if (o == null) {
 					return null;
 				}
@@ -346,12 +381,24 @@ public class QuestRegister {
 			stages.add(new Stage(stageSection.getString("description", "Stage " + (i + 1)), stageObjectives));
 		}
 
+		// Complexity: the objectives' work plus travel (generated quests set travel = blocks from the giver).
+		double complexity = s.getDouble("travel", 0) / 400.0;
+		for (Stage st : stages) {
+			for (Objective o : st.getObjectives().values()) {
+				complexity += o.complexity();
+			}
+		}
+		if (s.isSet("complexity")) {
+			complexity = s.getDouble("complexity");
+		}
+
 		// Rewards: a broken one is skipped on its own.
 		List<Reward> questRewards = new ArrayList<>();
 		List<Map<?, ?>> rewardMaps = s.getMapList("rewards");
 		for (int i = 0; i < rewardMaps.size(); i++) {
 			ConfigurationSection rewardSection = toSection(rewardMaps.get(i));
-			rewardSection.set("quest_level", s.getInt("level", 1)); // XP rewards scale with the quest's level
+			rewardSection.set("quest_level", level); // XP and gear rewards scale with the quest's level
+			rewardSection.set("quest_complexity", complexity);
 			Reward r = rewards.create(rewardSection, id + ", reward " + (i + 1));
 			if (r != null) {
 				questRewards.add(r);
@@ -368,8 +415,18 @@ public class QuestRegister {
 			}
 		}
 
-		return new Quest(id, name, description, maxCompletions, cooldown, prerequisites, stages, questRewards, dialogue,
+		Quest quest = new Quest(id, name, description, maxCompletions, cooldown, prerequisites, stages, questRewards, dialogue,
 				s.getBoolean("hidden", false), s.getBoolean("announce", true), s.getBoolean("announce_repeat", false));
+		quest.setExtras(level, complexity, questItems);
+		return quest;
+	}
+
+	private static Map<String, Object> toPlainMap(ConfigurationSection section) {
+		Map<String, Object> map = new LinkedHashMap<>();
+		for (String key : section.getKeys(false)) {
+			map.put(key, toPlain(section.get(key)));
+		}
+		return map;
 	}
 
 	/** Warns about QUEST_COMPLETED prerequisites naming quests that don't exist (only checkable once all are loaded). */
@@ -406,7 +463,7 @@ public class QuestRegister {
 
 	/**
 	 * Warns about ENTER objectives whose place can't be found (e.g. after the world was regenerated).
-	 * Run once the server has started (worlds and SettlementsWorldGen loaded) and after a reload.
+	 * Run once the server has started (worlds loaded) and after a reload.
 	 */
 	public void checkPlaces() {
 		Places places = si.getPlaces();
@@ -426,7 +483,7 @@ public class QuestRegister {
 					if (world == null) {
 						logger.warning(where + "world '" + enter.getWorld() + "' isn't loaded.");
 					} else if (!places.isActive(world)) {
-						logger.warning(where + "world '" + enter.getWorld() + "' isn't a SettlementsWorldGen world (or isn't in swg.worlds).");
+						logger.warning(where + "world '" + enter.getWorld() + "' doesn't use the SignolegisRPG world generator (or isn't in swg.worlds).");
 					} else if (places.find(world, enter.getPlace(), enter.getId(), enter.getX(), enter.getZ()).isEmpty()) {
 						logger.warning(where + "there is no " + enter.getPlace().name().toLowerCase() + " with id " + enter.getId()
 								+ " near " + enter.getX() + ", " + enter.getZ() + " (was the world regenerated? Copy a new line from /sg quest here).");

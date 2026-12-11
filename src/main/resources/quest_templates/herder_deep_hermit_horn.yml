@@ -1,0 +1,53 @@
+# Deep template: a clue is hidden in a hamlet; find it, then defeat the drowned hermit who holds the ram horn. Target: a settlement. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 5
+  target:
+    place: settlement
+    subtype: [hamlet, village]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 30, per_100_blocks: 4 }
+
+name: "The Hermit of {place.name}"
+description: "A hermit in {place.name}, {place.distance} blocks {place.direction}, took a ram's horn that marks our flock. {giver.name} wants the horn and the note that came with it."
+quest_items:
+  note:
+    material: PAPER
+    name: "&7{relic.name}"
+    lore: ["&7A folded note, the ink run by rain."]
+  horn:
+    material: GOAT_HORN
+    name: "&6Flock Horn"
+    lore: ["&7Calls the sheep home."]
+stages:
+  - description: "Search {place.name} for the hermit's note"
+    objectives:
+      find: { type: FIND, item: note, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A scrap of paper, folded under a stone." }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: DROWNED
+        name: "&3{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: ZOMBIE
+        abilities: [summon, teleport]
+        drop: horn
+  - description: "Bring the note and the horn to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: note }, { quest_item: horn } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A hermit near {place.name} has my flock horn, and he left a note about it. Find the note and take the horn from him. He's {place.distance} blocks {place.direction}."
+  accept: "Don't let him keep the horn. It's the only thing my sheep follow."
+  in_progress: "Did the hermit give up the horn?"
+  complete: "The horn! And the note. Now I can call the flock home. Take this for your trouble."

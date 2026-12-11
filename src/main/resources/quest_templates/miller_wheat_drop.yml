@@ -1,0 +1,20 @@
+# Bring wheat to the mill. No target: works anywhere. See README.txt.
+template:
+  creator: Claude
+  pools: [miller]
+  weight: 8
+  reward_amounts:
+    money: 12
+
+name: "Wheat for the Stones"
+description: "{giver.name}'s mill is waiting on grain. The stones sit idle without it."
+stages:
+  - description: "Bring sixteen wheat to {giver.name}"
+    objectives:
+      wheat: { type: DELIVER, npc: "{giver.npc}", items: [ { material: WHEAT, amount: 16 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The stones are idle and the flour bins are empty. Sixteen wheat and I'll grind all week."
+  complete: "Ground fine, that. Thank you."

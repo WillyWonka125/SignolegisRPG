@@ -23,15 +23,19 @@ import io.github.willywonka125.SignolegisRPG.handlers.QuestNPCListener;
 import io.github.willywonka125.SignolegisRPG.quests.generated.GenCommand;
 import io.github.willywonka125.SignolegisRPG.quests.generated.GeneratedQuests;
 import io.github.willywonka125.SignolegisRPG.integration.places.Places;
-import io.github.willywonka125.SignolegisRPG.integration.places.PlacesCommand;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlacesSetup;
 import io.github.willywonka125.SignolegisRPG.quests.QuestAdminCommand;
 import io.github.willywonka125.SignolegisRPG.quests.QuestManager;
 import io.github.willywonka125.SignolegisRPG.quests.QuestMarkers;
 import io.github.willywonka125.SignolegisRPG.quests.QuestWaypoints;
 import io.github.willywonka125.SignolegisRPG.progression.Gear;
+import io.github.willywonka125.SignolegisRPG.worldgen.OldSwgMigration;
+import io.github.willywonka125.SignolegisRPG.worldgen.WorldGen;
 import io.github.willywonka125.SignolegisRPG.progression.LevelCommand;
 import io.github.willywonka125.SignolegisRPG.progression.Levels;
+import io.github.willywonka125.SignolegisRPG.quests.QuestItems;
+import io.github.willywonka125.SignolegisRPG.quests.bosses.BossFights;
+import io.github.willywonka125.SignolegisRPG.quests.bosses.FindSpots;
 import io.github.willywonka125.SignolegisRPG.progression.Progression;
 import io.github.willywonka125.SignolegisRPG.quests.QuestNotifier;
 import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
@@ -73,7 +77,6 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private QuestAdminCommand questAdmin = null;
 	private QuestEditor questEditor = null;
 	private Places places = null;
-	private PlacesCommand placesCommand = null;
 	private GeneratedQuests generatedQuests = null;
 	private GenCommand genCommand = null;
 	private AnchorGivers anchorGivers = null;
@@ -92,8 +95,12 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private QuestWaypoints questWaypoints = null;
 	private Progression progression = null;
 	private Levels levels = null;
+	private QuestItems questItems = null;
+	private BossFights bossFights = null;
+	private FindSpots findSpots = null;
 	private Gear gear = null;
 	private LevelCommand levelCommand = null;
+	private WorldGen worldGen = null;
 
 	// Theme!
 	ChatColor primaryColor = ChatColor.AQUA;
@@ -104,6 +111,19 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	// Pending Commands
 	private final HashMap<UUID, PendingCommand> pendingCommands = new HashMap<>();
 	private static final long CONFIRM_TIMEOUT_MS = 30_000;
+
+@Override
+public void onLoad() {
+		// The world generator starts here: worlds can begin generating before onEnable.
+		OldSwgMigration.run(this); // TEMPORARY: copies plugins/SettlementsWorldGen once (see the class)
+		worldGen = new WorldGen(this, getFile());
+}
+
+/** Multiverse: /mv create <name> normal -g SignolegisRPG */
+@Override
+public org.bukkit.generator.ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
+		return worldGen.generator();
+}
 
 public void onEnable() {
 	
@@ -120,7 +140,9 @@ public void onEnable() {
 		getConfig().options().copyDefaults(true);
 		saveConfig();
 
-		// Generated places (SettlementsWorldGen), or NoPlaces if it's missing/too old/off. Needs config.yml.
+		// World generator commands, surveys and map markers.
+		worldGen.enable();
+		// Generated places for quests, or NoPlaces if swg.enabled is false. Needs config.yml.
 		places = PlacesSetup.setup(this);
 
 		//Setup the DataFile next, so constructors can access it.
@@ -147,7 +169,6 @@ public void onEnable() {
 		generatedQuests.load();
 		questEditor = new QuestEditor(this);
 		questAdmin = new QuestAdminCommand(this);
-		placesCommand = new PlacesCommand(this);
 		genCommand = new GenCommand(this);
 		anchorGivers = new AnchorGivers(this);
 		giversCommand = new GiversCommand(this);
@@ -158,6 +179,9 @@ public void onEnable() {
 		questWaypoints = new QuestWaypoints(this);
 		progression = new Progression(this);
 		levels = new Levels(this, progression);
+		questItems = new QuestItems(this);
+		bossFights = new BossFights(this);
+		findSpots = new FindSpots(this);
 		gear = new Gear(this, progression);
 		levelCommand = new LevelCommand(this);
 		q = new Quests(this);
@@ -185,6 +209,8 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(questMarkers, this);
 		getServer().getPluginManager().registerEvents(questWaypoints, this);
 		getServer().getPluginManager().registerEvents(levels, this);
+		getServer().getPluginManager().registerEvents(questItems, this);
+		getServer().getPluginManager().registerEvents(bossFights, this);
 		getServer().getPluginManager().registerEvents(questEditor, this);
 		getServer().getPluginManager().registerEvents(generatedQuests, this);
 		getServer().getPluginManager().registerEvents(anchorGivers, this);
@@ -202,6 +228,8 @@ public void onEnable() {
 	   questMarkers.start();
 	   questWaypoints.start();
 	   levels.start();
+	   bossFights.start();
+	   findSpots.start();
 	   generatedQuests.start();
 	   anchorGivers.start();
 	   new PlaceProgressTracker(this).start();
@@ -213,6 +241,7 @@ public void onEnable() {
    }
 
    public void onDisable() {
+	   if (worldGen != null) worldGen.disable(); // saves survey and place data
 	   if (df == null) {
 		   return; // onEnable stopped early (e.g. Citizens missing), so there is nothing to save
 	   }
@@ -220,6 +249,7 @@ public void onEnable() {
 	   df.saveDataFile();
 	   chestInteractionListener.undoAll(); // take-only/put-only chests still open: undo before saving
 	   ch.saveOpenInventories();
+	   if (bossFights != null) bossFights.stop(); // bosses and minions vanish
 	   if (qm != null) qm.shutdown();
 	   if (questMarkers != null) questMarkers.removeAll();
 	   if (questEditor != null) questEditor.saveDrafts(); // unsaved editor drafts survive the restart
@@ -259,13 +289,13 @@ public void onEnable() {
 		   primaryColor + "/sg rr,resetrefills" + secondaryColor + " - Restart the refills (counts, timers, schedule) of the chest you're looking at.",
 		   primaryColor + "/sg q,quest" + secondaryColor + " - Quest admin: edit, reload, list, here, start, reset.",
 		   primaryColor + "/sg nq,npcquest" + secondaryColor + " - Quests offered by the selected NPC: add, remove, pool, list.",
-		   primaryColor + "/sg swg here" + secondaryColor + " - Generated places, quest anchors and planned buildings where you stand.",
 		   primaryColor + "/sg gen" + secondaryColor + " - Generated quests: templates, generate, offers, list, refresh.",
 		   primaryColor + "/sg givers" + secondaryColor + " - Quest givers at generated towns/sites: here, fill, reset, clear, list.",
 		   primaryColor + "/sg level [player]" + secondaryColor + " - Level, XP, power and zone. Also: set, give, zone.",
 		   primaryColor + "/sg gear [level <n>|clear]" + secondaryColor + " - Gear level of the item in your hand.",
 		   primaryColor + "/sg fb,feedback <text>" + secondaryColor + " - Write a note to feedback.txt in the plugin folder (with time and position).",
-		   primaryColor + "/sg reload" + secondaryColor + " - Reload config.yml, data.yml (chests, lores), chest_state.yml and the quests."
+		   primaryColor + "/sg reload" + secondaryColor + " - Reload config.yml, data.yml (chests, lores), chest_state.yml, the quests and worldgen.yml.",
+		   primaryColor + "/swg" + secondaryColor + " - World generator: tp, find, here, locate, dungeon, volcano, randomtp, mapexport, reload."
    };
    
    
@@ -453,7 +483,6 @@ public void onEnable() {
 
            case "npcquest", "nq" -> questAdmin.handleNpcQuest(player, args);
 
-           case "swg" -> placesCommand.handle(player, args);
            case "gen" -> genCommand.handle(player, args);
            case "givers" -> giversCommand.handle(player, args);
            case "level", "lvl" -> levelCommand.handleLevel(player, args);
@@ -493,6 +522,8 @@ public void onEnable() {
         	   player.sendMessage(ChatColor.GREEN + "Reloaded config.yml, data.yml and chest_state.yml ("
         			   + cr.getChests().size() + " chests).");
         	   questAdmin.handleQuest(player, new String[] { "quest", "reload" });
+        	   worldGen.reloadGenConfig();
+        	   player.sendMessage(ChatColor.GREEN + "Reloaded worldgen.yml (only affects newly generated chunks).");
         	   player.sendMessage(ChatColor.GRAY + "The swg settings (swg.enabled, swg.worlds) need a server restart.");
            }
 
@@ -523,7 +554,7 @@ public void onEnable() {
    // -- Tab completion -----------------------------
 
    private static final List<String> SUBCOMMANDS = List.of("help", "listlores", "registerlore", "getlore", "deletelore",
-		   "registerchest", "deletechest", "listchests", "chesteditor", "resetrefills", "quest", "npcquest", "swg", "gen",
+		   "registerchest", "deletechest", "listchests", "chesteditor", "resetrefills", "quest", "npcquest", "gen",
 		   "givers", "level", "gear", "feedback", "reload", "confirm");
 
    @Override
@@ -538,8 +569,7 @@ public void onEnable() {
 		   case "deletechest", "dc" -> cr.getChests().forEach(c -> options.add(c.getName()));
 		   case "quest", "q" -> options.addAll(List.of("edit", "reload", "list", "here", "start", "reset"));
 		   case "npcquest", "nq" -> options.addAll(List.of("add", "remove", "pool", "list"));
-		   case "swg" -> options.add("here");
-		   case "gen" -> options.addAll(List.of("templates", "generate", "offers", "list", "refresh"));
+		   case "gen" -> options.addAll(List.of("templates", "generate", "offers", "list", "install", "refresh"));
 		   case "givers" -> options.addAll(List.of("here", "fill", "reset", "clear", "list"));
 		   case "level", "lvl" -> {
 			   options.addAll(List.of("set", "give", "zone"));
@@ -590,7 +620,10 @@ public void onEnable() {
    public QuestWaypoints getQuestWaypoints() { return questWaypoints; }
    public Progression getProgression() { return progression; }
    public Levels getLevels() { return levels; }
+   public QuestItems getQuestItems() { return questItems; }
+   public BossFights getBossFights() { return bossFights; }
    public Gear getGear() { return gear; }
+   public WorldGen getWorldGen() { return worldGen; }
    public QuestEditor getQuestEditor() { return questEditor; }
    public DataFile getDataFile() { return df; }
    public LoreRegister getRegister() { return r; }

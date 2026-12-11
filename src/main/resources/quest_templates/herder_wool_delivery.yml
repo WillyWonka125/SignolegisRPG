@@ -1,0 +1,25 @@
+# Bring wool to the giver's weaver. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 8
+  cooldown: 1d
+  reward_amounts:
+    money: 20
+
+name: "Wool for the Weaver"
+description: "{giver.name} has a weaver waiting on twelve fleeces of white wool."
+stages:
+  - description: "Bring 12 white wool to {giver.name}"
+    objectives:
+      wool: { type: DELIVER, npc: "{giver.npc}", items: [ { material: WHITE_WOOL, amount: 12 } ] }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+  - type: ITEMS
+    items:
+      - { material: SHEARS, amount: 1 }
+dialogue:
+  offer: "The weaver's loom sits idle without wool. Twelve white fleeces would keep her busy for a week."
+  accept: "Bring them here and I'll see she's paid."
+  complete: "Soft as a cloud. The weaver will be pleased."

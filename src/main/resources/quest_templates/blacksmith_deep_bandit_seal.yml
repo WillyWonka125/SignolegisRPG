@@ -1,0 +1,49 @@
+# Deep template: raiders at a bandit camp hold a captain who carries a seal; take it back. Target: a bandit camp. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 5
+  target:
+    place: site
+    subtype: [bandit_camp]
+    min_distance: 150
+    max_distance: 1800
+  reward_amounts:
+    money: { base: 35, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Captain's Seal"
+description: "A raider captain, {boss.name}, took the iron seal that was made for {giver.place} and fortified {place.name}, about {place.distance} blocks {place.direction}."
+quest_items:
+  seal:
+    material: IRON_BARS
+    name: "&7{relic.name}"
+    lore: ["&7Our town's seal, cast in iron.", "&7It was stolen from the smithy."]
+stages:
+  - description: "Break the pillagers at {place.name}"
+    objectives:
+      raiders: { type: KILL, entity: PILLAGER, amount: 4 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: VINDICATOR
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: PILLAGER
+        abilities: [slam, summon]
+        drop: seal
+  - description: "Bring the seal back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: seal } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{boss.name} and his raiders took our seal from the smithy and camped at {place.name}, {place.distance} blocks {place.direction}. Without it, nobody trusts our iron. Get it back."
+  accept: "They'll come at you hard. Hit them before they hit you."
+  in_progress: "Did you see the captain carrying the seal?"
+  complete: "The seal, and our name with it. Take this chestplate. Our smiths made it for the guard, but you have earned it more."

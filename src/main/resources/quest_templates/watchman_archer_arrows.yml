@@ -1,0 +1,22 @@
+# Bring arrows for the archers on the wall. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 7
+  cooldown: 1d
+
+name: "Arrows for the Wall"
+description: "The archers on the wall have nearly emptied their quivers. {giver.name} needs fresh arrows."
+stages:
+  - description: "Bring twenty-four arrows to {giver.name}"
+    objectives:
+      arrows: { type: DELIVER, npc: "{giver.npc}", items: [ { material: ARROW, amount: 24 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - type: ITEMS
+    items:
+      - { material: BOW, amount: 1 }
+dialogue:
+  offer: "My archers have nearly emptied their quivers. Bring me twenty-four arrows and they'll hold the wall till dawn."
+  accept: "Straight and true, if you can manage it."
+  complete: "That'll do the archers for the night. Take a bow for your trouble."

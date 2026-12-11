@@ -1,0 +1,49 @@
+# Deep template: a bogged warden stole the heartwood axe into a crypt; defeat it and bring the axe back. Target: a dungeon. See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [crypt]
+    min_distance: 150
+    max_distance: 1800
+  reward_amounts:
+    money: { base: 35, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Heartwood Axe of {place.name}"
+description: "{boss.name} took my heartwood axe into {place.name}, {place.distance} blocks {place.direction}. It was my father's, and I need it back."
+quest_items:
+  axe:
+    material: IRON_AXE
+    name: "&6{relic.name}"
+    lore: ["&7The handle is carved with tree rings.", "&7It has cut a thousand logs."]
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: BOGGED
+        name: "&2{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: HUSK
+        abilities: [slam, teleport]
+        drop: axe
+  - description: "Bring the axe back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: axe } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{boss.name} walked out of the old woods and into {place.name}, {place.distance} blocks {place.direction}, with my heartwood axe over its shoulder. Get it back for me."
+  accept: "Take care. That thing has been living in the dark too long."
+  in_progress: "Any sign of my axe?"
+  complete: "My father's axe. You've done right by this family. Take this, it'll cut as well as it did for me."

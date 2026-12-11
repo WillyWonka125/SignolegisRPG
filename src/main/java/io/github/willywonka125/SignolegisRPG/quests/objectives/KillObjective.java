@@ -50,4 +50,10 @@ public class KillObjective implements Objective {
 	public String getDescription() {
 		return description;
 	}
+
+	/** 1 + 1 per 5 mobs. */
+	@Override
+	public double complexity() {
+		return 1 + amount / 5.0;
+	}
 }

@@ -48,4 +48,10 @@ public class CollectObjective implements Objective {
 	public String getDescription() {
 		return description;
 	}
+
+	/** 1 + 1 per 16 items. */
+	@Override
+	public double complexity() {
+		return 1 + required / 16.0;
+	}
 }

@@ -1,0 +1,26 @@
+# Bandits took a prize ram. First to reach their camp claims the bounty. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 5
+  shared: true
+  target:
+    place: site
+    subtype: [bandit_camp]
+    min_distance: 200
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 2 }
+
+name: "The Stolen Ram"
+description: "Bandits took {giver.name}'s prize ram. They took it toward {place.name}, about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Find the bandit camp at {place.name}"
+    objectives:
+      camp: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Bandits took my prize ram and headed for {place.name}, {place.distance} blocks {place.direction}. Whoever gets there first collects the bounty."
+  complete: "You found the camp first. The ram's worth more to me than the bounty, but take it all the same."

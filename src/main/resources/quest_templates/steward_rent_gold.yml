@@ -1,0 +1,21 @@
+# Rent due to the estate, paid in gold. No target: works anywhere. See README.txt.
+template:
+  creator: Claude
+  pools: [steward]
+  weight: 7
+  cooldown: 1d
+  reward_amounts:
+    money: 15
+
+name: "Rent Due"
+description: "The estate's rent is short by eight gold ingots. {giver.name} needs them by the end of the week."
+stages:
+  - description: "Bring 8 gold ingots to {giver.name}"
+    objectives:
+      rent: { type: DELIVER, npc: "{giver.npc}", items: [ { material: GOLD_INGOT, amount: 8 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The tenants have paid most of the rent but we're eight gold ingots short. Bring them to me and the books will balance."
+  complete: "Rent's in and the lord won't ask questions this month. Thank you."

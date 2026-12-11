@@ -1,0 +1,29 @@
+# Carry a trade ledger to a bigger town and bring back the reply. See README.txt.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 8
+  cooldown: 1d
+  target:
+    place: settlement
+    subtype: [town, city]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 3 }
+
+name: "The Ledger for {place.name}"
+description: "{giver.name} needs a sealed trade ledger taken to {place.name}, a {place.type} about {place.distance} blocks {place.direction}, and an answer brought back."
+stages:
+  - description: "Take the ledger to {place.name}"
+    objectives:
+      arrive: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Bring the reply back to {giver.name}"
+    objectives:
+      reply: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "I need this ledger in {place.name}, {place.distance} blocks {place.direction}. Their factor is waiting on it. Take it there and bring me back his answer."
+  complete: "Good, the factor has his answer and so do I. Your fee is here."

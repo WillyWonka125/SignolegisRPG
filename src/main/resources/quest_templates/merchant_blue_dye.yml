@@ -1,0 +1,22 @@
+# A dye order: lapis lazuli for the cloth dyers. No target: works anywhere. See README.txt.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 7
+  cooldown: 1d
+  reward_amounts:
+    money: 14
+
+name: "Blue for the Dyers"
+description: "The dyers across the square want lapis for their blue. {giver.name} will pay for ten pieces."
+stages:
+  - description: "Bring 10 lapis lazuli to {giver.name}"
+    objectives:
+      lapis: { type: DELIVER, npc: "{giver.npc}", items: [ { material: LAPIS_LAZULI, amount: 10 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+  - { type: ITEMS, items: [ { material: EMERALD, amount: 2 } ] }
+dialogue:
+  offer: "The dyers are out of blue and they'll pay well for it. Ten lapis lazuli and I'll see you right."
+  complete: "That's a fine blue. The dyers will be pleased, and so am I."

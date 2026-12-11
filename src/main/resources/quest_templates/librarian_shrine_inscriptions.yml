@@ -1,0 +1,27 @@
+# Visit a countryside shrine to copy its inscriptions.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 6
+  target:
+    place: site
+    subtype: [shrine]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "Inscriptions at {place.name}"
+description: "{giver.name} wants the carvings at {place.name} copied before the weather takes them. It's {place.distance} blocks {place.direction}."
+stages:
+  - description: "Visit the shrine at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+  - { type: ITEMS, items: [ { material: PAPER, amount: 8 } ] }
+dialogue:
+  offer: "The shrine out at {place.name} has words carved on it that nobody has read in a century. Go and see them, {place.distance} blocks {place.direction}."
+  accept: "Stand close to the stone, and don't wipe the moss off."
+  complete: "You've been to the shrine. Good. Now the words can be saved."

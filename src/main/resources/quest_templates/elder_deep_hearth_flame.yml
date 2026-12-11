@@ -1,0 +1,48 @@
+# Deep template: the village hearth flame was carried into a volcano by a blaze lord; enter, beat him, bring the flame back. Target: a volcano. See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 5
+  target:
+    place: volcano
+    min_distance: 300
+    max_distance: 2500
+  reward_amounts:
+    money: { base: 45, per_tier: 15, per_100_blocks: 3 }
+
+name: "The Hearth Flame"
+description: "The flame that has kept our hearth lit for a hundred years was taken up into the volcano at {place.name}, about {place.distance} blocks {place.direction}. {boss.name} is keeping it now. {giver.name} asks you to bring it home."
+quest_items:
+  flame:
+    material: BLAZE_ROD
+    name: "&6{relic.name}"
+    lore: ["&7A rod that holds the village's hearth flame.", "&7It is warm to the touch."]
+stages:
+  - description: "Climb into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: volcano, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: BLAZE
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: MAGMA_CUBE
+        abilities: [fire, slam, teleport]
+        drop: flame
+  - description: "Bring the hearth flame back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: flame } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The hearth flame went out in the hall last night. Something took it up into the volcano at {place.name}, {place.distance} blocks {place.direction}. Bring it back before the cold settles in."
+  accept: "Bring a water flask. The heat up there is not kind."
+  in_progress: "Is the flame still burning?"
+  complete: "The hearth is lit again. The whole village can feel it. Take this blade. It has been in the fire too."

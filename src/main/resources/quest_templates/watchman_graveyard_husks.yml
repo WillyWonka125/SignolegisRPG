@@ -1,0 +1,30 @@
+# Husks walk out of a graveyard after dark: go and put them down. See README.txt.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 6
+  cooldown: 12h
+  target:
+    place: site
+    subtype: [graveyard]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 2 }
+
+name: "Husks at {place.name}"
+description: "Something has been walking out of the graveyard at {place.name} after dark."
+stages:
+  - description: "Go to the graveyard at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Put down the husks"
+    objectives:
+      husks: { type: KILL, entity: HUSK, amount: 8 }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Husks come out of the graveyard at {place.name} after dark, {place.distance} blocks {place.direction}. Put eight of them down before they reach the road."
+  accept: "Stay on the path. The graves don't like crowds."
+  complete: "The graveyard's quiet again. Thank you."

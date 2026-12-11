@@ -1,0 +1,49 @@
+# Deep template: spiders clear a dungeon, then a stone guardian holds the mill's grain bell; bring it back. Target: a deep dungeon. See README.txt.
+template:
+  creator: Claude
+  pools: [miller]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [deep, crypt]
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 40, per_tier: 15, per_100_blocks: 3 }
+
+name: "The Mill Bell of {place.name}"
+description: "Spiders filled {place.name}, {place.distance} blocks {place.direction}, and a guardian now holds the mill's bell. {giver.name} wants it back."
+quest_items:
+  bell:
+    material: BELL
+    name: "&6Mill Bell"
+    lore: ["&7It rang at every harvest.", "&7It has been quiet for a season."]
+stages:
+  - description: "Clear the spiders in {place.name}"
+    objectives:
+      spiders: { type: KILL, entity: SPIDER, amount: 8 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: IRON_GOLEM
+        name: "&7{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: CAVE_SPIDER
+        abilities: [slam, summon]
+        drop: bell
+  - description: "Bring the mill bell back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: bell } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Spiders came out of {place.name}, {place.distance} blocks {place.direction}, and a stone guardian took the mill bell. Clear the way and bring the bell home."
+  accept: "The spiders come first. Then the guardian. Don't stop for the webs."
+  in_progress: "How is the spider nest?"
+  complete: "The bell! Hear it ring. Take this chestplate, the guardian's last gift to whoever broke its hold."

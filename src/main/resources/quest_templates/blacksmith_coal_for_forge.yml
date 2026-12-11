@@ -1,0 +1,25 @@
+# Gather coal and bring it to the smith. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 8
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "Coal for the Forge"
+description: "{giver.name}'s forge is running on its last lumps of coal. Gather some and bring them in."
+stages:
+  - description: "Gather sixteen coal"
+    objectives:
+      gather: { type: COLLECT, items: [ { material: COAL, amount: 16 } ] }
+  - description: "Bring the coal to the forge"
+    objectives:
+      deliver: { type: DELIVER, npc: "{giver.npc}", items: [ { material: COAL, amount: 16 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The fire's dying and I've only a handful of coal left. Sixteen would see me through the week."
+  accept: "Good. Keep it dry, damp coal won't burn."
+  complete: "That'll keep the bellows going. Thank you."

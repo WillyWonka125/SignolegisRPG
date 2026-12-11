@@ -1,0 +1,39 @@
+# Deep template: thieves took a trade crate into a farmstead or inn; kill them, find the crate, and bring it back. Target: an inn or farmstead.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 5
+  target:
+    place: site
+    subtype: [inn, farmstead]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "The Stolen Crate"
+description: "Thieves ran off with a trade crate near {place.name}, about {place.distance} blocks {place.direction}. {giver.name} lost a season's trade with it."
+quest_items:
+  crate:
+    material: CHEST
+    name: "&6Merchant's Crate"
+    lore: ["&7Sealed with wax and rope.", "&7Still locked."]
+stages:
+  - description: "Drive off the thieves at {place.name}"
+    objectives:
+      thieves: { type: KILL, entity: ZOMBIE, amount: 4 }
+  - description: "Find the crate they hid"
+    objectives:
+      find: { type: FIND, item: crate, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A crate too big to carry far, pushed out of sight." }
+  - description: "Bring the crate back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: crate } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: any }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Thieves took a trade crate from {place.name}, {place.distance} blocks {place.direction}. Kill the ones who still walk and find where they stashed it."
+  accept: "Mind the night. They come out after dark."
+  in_progress: "Is the crate still out there?"
+  complete: "You found it! Every coin inside is still counted. Take your share, and my thanks."

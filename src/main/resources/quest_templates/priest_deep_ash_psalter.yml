@@ -1,0 +1,53 @@
+# Deep template: a psalter hidden at a shrine; a fire-scarred boss holds the seal. Target: a shrine site.
+template:
+  creator: Claude
+  pools: [priest]
+  weight: 5
+  target:
+    place: site
+    subtype: [shrine]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 30, per_100_blocks: 3 }
+
+name: "The Ash Psalter"
+description: "The psalter of {place.name} was hidden before the fires came. Its seal was taken {place.distance} blocks {place.direction}, by {boss.name}. {giver.name} wants both."
+quest_items:
+  psalter:
+    material: WRITTEN_BOOK
+    name: "&e{relic.name}"
+    lore: ["&7Prayers for the dead, in faded ink."]
+  seal:
+    material: AMETHYST_SHARD
+    name: "&d{relic.name} Seal"
+    lore: ["&7It is warm to the touch."]
+stages:
+  - description: "Search {place.name} for the psalter"
+    objectives:
+      find: { type: FIND, item: psalter, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something was walled up behind the altar." }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: EVOKER
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: VINDICATOR
+        abilities: [summon, fire]
+        drop: seal
+  - description: "Bring the psalter and seal to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: psalter }, { quest_item: seal } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Before the fires, we hid our psalter at {place.name}. Now {boss.name} has taken the seal that closes it, {place.distance} blocks {place.direction}. Find the book and get the seal back."
+  accept: "Look behind the altar. The stone there is newer than the rest."
+  in_progress: "Have you found the psalter? And the seal?"
+  complete: "Both of them, at last. The prayers can be read again. Take this blade; it was carried through the fire for us."

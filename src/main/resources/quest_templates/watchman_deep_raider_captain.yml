@@ -1,0 +1,49 @@
+# Deep template: raiders hold a camp; thin their ranks, beat their captain, bring back the watch bell. Target: a bandit camp.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 5
+  target:
+    place: site
+    subtype: [bandit_camp]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 35, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Watch Bell of {giver.place}"
+description: "Raiders took the watch bell from our tower and hold it at {place.name}, about {place.distance} blocks {place.direction}. {boss.name} is their captain. {giver.name} wants it back."
+quest_items:
+  bell:
+    material: BELL
+    name: "&6Watch Bell"
+    lore: ["&7Rung at every change of the watch.", "&7It still rings true."]
+stages:
+  - description: "Thin the raiders at {place.name}"
+    objectives:
+      raiders: { type: KILL, entity: PILLAGER, amount: 6 }
+  - description: "Defeat {boss.name} and take back the bell"
+    objectives:
+      boss:
+        type: BOSS
+        entity: VINDICATOR
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: PILLAGER
+        abilities: [summon, slam]
+        drop: bell
+  - description: "Bring the bell back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: bell } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Raiders took our watch bell to {place.name}, {place.distance} blocks {place.direction}. Their captain, {boss.name}, carries it now. Without it the watch can't call the change."
+  accept: "Hit them hard and fast. Get the bell back before they melt it down."
+  in_progress: "Have you reached the raiders' camp?"
+  complete: "The bell rings again. Good work. Take this mail; the watch has worn it for years."

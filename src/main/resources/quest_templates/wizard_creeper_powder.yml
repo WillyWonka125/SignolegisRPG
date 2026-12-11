@@ -1,0 +1,26 @@
+# Two stages, no target: kill creepers for their powder, then deliver it.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 6
+  cooldown: 1d
+  reward_amounts:
+    money: 14
+
+name: "Powder for the Fire Spell"
+description: "{giver.name} needs gunpowder for a fire spell. Creepers carry it, and nobody else will bring it."
+stages:
+  - description: "Put down five creepers"
+    objectives:
+      creepers: { type: KILL, entity: CREEPER, amount: 5 }
+  - description: "Bring eight gunpowder"
+    objectives:
+      powder: { type: DELIVER, npc: "{giver.npc}", items: [ { material: GUNPOWDER, amount: 8 } ] }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A spell of fire needs a pinch of powder. Five creepers should give me enough, if you keep your distance when they go up."
+  accept: "Stand back. Further than that."
+  in_progress: "Eight powder, not seven. Creepers are stingy."
+  complete: "Perfect. I'll keep my sleeves clear of the sparks for once."

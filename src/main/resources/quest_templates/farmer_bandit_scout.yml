@@ -1,0 +1,28 @@
+# Scout a bandit camp that has been raiding sheep, then report back. See README.txt.
+template:
+  creator: Claude
+  pools: [farmer]
+  weight: 5
+  target:
+    place: site
+    subtype: [bandit_camp]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "Look at the Camp Out {place.direction}"
+description: "Bandits have been raiding our sheep. Their camp at {place.name} is about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Scout {place.name}"
+    objectives:
+      scout: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Bandits have been stealing sheep from the north pasture. Their camp is at {place.name}, {place.distance} blocks {place.direction}. Go and see how many there are, then come tell me."
+  complete: "Good. Now I know what we're facing. Thank you."

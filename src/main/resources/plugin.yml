@@ -1,8 +1,10 @@
 name: SignolegisRPG
 main: io.github.willywonka125.SignolegisRPG.Signolegis
-version: 0.4
+version: 0.5
 depend: [Citizens]
-softdepend: [Vault, SettlementsWorldGen]
+softdepend: [Vault]
+# Enable before Multiverse loads its worlds, so it can find the world generator (-g SignolegisRPG).
+loadbefore: [Multiverse-Core]
 api-version: '1.21'
 commands:
   signo:
@@ -10,12 +12,28 @@ commands:
     usage: /signo help
     aliases: [sg, sig, si]
     permission: signolegis.admin
+  swg:
+    description: World generator admin commands
+    usage: /swg <reload|locate|tp|city|dungeon|volcano|find|randomtp|here|mapexport> [args]
+    permission: swg.admin
+  city:
+    description: Teleport to the nearest city
+    usage: /city
+    permission: swg.city
   quests:
     description: Signolegis quests command
     usage: /quests
     aliases: [q, quest]
 
 permissions:
+  swg.admin:
+    description: Use /swg commands
+    default: op
+    children:
+      swg.city: true
+  swg.city:
+    description: Use /city to teleport to the nearest city
+    default: op
   signolegis.*:
     description: Gives access to all signolegis commands
     children:

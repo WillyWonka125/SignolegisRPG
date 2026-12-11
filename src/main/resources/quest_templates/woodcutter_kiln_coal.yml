@@ -1,0 +1,33 @@
+# Fetch coal from a mine, then report back. See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 6
+  target:
+    place: site
+    subtype: [mine]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "Coal for the Kiln"
+description: "{giver.name}'s charcoal kiln is running low. The mine at {place.name} is about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Go to the mine at {place.name}"
+    objectives:
+      mine: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Bring 8 coal back"
+    objectives:
+      coal: { type: COLLECT, items: [ { material: COAL, amount: 8 } ] }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "My kiln's almost cold. The mine at {place.name} has coal, {place.distance} blocks {place.direction}. Bring me eight pieces."
+  accept: "Mind the props in the tunnels. They're old."
+  in_progress: "Got the coal yet?"
+  complete: "Eight lumps. That'll keep the kiln going a good while."

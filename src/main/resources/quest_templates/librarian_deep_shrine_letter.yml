@@ -1,0 +1,36 @@
+# Deep template: a sealed letter is hidden at an old shrine; find it and bring it back. Target: a shrine, lookout or stone circle. See README.txt.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 5
+  target:
+    place: site
+    subtype: [shrine, lookout, stone_circle]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "The Sealed Letter of {place.name}"
+description: "A letter was hidden at {place.name}, about {place.distance} blocks {place.direction}, by a monk who never came home. {giver.name} wants it read."
+quest_items:
+  letter:
+    material: PAPER
+    name: "&f{relic.name}"
+    lore: ["&7A folded letter, sealed in red wax.", "&7The seal has not been broken."]
+stages:
+  - description: "Search {place.name} for the letter"
+    objectives:
+      find: { type: FIND, item: letter, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something is pressed under a loose stone here." }
+  - description: "Bring the letter to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: letter } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A monk hid a letter at {place.name}, {place.distance} blocks {place.direction}, and never came back down. Find it and bring it here, unopened."
+  accept: "Check under the stones and in the old niches. Mind the seal."
+  in_progress: "Have you found the letter yet?"
+  complete: "Still sealed. Thank you. Take this pick; the monk would have liked it to be used well."

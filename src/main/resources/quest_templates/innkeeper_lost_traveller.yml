@@ -1,0 +1,25 @@
+# A traveller never came back from a dungeon. The first to reach it claims the bounty. See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 5
+  shared: true
+  target:
+    place: dungeon
+    min_distance: 100
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 20, per_tier: 15, per_100_blocks: 2 }
+
+name: "The Lost Traveller"
+description: "A traveller who never checked out went into {place.name}, about {place.distance} blocks {place.direction}. The first to reach it gets the bounty."
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A traveller paid for a room and never came back down. Last anyone saw, they went into {place.name}. Whoever gets there first collects the reward."
+  complete: "You found the way into {place.name} first. The bounty is yours, and so is the room, if you want it."

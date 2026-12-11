@@ -1,0 +1,36 @@
+# Deep template: a grave tag hidden in an old graveyard; find it and bring it back. Target: a graveyard site.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 5
+  target:
+    place: site
+    subtype: [graveyard]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 3 }
+
+name: "The Tag of {place.name}"
+description: "A grave tag was hidden in {place.name}, {place.distance} blocks {place.direction}, and the name on it is the only one left on that row. {giver.name} wants it found."
+quest_items:
+  tag:
+    material: NAME_TAG
+    name: "&7{relic.name}"
+    lore: ["&7A name, scratched in lead.", "&7The letters are hard to read."]
+stages:
+  - description: "Search {place.name} for the grave tag"
+    objectives:
+      find: { type: FIND, item: tag, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something under the old headstones." }
+  - description: "Bring the grave tag to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: tag } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A grave tag was taken from {place.name}, {place.distance} blocks {place.direction}. It names my grandfather. Find it and I'll see him properly buried again."
+  accept: "Look under the old headstones. Someone hid it there."
+  in_progress: "Any luck with the tag? Please be careful with it."
+  complete: "His name. Thank you. Take this spade; it belonged to the man who dug his grave."

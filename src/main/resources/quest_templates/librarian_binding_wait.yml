@@ -1,0 +1,29 @@
+# Three stages, no target: gather leather, let the binding set, then come back.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 5
+  cooldown: 1d
+  reward_amounts:
+    money: 10
+
+name: "Patience in the Binding"
+description: "{giver.name} has a new book bound and it needs time to set. Gather leather for the next one."
+stages:
+  - description: "Gather eight leather"
+    objectives:
+      leather: { type: COLLECT, items: [ { material: LEATHER, amount: 8 } ] }
+  - description: "Let the binding set for a while"
+    objectives:
+      set: { type: WAIT, seconds: 900, description: "Let the binding set" }
+  - description: "Return to the librarian"
+    objectives:
+      return: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A binding is no good if you rush it. Bring eight leather, then give it a quarter hour to set."
+  accept: "Keep the leather dry. Come back when the glue's firm."
+  in_progress: "Not yet. The spine needs longer."
+  complete: "There. Hold it up to the light. Not a crack in the spine."

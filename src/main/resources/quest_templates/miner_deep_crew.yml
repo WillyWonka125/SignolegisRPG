@@ -1,0 +1,32 @@
+# A crew went into a deepslate dungeon after a lost pickaxe and never came out. Target: a deep dungeon. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [deep]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_tier: 10, per_100_blocks: 2 }
+
+name: "The Deep Crew at {place.name}"
+description: "{giver.name}'s crew went into {place.name}, a deepslate dungeon about {place.distance} blocks {place.direction}, and nobody came back out."
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Clear the dead below"
+    objectives:
+      dead: { type: KILL, entity: ZOMBIE, amount: 8 }
+  - description: "Report back to the miner"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "My crew went into {place.name}, {place.distance} blocks {place.direction}, after a pickaxe I dropped. Go in, clear out what's down there, and tell me how they are."
+  accept: "Keep your torch lit and your back to a wall."
+  complete: "Still alive, or at least not down there any more. Thank you for going in."

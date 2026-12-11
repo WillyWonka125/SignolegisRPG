@@ -1,0 +1,25 @@
+# The boundary stones seem to move at night. Sit with them for a while. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 5
+  cooldown: 1d
+  reward_amounts:
+    money: 10
+
+name: "Watch the Boundary"
+description: "The boundary stones near {giver.place} seem to shift at night. {giver.name} wants someone to sit with them."
+stages:
+  - description: "Keep watch over the boundary stones for five minutes"
+    objectives:
+      watch: { type: WAIT, seconds: 300 }
+  - description: "Tell {giver.name} what you saw"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The boundary stones seem to shift a hand's width every night. Sit with them for five minutes and come tell me what you saw."
+  in_progress: "Anything move on the stones yet?"
+  complete: "A hand's width, you say? Then the old lines were right all along. Thank you."

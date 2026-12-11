@@ -1,0 +1,49 @@
+# Deep template: raiders took the village banner to their camp. Kill their scouts, beat their captain, bring the banner back. Target: a site (bandit camp). See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 5
+  target:
+    place: site
+    subtype: [bandit_camp]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 30, per_tier: 10, per_100_blocks: 2 }
+
+name: "The Village Banner"
+description: "Raiders took our banner from the square and carried it to their camp at {place.name}, about {place.distance} blocks {place.direction}. {boss.name} leads them. {giver.name} wants the banner back."
+quest_items:
+  banner:
+    material: WHITE_BANNER
+    name: "&f{relic.name}"
+    lore: ["&7The banner that has flown over {giver.place} for generations."]
+stages:
+  - description: "Cut down the raiders' scouts at {place.name}"
+    objectives:
+      scouts: { type: KILL, entity: VINDICATOR, amount: 3 }
+  - description: "Defeat {boss.name} and take the banner"
+    objectives:
+      boss:
+        type: BOSS
+        entity: EVOKER
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: VINDICATOR
+        abilities: [summon, fire]
+        drop: banner
+  - description: "Bring the banner back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: banner } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Raiders came into our square at night and took the banner. Their camp is at {place.name}, {place.distance} blocks {place.direction}. {boss.name} keeps it on his tent pole. Go and get it."
+  accept: "They will be waiting for you. Be ready."
+  in_progress: "Is the banner still with them?"
+  complete: "Our banner, flying over the square again. You have done us a great service. Take this blade."

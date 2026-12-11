@@ -1,0 +1,22 @@
+# Wolves are taking lambs and the shepherds blame each other. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 6
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "The Wolves of the East Pasture"
+description: "Wolves are taking lambs from the east pasture near {giver.place}, and the shepherds are blaming each other."
+stages:
+  - description: "Drive off six wolves"
+    objectives:
+      wolves: { type: KILL, entity: WOLF, amount: 6 }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The wolves are taking lambs from the east pasture, and the shepherds are at each other's throats about whose fault it is. Thin the pack and they'll stop arguing."
+  in_progress: "The shepherds are still squabbling. Keep at those wolves."
+  complete: "No lambs lost this week. Now I just have to stop the shepherds from taking credit."

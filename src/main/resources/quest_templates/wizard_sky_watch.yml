@@ -1,0 +1,33 @@
+# Three stages with a target: climb a wizard tower, keep watch, then report back.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 7
+  target:
+    place: site
+    subtype: [wizard_tower]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 2 }
+
+name: "Sky Watch from {place.name}"
+description: "{giver.name} needs eyes on the sky. The wizard tower {place.name} sits {place.distance} blocks {place.direction} and has the best view."
+stages:
+  - description: "Climb the tower at {place.name}"
+    objectives:
+      enter: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Keep watch for a while"
+    objectives:
+      watch: { type: WAIT, seconds: 600, description: "Keep watch from the tower" }
+  - description: "Return and tell what you saw"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "I need to know what the clouds do over the ridge. Go up the tower at {place.name}, {place.distance} blocks {place.direction}, and keep watch for ten minutes."
+  accept: "The stairs are narrow, the window is cold. Good luck."
+  in_progress: "Still up there? Keep your eyes on the western sky."
+  complete: "Ah, so the wind turned west. Just as I thought. Thank you."

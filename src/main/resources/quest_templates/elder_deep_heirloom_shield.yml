@@ -1,0 +1,49 @@
+# Deep template: the village's old shield was taken into a crypt by a dead warrior; enter, beat him, bring the shield back. Target: a dungeon (crypt). See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [crypt]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 30, per_tier: 10, per_100_blocks: 2 }
+
+name: "The Old Shield of {giver.place}"
+description: "The shield of our first founders was carried into {place.name}, about {place.distance} blocks {place.direction}. {boss.name} still guards it. {giver.name} wants it home."
+quest_items:
+  shield:
+    material: SHIELD
+    name: "&6{relic.name}"
+    lore: ["&7Painted with the old marks of {giver.place}.", "&7The paint is still bright."]
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: WITHER_SKELETON
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: SKELETON
+        abilities: [summon, slam]
+        drop: shield
+  - description: "Bring the shield back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: shield } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Our first founders carried a shield into {place.name}, {place.distance} blocks {place.direction}, and a warrior took it from them. He never let it go. Bring it back to us."
+  accept: "It was ours before it was his. Make him understand that."
+  in_progress: "Is the shield still down there?"
+  complete: "Our founders' shield. Hung in the hall again, where it should be. Take this. Our people would want you to have it."

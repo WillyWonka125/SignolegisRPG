@@ -1,0 +1,29 @@
+# An old mine caved in and nobody has checked the crew. Target: a mine. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 6
+  target:
+    place: site
+    subtype: [mine]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "The Collapsed Shaft"
+description: "The old mine at {place.name} caved in about {place.distance} blocks {place.direction}, and nobody has been down to check the crew."
+stages:
+  - description: "Go to the mine at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Report what you found to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The old mine at {place.name} caved in on the night shift. Go and see what's left of the shaft, {place.distance} blocks {place.direction}."
+  accept: "Take a lantern. Don't go past the timbers."
+  complete: "Bad roof, but the men got out the back. Thank you for checking."

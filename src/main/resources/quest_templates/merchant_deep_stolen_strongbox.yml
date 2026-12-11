@@ -1,0 +1,51 @@
+# Deep template: raiders and a boss hold a stolen strongbox; bring its key back. Target: a dungeon. See README.txt.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 5
+  target:
+    place: dungeon
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 35, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Strongbox of {place.name}"
+description: "Raiders carried a strongbox into {place.name}, about {place.distance} blocks {place.direction}. {boss.name} leads them. {giver.name} wants the key back."
+quest_items:
+  strongbox_key:
+    material: TRIPWIRE_HOOK
+    name: "&6Strongbox Key"
+    lore: ["&7Iron, notched, with a merchant's mark.", "&7It still fits the lock."]
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Cut down the raiders guarding the strongbox"
+    objectives:
+      raiders: { type: KILL, entity: PILLAGER, amount: 4 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: VINDICATOR
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: PILLAGER
+        abilities: [slam, summon]
+        drop: strongbox_key
+  - description: "Bring the key back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: strongbox_key } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Raiders took my strongbox into {place.name}, {place.distance} blocks {place.direction}. {boss.name} is leading them. Get the key back and I'll pay well."
+  accept: "Don't let them fool you. The key is the only thing they can't carry off."
+  in_progress: "Is the key still with you?"
+  complete: "My strongbox is safe again. Take this blade. You earned it."

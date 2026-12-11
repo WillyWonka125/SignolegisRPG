@@ -1,5 +1,6 @@
 # Travel to a settlement some way from the giver. See README.txt.
 template:
+  creator: Claude
   pools: [default]
   weight: 10
   target:

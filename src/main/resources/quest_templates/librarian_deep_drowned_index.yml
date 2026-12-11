@@ -1,0 +1,49 @@
+# Deep template: a drowned guard holds a scholar's index in a deep dungeon; bring it back. Target: a deep dungeon. See README.txt.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [deep]
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 30, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Drowned Index of {place.name}"
+description: "{boss.name} took the scholar's index down into {place.name}, about {place.distance} blocks {place.direction}. {giver.name} wants it back before the damp ruins it."
+quest_items:
+  index:
+    material: BOOK
+    name: "&b{relic.name}"
+    lore: ["&7A bound index of water-stained pages.", "&7Every page is numbered by hand."]
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: DROWNED
+        name: "&3{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: ZOMBIE
+        abilities: [summon, slam]
+        drop: index
+  - description: "Bring the index back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: index } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{boss.name} dragged our index down into {place.name}, {place.distance} blocks {place.direction}. Every page is in my hand, and I can't go in after it. Will you?"
+  accept: "Thank you. Keep it dry if you can, and bring it back in one piece."
+  in_progress: "Is the index still dry?"
+  complete: "Every page, numbered and whole. Take this armour. The sea has taken enough from us."

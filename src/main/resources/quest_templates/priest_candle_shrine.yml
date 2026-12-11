@@ -1,0 +1,29 @@
+# Light a candle at a countryside shrine. See README.txt.
+template:
+  creator: Claude
+  pools: [priest]
+  weight: 8
+  cooldown: 1d
+  target:
+    place: site
+    subtype: [shrine]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 2 }
+
+name: "A Candle for {place.name}"
+description: "The shrine {place.direction} of here has gone dark. {giver.name} wants a light kept burning there."
+stages:
+  - description: "Light a candle at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+  - type: ITEMS
+    items:
+      - { material: CANDLE, amount: 2 }
+dialogue:
+  offer: "The shrine out {place.direction} has gone dark. Walk the {place.distance} blocks out there and keep a light burning for me."
+  complete: "You kept the light going. Thank you."

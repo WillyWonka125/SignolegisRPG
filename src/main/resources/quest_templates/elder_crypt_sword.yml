@@ -1,0 +1,30 @@
+# The elder's late father's sword was taken into a dungeon. Go and see if it's still there. See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 5
+  cooldown: 1d
+  target:
+    place: dungeon
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_tier: 10, per_100_blocks: 2 }
+
+name: "The Old Sword"
+description: "{giver.name}'s father's sword was carried into {place.name}, about {place.distance} blocks {place.direction}, long ago. {giver.name} would like to know if it's still there."
+stages:
+  - description: "Search {place.name} for the sword"
+    objectives:
+      search: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Tell {giver.name} what you found"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "My father carried a sword into {place.name}, {place.distance} blocks {place.direction}, and never came out with it. Go and look for it. Just bring me word."
+  accept: "Mind the dark. Father always did."
+  in_progress: "Did you find any trace of it?"
+  complete: "So it's still down there. Well, at least I know. Thank you."

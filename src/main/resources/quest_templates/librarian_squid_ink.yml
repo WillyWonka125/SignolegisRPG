@@ -1,0 +1,29 @@
+# Two stages, no target: hunt squid for ink, then hand it in.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 6
+  cooldown: 1d
+  reward_amounts:
+    money: 15
+
+name: "Ink for the Copyists"
+description: "The copyists have run dry. {giver.name} needs squid ink, which means killing squid."
+stages:
+  - description: "Catch six squid"
+    objectives:
+      squid: { type: KILL, entity: SQUID, amount: 6 }
+  - description: "Bring the ink sacs back"
+    objectives:
+      ink: { type: DELIVER, npc: "{giver.npc}", items: [ { material: INK_SAC, amount: 6 } ] }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+  - type: ITEMS
+    items:
+      - { material: WRITABLE_BOOK, amount: 1 }
+dialogue:
+  offer: "My copyists are writing in pencil because the ink ran out. Six squid should fix that."
+  accept: "The squid are out past the pier. Bring the sacs here when you have them."
+  in_progress: "Any sacs yet? The scribes are getting restless."
+  complete: "Black as midnight. Now the work can go on. Here, a blank book for your own notes."

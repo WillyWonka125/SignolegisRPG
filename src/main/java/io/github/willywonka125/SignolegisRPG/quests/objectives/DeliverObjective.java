@@ -72,4 +72,14 @@ public class DeliverObjective implements Objective {
 	public String getDescription() {
 		return description != null ? description : "Deliver " + ItemSpec.describe(items) + " to " + Npcs.name(npc);
 	}
+
+	/** 1.5 + 1 per 16 items. */
+	@Override
+	public double complexity() {
+		int total = 0;
+		for (ItemSpec item : items) {
+			total += item.getAmount();
+		}
+		return 1.5 + total / 16.0;
+	}
 }

@@ -1,0 +1,49 @@
+# Deep template: a drowned thing took the millwheel's gear down into a deep dungeon; bring it back. Target: a deep dungeon. See README.txt.
+template:
+  creator: Claude
+  pools: [miller]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [deep]
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 35, per_tier: 12, per_100_blocks: 3 }
+
+name: "The Millrace Gear of {place.name}"
+description: "{boss.name} pulled the millwheel's gear down into {place.name}, about {place.distance} blocks {place.direction}. The mill has not turned since."
+quest_items:
+  gear:
+    material: CLOCK
+    name: "&bMillrace Gear"
+    lore: ["&7A brass cog from the great wheel.", "&7It still smells of river water."]
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: DROWNED
+        name: "&3{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: HUSK
+        abilities: [slam, teleport]
+        drop: gear
+  - description: "Bring the millrace gear back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: gear } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Something wet came up the millrace one night and took the great gear down into {place.name}, {place.distance} blocks {place.direction}. Without it the wheel stands still."
+  accept: "Keep to the dry side of the stairs. The water down there is not friendly."
+  in_progress: "Is the gear in your hands yet?"
+  complete: "The gear! Listen to that wheel turn. Take this, it's a good blade for working near water."

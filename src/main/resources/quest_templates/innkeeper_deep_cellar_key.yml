@@ -1,0 +1,49 @@
+# Deep template: bandits took the cellar key and hide in a deep dungeon; enter, beat their leader, bring the key back. Target: a dungeon (deep). See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [deep]
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 35, per_tier: 12, per_100_blocks: 3 }
+
+name: "The Cellar Key"
+description: "{boss.name} and his men took the key to our cellar and went down into {place.name}, about {place.distance} blocks {place.direction}. {giver.name} wants the key back before they open the casks."
+quest_items:
+  cellar_key:
+    material: TRIPWIRE_HOOK
+    name: "&6{relic.name}"
+    lore: ["&7The iron key to the cellar at {giver.place}."]
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: PILLAGER
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: VINDICATOR
+        abilities: [slam, summon]
+        drop: cellar_key
+  - description: "Take the key back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: cellar_key } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Bandits took the cellar key and went into {place.name}, {place.distance} blocks {place.direction}. Their leader wears it on a cord. Go and take it off him."
+  accept: "Be quick. Every hour he stays down there is an hour of my ale gone."
+  in_progress: "Still no key? The casks are running low."
+  complete: "You got it! Now I can open the cellar again. Here, have a good meal and a warm bed on the house."

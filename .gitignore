@@ -8,6 +8,7 @@
 # Needed to import and build
 !/pom.xml
 !/src/
+!/docs/
 
 # Standard repo files
 !/LICENSE

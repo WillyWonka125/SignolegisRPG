@@ -1,0 +1,30 @@
+# A miner's brother went to dig tin in a hamlet or village and stopped writing. Target: a hamlet or village. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 7
+  target:
+    place: settlement
+    subtype: [hamlet, village]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "My Brother at {place.name}"
+description: "{giver.name}'s brother went to dig tin near {place.name}, a {place.type} about {place.distance} blocks {place.direction}, and hasn't sent word in two weeks."
+stages:
+  - description: "Find word of the tin diggers in {place.name}"
+    objectives:
+      visit: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Bring word back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: ITEMS, items: [ { material: TORCH, amount: 16 } ] }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "My brother went to dig tin near {place.name}, {place.distance} blocks {place.direction}, and not a word since. Go and see if he's all right."
+  accept: "Thank you. Ask for the tin diggers at the well."
+  complete: "So they're still digging. Thank you for going. Take these torches, you'll need them down there."

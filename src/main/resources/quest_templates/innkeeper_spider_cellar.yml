@@ -1,0 +1,22 @@
+# Spiders have moved into the cellar. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 6
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "Spiders Below"
+description: "Spiders have crawled into the cellar of {giver.name}'s inn at {giver.place}."
+stages:
+  - description: "Clear the spiders from the cellar"
+    objectives:
+      spiders: { type: KILL, entity: SPIDER, amount: 8 }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Something's been crawling down in my cellar, and I've found webs on every barrel. Eight of them should do it."
+  in_progress: "I can still hear them down there."
+  complete: "Cellar's clear. I'll open the barrels in the morning and hope the ale is still good."

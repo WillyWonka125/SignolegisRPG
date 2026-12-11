@@ -1,0 +1,22 @@
+# Bring chain for the cells. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 5
+  cooldown: 1d
+
+name: "Chains for the Cells"
+description: "The cells are short on chain, and the last prisoner got through his. {giver.name} needs more."
+stages:
+  - description: "Bring eight chains to {giver.name}"
+    objectives:
+      chain: { type: DELIVER, npc: "{giver.npc}", items: [ { material: IRON_CHAIN, amount: 8 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - type: ITEMS
+    items:
+      - { material: IRON_INGOT, amount: 4 }
+dialogue:
+  offer: "The last prisoner snapped his chain and walked out the door. Bring me eight lengths of chain and I'll see you're paid in iron."
+  accept: "Good. The cells can't hold anyone with that gap."
+  complete: "That'll hold the next one. Here's your iron."

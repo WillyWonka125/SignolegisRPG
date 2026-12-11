@@ -1,0 +1,27 @@
+# Shared bounty: the first to reach a deep dungeon, tier 2 or higher, wins.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 5
+  shared: true
+  target:
+    place: dungeon
+    subtype: [DEEP]
+    min_tier: 2
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 25, per_tier: 10, per_100_blocks: 2 }
+
+name: "The Deep Vault of {place.name}"
+description: "A tier {place.tier} vault lies under the deepslate, {place.distance} blocks {place.direction}. {giver.name} will pay the first to reach it."
+stages:
+  - description: "Reach the vault of {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Something in {place.name} is humming. Get there first, {place.distance} blocks {place.direction}, and I'll pay the bounty."
+  complete: "You reached {place.name} first. Whatever hums down there is now your problem, and your reward."

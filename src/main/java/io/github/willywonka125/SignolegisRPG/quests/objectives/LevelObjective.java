@@ -44,4 +44,9 @@ public class LevelObjective implements Objective {
 	public String getDescription() {
 		return description;
 	}
+
+	@Override
+	public double complexity() {
+		return 0;
+	}
 }

@@ -1,0 +1,26 @@
+# Search a ruined countryside forge for old iron. Target: a ruin. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 6
+  target:
+    place: site
+    subtype: [ruin]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "The Old Forge at {place.name}"
+description: "A ruined forge stands about {place.distance} blocks {place.direction}. {giver.name} remembers its tools were the finest in the county."
+stages:
+  - description: "Search the ruin of {place.name}"
+    objectives:
+      search: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: ITEMS, items: [ { material: IRON_INGOT, amount: 2 } ] }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "There was a forge at {place.name}, {place.distance} blocks {place.direction}. Go and see if any of the tools are left."
+  complete: "Two ingots from the ashes. Better than nothing. Thank you."

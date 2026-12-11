@@ -1,0 +1,25 @@
+# Visit a countryside graveyard to check the graves. See README.txt.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 8
+  target:
+    place: site
+    subtype: [graveyard]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "Check on {place.name}"
+description: "{giver.name} hasn't been out to the graveyard {place.direction} of here in a while. Someone needs to see that the graves are still in order."
+stages:
+  - description: "Walk the graves at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The graveyard out {place.direction} is {place.distance} blocks off, and I can't walk that far anymore. Would you check the graves for me?"
+  complete: "You've been out there? Good. Then the graves are in order."

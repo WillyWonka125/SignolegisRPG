@@ -1,0 +1,30 @@
+# Find a flock that strayed to a farm, then report back. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 6
+  target:
+    place: site
+    subtype: [farmstead, cottage]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "The Strayed Flock"
+description: "Part of {giver.name}'s flock wandered off toward {place.name}, about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Go to {place.name} and look for the sheep"
+    objectives:
+      find: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Eleven of my sheep have wandered off. I think they went toward {place.name}, {place.distance} blocks {place.direction}. Would you go and look for them?"
+  accept: "They like the farm yards. Come back and tell me if you find them."
+  in_progress: "Any sign of the sheep?"
+  complete: "Found them, you say? Good. Thank you for going all that way."

@@ -1,0 +1,21 @@
+# Silverfish have got into the granary store. No target: works anywhere. See README.txt.
+template:
+  creator: Claude
+  pools: [steward]
+  weight: 6
+  cooldown: 12h
+  reward_amounts:
+    money: 12
+
+name: "Vermin in the Granary"
+description: "Something is eating through the grain sacks in the estate's store near {giver.place}. {giver.name} wants ten of the little pests dead."
+stages:
+  - description: "Kill 10 silverfish"
+    objectives:
+      pests: { type: KILL, entity: SILVERFISH, amount: 10 }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The grain store is crawling. Ten silverfish dead and I can stop counting sacks."
+  complete: "No more holes in the sacks. The store's safe for another season."

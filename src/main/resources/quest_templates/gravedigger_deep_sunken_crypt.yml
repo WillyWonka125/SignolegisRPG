@@ -1,0 +1,49 @@
+# Deep template: skeletons guard a crypt; a stray holds the grave-crown. Bring it back. Target: a crypt.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [crypt]
+    min_distance: 200
+    max_distance: 1800
+  reward_amounts:
+    money: { base: 35, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Grave-Crown of {place.name}"
+description: "The grave-crown of {place.name} was taken from its tomb, {place.distance} blocks {place.direction}. {boss.name} wears it now. {giver.name} wants it back before the family's graves are disturbed."
+quest_items:
+  crown:
+    material: GOLDEN_HELMET
+    name: "&6{relic.name}"
+    lore: ["&7Worn by the old keeper of the graves.", "&7Cold, even in the sun."]
+stages:
+  - description: "Clear the skeletons from the crypt at {place.name}"
+    objectives:
+      bones: { type: KILL, entity: SKELETON, amount: 5 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: STRAY
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: SKELETON
+        abilities: [teleport, summon]
+        drop: crown
+  - description: "Bring the grave-crown back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: crown } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Someone dug down into the crypt at {place.name} and took the grave-crown. {boss.name} has it, {place.distance} blocks {place.direction}. I will not let the dead be robbed."
+  accept: "Clear the bones first. Then find the one who wears the crown."
+  in_progress: "Is the crown still down there? I can feel the crypt shifting."
+  complete: "The crown is back where the keeper left it. The dead can rest now. Take this helm; it came out of the same tomb."

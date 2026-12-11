@@ -1,0 +1,24 @@
+# Kill skeletons haunting the chapel grounds, then report back. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [priest]
+  weight: 7
+  cooldown: 12h
+  reward_amounts:
+    money: 20
+
+name: "Lay the Restless"
+description: "Bones have been rattling about {giver.place} at night. {giver.name} wants the restless laid to rest."
+stages:
+  - description: "Destroy eight skeletons"
+    objectives:
+      skeletons: { type: KILL, entity: SKELETON, amount: 8 }
+  - description: "Tell {giver.name} the bones are quiet"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Something is rattling in the old bones out there. Eight skeletons, and then come tell me it's quiet."
+  complete: "Then they can rest now. Thank you for doing that."

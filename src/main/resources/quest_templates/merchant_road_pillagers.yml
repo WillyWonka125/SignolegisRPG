@@ -1,0 +1,21 @@
+# Pillagers on the trade road cost me a wagon. No target: works anywhere. See README.txt.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 7
+  cooldown: 1d
+  reward_amounts:
+    money: 25
+
+name: "Off the Trade Road"
+description: "Pillagers have been raiding the carts on the road out of {giver.place}. {giver.name} will pay for six of them."
+stages:
+  - description: "Kill six pillagers"
+    objectives:
+      raiders: { type: KILL, entity: PILLAGER, amount: 6 }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Pillagers hit my last two carts. Six of them dead and the road is open again. I'll pay for it."
+  complete: "The next cart goes out safe because of you. Here's your share."

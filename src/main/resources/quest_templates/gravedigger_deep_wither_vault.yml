@@ -1,0 +1,52 @@
+# Deep template: a lantern hidden on a volcano slope; a wither-touched boss holds the crown. Target: a volcano.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 5
+  target:
+    place: volcano
+    min_distance: 300
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 40, per_tier: 15, per_100_blocks: 3 }
+
+name: "The Vault Lantern of {place.name}"
+description: "The lantern that lit the vault of {place.name} was hidden on the slope, {place.distance} blocks {place.direction}. {boss.name} has the vault's crown. {giver.name} wants both brought back."
+quest_items:
+  lantern:
+    material: SOUL_LANTERN
+    name: "&b{relic.name}"
+    lore: ["&7Burns with a pale blue flame."]
+  crown:
+    material: GOLDEN_HELMET
+    name: "&6{relic.name} Crown"
+    lore: ["&7Taken from the vault's keeper."]
+stages:
+  - description: "Search the slope of {place.name} for the lantern"
+    objectives:
+      find: { type: FIND, item: lantern, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A pale glow, low on the rock." }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: WITHER_SKELETON
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: BLAZE
+        abilities: [fire, slam]
+        drop: crown
+  - description: "Bring the lantern and crown to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: lantern }, { quest_item: crown } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The vault's lantern was taken from its hook and carried up the slope, {place.distance} blocks {place.direction}. {boss.name} wears the vault crown now. Bring both back, if you can stand the heat."
+  accept: "Follow the glow up the rock. The heat will get worse toward the top."
+  in_progress: "The lantern, and the crown. The vault is still dark without them."
+  complete: "The light is back in the vault, and the crown with it. Take this blade; it has been near fire before and came back cold."

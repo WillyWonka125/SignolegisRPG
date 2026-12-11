@@ -1,0 +1,52 @@
+# Deep template: a toll clerk's tally is hidden on a volcano, and a fire boss holds the seal; bring both back. Target: a volcano.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 5
+  target:
+    place: volcano
+    min_distance: 200
+    max_distance: 2500
+  reward_amounts:
+    money: { base: 45, per_tier: 12, per_100_blocks: 3 }
+
+name: "The Ember Toll of {place.name}"
+description: "The toll clerk of the road kept a tally on {place.name}, about {place.distance} blocks {place.direction}. {boss.name} took the seal and made the mountain its own. {giver.name} wants both back."
+quest_items:
+  toll_tally:
+    material: PAPER
+    name: "&eToll Tally"
+    lore: ["&7Columns of marks, every cart counted.", "&7The last column is blackened."]
+  toll_seal:
+    material: GOLD_INGOT
+    name: "&6{relic.name}"
+    lore: ["&7A stamped seal of the toll house.", "&7It is warm to the touch."]
+stages:
+  - description: "Find the clerk's tally on {place.name}"
+    objectives:
+      tally: { type: FIND, item: toll_tally, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Paper stuck in the heat-cracked rock." }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: BLAZE
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: WITHER_SKELETON
+        abilities: [fire, summon]
+        drop: toll_seal
+  - description: "Bring the tally and the seal to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: toll_tally }, { quest_item: toll_seal } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The clerk's tally is somewhere on {place.name}, {place.distance} blocks {place.direction}, and {boss.name} has the toll seal. Get both and I'll pay what the road owes."
+  accept: "The heat is bad up there. Keep your wits and your water."
+  in_progress: "Have you found the tally and the seal?"
+  complete: "Both of them. The road will be counted fairly again. Wear this, it'll keep the fire off you."

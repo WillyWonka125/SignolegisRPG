@@ -1,0 +1,29 @@
+# Pray over a ruined settlement, then report back. See README.txt.
+template:
+  creator: Claude
+  pools: [priest]
+  weight: 5
+  target:
+    place: settlement
+    subtype: [ruins]
+    ruined: only
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 2 }
+
+name: "Prayers over {place.name}"
+description: "Nobody has said a prayer over the ruins of {place.name} in a long time. {giver.name} wants it done, {place.distance} blocks {place.direction}."
+stages:
+  - description: "Go to the ruins of {place.name}"
+    objectives:
+      arrive: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Tell {giver.name} the ruins were blessed"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The ruins of {place.name} still need a prayer. It's {place.distance} blocks {place.direction}. Go and say one, then come back and tell me."
+  complete: "Then the old names have been spoken again. Thank you."

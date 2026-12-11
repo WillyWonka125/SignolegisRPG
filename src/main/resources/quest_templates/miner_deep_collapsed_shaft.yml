@@ -1,0 +1,35 @@
+# Deep template: a miner's lantern was left in a collapsed shaft; find it and bring it back. Target: a mine site. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 5
+  target:
+    place: site
+    subtype: [mine]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 2 }
+
+name: "The Lantern in the Collapse"
+description: "A shaft caved in at {place.name}, about {place.distance} blocks {place.direction}. A lantern my brother carried is somewhere in the rubble."
+quest_items:
+  lantern:
+    material: LANTERN
+    name: "&e{relic.name}"
+    lore: ["&7It still has the family mark scratched in the iron."]
+stages:
+  - description: "Dig through the rubble at {place.name} for the lantern"
+    objectives:
+      find: { type: FIND, item: lantern, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something is still glowing under the rubble." }
+  - description: "Bring the lantern back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: lantern } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+dialogue:
+  offer: "The shaft at {place.name} caved in, {place.distance} blocks {place.direction}, with my brother's lantern still down there. Find it for me, please."
+  accept: "Check the dark corners. He always put it down by the old timbers."
+  in_progress: "Any luck with the lantern?"
+  complete: "That's his lantern. He'd have laughed at you digging through all that stone. Take this pick, for the work."

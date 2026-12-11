@@ -1,0 +1,36 @@
+# Deep template: a lost orb is hidden in an abandoned wizard tower; find it and bring it back. Target: a wizard tower. See README.txt.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 5
+  target:
+    place: site
+    subtype: [wizard_tower]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "The Lost Orb of {place.name}"
+description: "A focus orb went missing from {place.name}, about {place.distance} blocks {place.direction}, when the last tower-keeper fled. {giver.name} wants it back on the shelf."
+quest_items:
+  orb:
+    material: ENDER_EYE
+    name: "&d{relic.name}"
+    lore: ["&7A glass orb that hums when held.", "&7It still holds a faint glow."]
+stages:
+  - description: "Search {place.name} for the orb"
+    objectives:
+      find: { type: FIND, item: orb, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something glows behind a loose panel up here." }
+  - description: "Bring the orb to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: orb } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The orb of {place.name} went missing when the tower-keeper ran. It is somewhere in {place.name}, {place.distance} blocks {place.direction}. Please find it."
+  accept: "Look for anything that glows, behind the panels and up the stairs."
+  in_progress: "Any sign of the orb?"
+  complete: "Ah, it still hums. Thank you. Take this staff; it was the tower-keeper's, and a wizard should have one."

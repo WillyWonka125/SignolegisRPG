@@ -1,0 +1,37 @@
+# Deep template: a censer hidden in a ruined settlement; find it and bring it back. Target: a ruined town.
+template:
+  creator: Claude
+  pools: [priest]
+  weight: 5
+  target:
+    place: settlement
+    subtype: [ruins]
+    ruined: only
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "The Lost Censer of {place.name}"
+description: "The censer of {place.name} was hidden in the ruins before the village was burned. It lies {place.distance} blocks {place.direction}. {giver.name} wants it brought home."
+quest_items:
+  censer:
+    material: SOUL_LANTERN
+    name: "&b{relic.name}"
+    lore: ["&7Still smells of old incense.", "&7Its chain is cold and rusted."]
+stages:
+  - description: "Search the ruins of {place.name} for the censer"
+    objectives:
+      find: { type: FIND, item: censer, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Look under the fallen roof beams." }
+  - description: "Bring the censer to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: censer } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "We fled when {place.name} burned. I left the censer under the roof beams, {place.distance} blocks {place.direction}. Please fetch it. I want it blessed again."
+  accept: "Search under the beams, where the roof fell in."
+  in_progress: "Is it still there? The smoke of it reminds me of home."
+  complete: "It's here. Thank you. Let us light it again, for the ones who did not get out."

@@ -1,0 +1,48 @@
+# Deep template: a brute guards the forge heart of a volcano; bring it back. Target: a volcano. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 5
+  target:
+    place: volcano
+    min_distance: 200
+    max_distance: 2500
+  reward_amounts:
+    money: { base: 45, per_tier: 15, per_100_blocks: 3 }
+
+name: "The Forge Heart of {place.name}"
+description: "{boss.name} tore the forge heart out of {place.name}, a volcano about {place.distance} blocks {place.direction}. {giver.name} needs it back before the fires go out."
+quest_items:
+  heart:
+    material: MAGMA_CREAM
+    name: "&c{relic.name}"
+    lore: ["&7Still warm to the touch.", "&7Our forge runs on it."]
+stages:
+  - description: "Clear the blazes near the vents of {place.name}"
+    objectives:
+      blazes: { type: KILL, entity: BLAZE, amount: 6 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: PIGLIN_BRUTE
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: BLAZE
+        abilities: [slam, fire]
+        drop: heart
+  - description: "Bring the forge heart back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: heart } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{boss.name} came up out of {place.name}, {place.distance} blocks {place.direction}, and took the forge heart. Our fires are dying. Get it back."
+  accept: "Mind the vents. The ground there is hot enough to crack a blade."
+  in_progress: "Is the heart still burning?"
+  complete: "You actually got it. Put it in the forge yourself. Take this blade, I made it from the old heart's ash."

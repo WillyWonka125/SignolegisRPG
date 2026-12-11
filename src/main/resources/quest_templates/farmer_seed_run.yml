@@ -1,0 +1,28 @@
+# Carry seed to a settlement some way off. See README.txt.
+template:
+  creator: Claude
+  pools: [farmer]
+  weight: 7
+  target:
+    place: settlement
+    subtype: [hamlet, village, town]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "Seed for {place.name}"
+description: "{giver.name} has spare seed for {place.name}, a {place.type} about {place.distance} blocks {place.direction}. Their own crop failed."
+stages:
+  - description: "Carry sixteen wheat seeds"
+    objectives:
+      seed: { type: COLLECT, items: [ { material: WHEAT_SEEDS, amount: 16 } ] }
+  - description: "Take the seed to {place.name}"
+    objectives:
+      visit: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The frost took my neighbours' crop in {place.name}. Carry sixteen seeds out to them, {place.distance} blocks {place.direction}. I'd go myself, but my knees won't have it."
+  complete: "Sixteen seeds, and in {place.name} already. They'll have a crop yet. Thank you."

@@ -1,0 +1,28 @@
+# Silverfish from an old mine have got into the grain sacks. See README.txt.
+template:
+  creator: Claude
+  pools: [miller]
+  weight: 5
+  target:
+    place: site
+    subtype: [mine]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 12, per_100_blocks: 3 }
+
+name: "Silverfish at {place.name}"
+description: "Silverfish have nested in the old mine at {place.name}, {place.distance} blocks {place.direction}, and they've got into my sacks."
+stages:
+  - description: "Get to the mine at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Kill ten silverfish"
+    objectives:
+      silverfish: { type: KILL, entity: SILVERFISH, amount: 10 }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Silverfish from the mine out {place.direction} got into my grain sacks. Get to {place.name} and clear out ten of them."
+  complete: "Silverfish gone from the sacks. My grain thanks you."

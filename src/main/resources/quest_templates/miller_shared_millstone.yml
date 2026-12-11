@@ -1,0 +1,26 @@
+# First miller to reach a town with a broken millstone claims the fee. See README.txt.
+template:
+  creator: Claude
+  pools: [miller]
+  weight: 5
+  shared: true
+  target:
+    place: settlement
+    subtype: [town, city]
+    min_distance: 200
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 2 }
+
+name: "A Broken Millstone at {place.name}"
+description: "A millstone cracked at {place.name}, {place.distance} blocks {place.direction}. The first miller to get there claims the fee."
+stages:
+  - description: "Reach {place.name}"
+    objectives:
+      visit: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "There's a broken millstone in {place.name}, out {place.direction}. Whoever gets there first and knows what they're doing gets the fee."
+  complete: "You beat everyone to {place.name}. The fee's yours."

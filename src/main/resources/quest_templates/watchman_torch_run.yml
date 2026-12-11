@@ -1,0 +1,22 @@
+# Bring spare torches for the wall. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 8
+  cooldown: 1d
+
+name: "Torches for the Wall"
+description: "The wall torches burn down faster than they can be lit. {giver.name} is short of light."
+stages:
+  - description: "Bring sixteen torches to {giver.name}"
+    objectives:
+      torches: { type: DELIVER, npc: "{giver.npc}", items: [ { material: TORCH, amount: 16 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - type: ITEMS
+    items:
+      - { material: COAL, amount: 8 }
+dialogue:
+  offer: "The wall torches are burning down faster than I can light them. Bring sixteen spare torches and I'll keep the walls bright."
+  accept: "Keep them dry. Wet torches are no use to anyone."
+  complete: "Sixteen torches. The walls will stay lit till morning."

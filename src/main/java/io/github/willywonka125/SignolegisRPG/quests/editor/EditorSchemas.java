@@ -93,7 +93,7 @@ public final class EditorSchemas {
 				new Field("", FieldKind.LOCATION, "Location", true, "Click to use where you are standing."),
 				new Field("radius", FieldKind.DOUBLE, "Radius", false, "How close counts, in blocks. Default 3."),
 				DESCRIPTION);
-		objective("ENTER", Material.FILLED_MAP, "Go into a generated place (needs SettlementsWorldGen).", Map.of("place", "settlement"),
+		objective("ENTER", Material.FILLED_MAP, "Go into a generated place (a town, dungeon, site...).", Map.of("place", "settlement"),
 				new Field("place", FieldKind.CHOICE, "Kind of place", true, "What kind of place counts.",
 						List.of("settlement", "dungeon", "volcano", "site", "world_tree", "building")),
 				new Field("id", FieldKind.PLACE, "Which place", false,
@@ -101,6 +101,21 @@ public final class EditorSchemas {
 				new Field("subtype", FieldKind.TEXT, "Subtype", false,
 						"Only for 'any place': settlement type (village, town...), site type, dungeon theme or building kind (inn, smithy...)."),
 				new Field("min_tier", FieldKind.INT, "Minimum tier", false, "Only for 'any place': dungeons and volcanoes of this tier or higher."),
+				DESCRIPTION);
+		objective("BOSS", Material.WITHER_SKELETON_SKULL, "Beat a boss that appears when the player comes near the spot.",
+				Map.of("entity", "ZOMBIE", "name", "&4Boss"),
+				new Field("", FieldKind.LOCATION, "Spot", true, "Click to use where you are standing."),
+				new Field("entity", FieldKind.ENTITY, "Mob type", true, "What the boss is."),
+				new Field("name", FieldKind.TEXT, "Name", false, "Shown above it and on its health bar."),
+				new Field("health", FieldKind.DOUBLE, "Health x", false, "Times the mob's normal health. Default 6."),
+				new Field("damage", FieldKind.DOUBLE, "Damage x", false, "Times the mob's normal damage. Default 1.5."),
+				new Field("minions", FieldKind.ENTITY, "Minions", false, "Mob type of its helpers. Empty = same as the boss."),
+				new Field("abilities", FieldKind.TEXT, "Abilities", false, "Any of slam, summon, fire, teleport (comma separated)."),
+				new Field("drop", FieldKind.TEXT, "Drop", false, "Key of a quest item (quest_items in the file) the player gets."),
+				DESCRIPTION);
+		objective("FIND", Material.SPYGLASS, "Find a hidden quest item at a spot (sparkles nearby).", Map.of(),
+				new Field("", FieldKind.LOCATION, "Spot", true, "Click to use where you are standing."),
+				new Field("item", FieldKind.TEXT, "Item", true, "Key of a quest item (quest_items in the file)."),
 				DESCRIPTION);
 		objective("WAIT", Material.CLOCK, "Wait, counted from the start of the stage.", Map.of("seconds", 60),
 				new Field("seconds", FieldKind.DURATION, "Time", true, "Seconds, or e.g. 30m, 2h, 1d."),
@@ -110,8 +125,9 @@ public final class EditorSchemas {
 				DESCRIPTION);
 
 		reward("XP", Material.EXPERIENCE_BOTTLE, "Give level XP, scaled by the quest's level.", Map.of("size", "standard"),
-				new Field("size", FieldKind.CHOICE, "Size", false, "Share of a level's XP: quick 10%, standard 25%, long 75%, story 150%.",
-						List.of("quick", "standard", "long", "story")),
+				new Field("size", FieldKind.CHOICE, "Size", false,
+						"Share of a level's XP: quick 10%, standard 25%, long 75%, story 150%; auto = from the quest's complexity.",
+						List.of("auto", "quick", "standard", "long", "story")),
 				new Field("amount", FieldKind.INT, "Fixed amount", false, "Instead of a size. Capped at one level's XP."));
 		reward("ITEMS", Material.CHEST, "Give items (extra ones drop at the player's feet).", Map.of(),
 				new Field("items", FieldKind.ITEMS, "Items", true, "Click items in your inventory to add them."));
@@ -120,6 +136,11 @@ public final class EditorSchemas {
 				new Field("description", FieldKind.TEXT, "Description", false, "Shown in reward lists; empty = hidden."));
 		reward("MONEY", Material.GOLD_INGOT, "Give money (needs Vault and an economy plugin).", Map.of("amount", 100),
 				new Field("amount", FieldKind.DOUBLE, "Amount", true, "How much money."));
+
+		reward("GEAR", Material.DIAMOND_SWORD, "Give a generated weapon, armour piece or tool at the quest's level.",
+				Map.of("slot", "any"),
+				new Field("slot", FieldKind.CHOICE, "Kind", false, "What kind of gear.", List.of("any", "weapon", "armor", "tool")),
+				new Field("name", FieldKind.TEXT, "Name", false, "Empty = a generated name."));
 
 		condition("QUEST_COMPLETED", Material.WRITTEN_BOOK, "Must have completed another quest.", Map.of(),
 				new Field("quest", FieldKind.QUEST, "Quest", true, "Click to pick the quest."),

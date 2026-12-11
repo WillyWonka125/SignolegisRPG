@@ -1,0 +1,39 @@
+# Deep template: the watch roll was hidden near a hamlet; find it, clear the zombies, bring the roll back. Target: a hamlet.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 5
+  target:
+    place: settlement
+    subtype: [hamlet]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 2 }
+
+name: "The Watch Roll"
+description: "The watch roll of {place.name} was hidden about {place.distance} blocks {place.direction} of here, before the dead came out of the fields. {giver.name} needs it back."
+quest_items:
+  roll:
+    material: WRITABLE_BOOK
+    name: "&eWatch Roll"
+    lore: ["&7Names of every watchman on the walls.", "&7Some names are crossed out."]
+stages:
+  - description: "Search {place.name} for the watch roll"
+    objectives:
+      find: { type: FIND, item: roll, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A dry hole under the old well cover." }
+  - description: "Clear the dead from the fields"
+    objectives:
+      dead: { type: KILL, entity: ZOMBIE, amount: 6 }
+  - description: "Bring the watch roll to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: roll } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: any }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The watch roll went missing near {place.name}, {place.distance} blocks {place.direction}. We hid it there before the dead came up. Find it and bring it home."
+  accept: "The roll is important. Watch for the dead on your way back."
+  in_progress: "Have you found the roll?"
+  complete: "Our names, all of them. Thank you. Take this, a watchman would want you to have it."

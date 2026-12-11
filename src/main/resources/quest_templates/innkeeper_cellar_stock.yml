@@ -1,0 +1,24 @@
+# Stock the cellar for tonight's guests. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 8
+  cooldown: 1d
+  reward_amounts:
+    money: 20
+
+name: "Stocking the Cellar"
+description: "{giver.name} is out of bread and pork for tonight's guests at {giver.place}."
+stages:
+  - description: "Bring bread and cooked pork to {giver.name}"
+    objectives:
+      stock: { type: DELIVER, npc: "{giver.npc}", items: [ { material: BREAD, amount: 12 }, { material: COOKED_PORKCHOP, amount: 6 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+  - { type: ITEMS, items: [ { material: BREAD, amount: 4 } ] }
+dialogue:
+  offer: "Every bed is taken tonight and the cellar is bare. Bring me twelve loaves and six pork chops and I'll see you fed."
+  accept: "Bless you. The kitchen door is round the back."
+  in_progress: "Still short on the bread and pork, I'm afraid."
+  complete: "That will feed the whole common room. Sit down, you've earned a plate."

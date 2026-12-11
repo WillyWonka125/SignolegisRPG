@@ -1,0 +1,49 @@
+# Deep template: spiders gather at a stone circle, then a witch guards a sack of cut bark. Target: a site (stone circle). See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 5
+  target:
+    place: site
+    subtype: [stone_circle]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "The Bark Warden of {place.name}"
+description: "Spiders and a witch have taken over the stone circle at {place.name}, {place.distance} blocks {place.direction}. Their leader carries a sack of my cut bark. {giver.name} wants it back."
+quest_items:
+  bark:
+    material: SPRUCE_LOG
+    name: "&6{relic.name}"
+    lore: ["&7A sack of cut bark, sweet with sap."]
+stages:
+  - description: "Clear the spiders at {place.name}"
+    objectives:
+      spiders: { type: KILL, entity: SPIDER, amount: 8 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: WITCH
+        name: "&5{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: SPIDER
+        abilities: [fire, teleport]
+        drop: bark
+  - description: "Bring the bark back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: bark } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Spiders have moved into the stone circle at {place.name}, {place.distance} blocks {place.direction}, and a witch took my sack of bark. Clear them out and get it back."
+  accept: "Stay out of the webs. The witch brews nasty things."
+  in_progress: "Is the stone circle clear yet?"
+  complete: "My bark, back in one piece. The woods are better for it. Take this."

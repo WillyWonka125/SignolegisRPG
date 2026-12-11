@@ -1,0 +1,21 @@
+# Wolves picking off the flock. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 7
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "Wolves at the Fold"
+description: "Wolves have been taking sheep from the fold near {giver.place}. {giver.name} wants them driven off."
+stages:
+  - description: "Kill eight wolves"
+    objectives:
+      wolves: { type: KILL, entity: WOLF, amount: 8 }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Wolves took two of my ewes last night. Kill eight of the brutes and I'll pay you for it."
+  complete: "No more ewes lost to those wolves. Thank you."

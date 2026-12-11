@@ -1,0 +1,18 @@
+# Gather poppies for the altar. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [priest]
+  weight: 7
+  cooldown: 1d
+
+name: "Flowers for the Altar"
+description: "The altar in {giver.place} needs fresh flowers. {giver.name} asks you to pick some."
+stages:
+  - description: "Gather twelve poppies"
+    objectives:
+      poppies: { type: COLLECT, items: [ { material: POPPY, amount: 12 } ] }
+rewards:
+  - { type: XP, size: quick }
+dialogue:
+  offer: "The altar is looking bare. Bring me twelve poppies, and I'll see they're put out where people can see them."
+  complete: "How lovely. The altar looks alive again."

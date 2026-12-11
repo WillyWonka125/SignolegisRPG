@@ -20,6 +20,9 @@ public class Quest {
 	private final boolean hidden;
 	private final boolean announce;
 	private final boolean announceRepeat;
+	private int level = 1;
+	private double complexity = 0;
+	private Map<String, QuestItemDef> questItems = Map.of();
 
 	/**
 	 * @param id Key in quests.yml.
@@ -101,6 +104,36 @@ public class Quest {
 	/** @return true if players are told again each time this quest can be done again. */
 	public boolean isAnnounceRepeat() {
 		return announceRepeat;
+	}
+
+	/** Set once by QuestRegister after loading. */
+	void setExtras(int level, double complexity, Map<String, QuestItemDef> questItems) {
+		this.level = Math.max(1, level);
+		this.complexity = complexity;
+		this.questItems = Map.copyOf(questItems);
+	}
+
+	/** @return The quest's level (setting "level", default 1): XP rewards, gear rewards and bosses scale with it. */
+	public int getLevel() {
+		return level;
+	}
+
+	/**
+	 * @return How much work the quest is: the sum of its objectives' complexity plus travel (see
+	 * Objective#complexity). Drives XP size "auto" and GEAR reward strength.
+	 */
+	public double getComplexity() {
+		return complexity;
+	}
+
+	/** @return The quest's own items (setting quest_items), by key. */
+	public Map<String, QuestItemDef> getQuestItems() {
+		return questItems;
+	}
+
+	/** @return The quest item with this key, or null. */
+	public QuestItemDef getQuestItem(String key) {
+		return questItems.get(key);
 	}
 
 	/**

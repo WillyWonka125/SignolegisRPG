@@ -1,0 +1,39 @@
+# Deep template: a gold ingot is hidden in an old mine, guarded by cave spiders; bring it back. Target: a mine site. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 5
+  target:
+    place: site
+    subtype: [mine]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 3 }
+
+name: "The Stolen Ingot"
+description: "Someone took a bar of smelted iron from our forge and hid it in {place.name}, about {place.distance} blocks {place.direction}. Cave spiders have moved in around it."
+quest_items:
+  ingot:
+    material: IRON_INGOT
+    name: "&f{relic.name}"
+    lore: ["&7Stamped with the forge mark of {giver.place}."]
+stages:
+  - description: "Search {place.name} for the ingot"
+    objectives:
+      find: { type: FIND, item: ingot, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something glints behind the old timbers." }
+  - description: "Clear the cave spiders"
+    objectives:
+      spiders: { type: KILL, entity: CAVE_SPIDER, amount: 5 }
+  - description: "Bring the ingot back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: ingot } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A whole bar of iron went missing from my forge. It ended up in {place.name}, {place.distance} blocks {place.direction}, and the spiders have made a nest of it. Find it and bring it here."
+  accept: "Look behind the old timbers. Thieves like hiding things out of sight."
+  in_progress: "Any sign of my iron?"
+  complete: "That's my mark. Good work. Take this pick, it's the best I've made this year."

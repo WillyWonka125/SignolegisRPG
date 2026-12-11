@@ -1,0 +1,23 @@
+# The kitchen ovens are running low on fuel. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 6
+  cooldown: 1d
+  reward_amounts:
+    money: 15
+
+name: "Fuel for the Ovens"
+description: "The bread ovens at {giver.place} have gone cold. {giver.name} needs coal."
+stages:
+  - description: "Bring coal to {giver.name}"
+    objectives:
+      coal: { type: DELIVER, npc: "{giver.npc}", items: [ { material: COAL, amount: 12 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The ovens are cold and the morning bread won't bake itself. Twelve lumps of coal and I'll owe you a loaf."
+  accept: "Lovely. Set it by the back door, and mind the soot."
+  in_progress: "Still waiting on that coal."
+  complete: "Ovens are roaring again. Take a loaf, it's still warm."

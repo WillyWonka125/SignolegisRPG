@@ -25,11 +25,21 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  * @param target The place the quest is about, or null for quests without one.
  * @param rewardAmounts Named amounts, scaled by tier and distance: {reward.&lt;name&gt;}.
  * @param body The quest settings (plain maps and lists), placeholders not yet filled in.
+ * @param creator Who wrote it: template.creator, "claude" or "human" (default human).
  */
 public record QuestTemplate(String id, int weight, List<String> pools, boolean shared, long cooldown, int maxCompletions,
-		TargetSpec target, Map<String, RewardFormula> rewardAmounts, Map<String, Object> body) {
+		TargetSpec target, Map<String, RewardFormula> rewardAmounts, Map<String, Object> body, String creator) {
 
 	public static final String DEFAULT_POOL = "default";
+
+	/** @return true for "deep" templates: ones with a BOSS or FIND objective (offered more often far out). */
+	public boolean deep() {
+		return body.get("stages") instanceof List<?> stages && stages.stream().anyMatch(st -> st instanceof Map<?, ?> m
+				&& m.get("objectives") instanceof Map<?, ?> objs && objs.values().stream().anyMatch(o -> o instanceof Map<?, ?> om
+						&& ("BOSS".equalsIgnoreCase(String.valueOf(om.get("type"))) || "FIND".equalsIgnoreCase(String.valueOf(om.get("type"))))));
+	}
+	/** Allowed values of template.creator. */
+	public static final List<String> CREATORS = List.of("human", "claude");
 
 	/** @throws IllegalArgumentException with the reason, if the template is broken. */
 	static QuestTemplate load(String id, ConfigurationSection yml) {
@@ -54,6 +64,10 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 		int maxCompletions = t.getInt("max_completions", 0);
 		if (cooldown < 0 || maxCompletions < 0) {
 			throw new IllegalArgumentException("cooldown and max_completions can't be negative");
+		}
+		String creator = t.getString("creator", "human").toLowerCase(Locale.ROOT);
+		if (!CREATORS.contains(creator)) {
+			throw new IllegalArgumentException("creator must be Claude or Human, not '" + t.getString("creator") + "'");
 		}
 		TargetSpec target = t.isConfigurationSection("target") ? TargetSpec.load(t.getConfigurationSection("target")) : null;
 
@@ -82,7 +96,7 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 			throw new IllegalArgumentException("put placeholders in quotes, e.g. amount: \"{" + unquoted + "}\" (without quotes YAML reads {...} as a list of settings)");
 		}
 		return new QuestTemplate(id, weight, List.copyOf(pools), t.getBoolean("shared", false), cooldown, maxCompletions, target,
-				Map.copyOf(amounts), body);
+				Map.copyOf(amounts), body, creator);
 	}
 
 	/** @return true if givers with this pool offer it. */

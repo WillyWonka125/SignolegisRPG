@@ -1,0 +1,49 @@
+# Deep template: a warden's horn was taken into a crypt; go in, break the boss, bring the horn back. Target: a crypt.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [crypt]
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 30, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Warden's Horn"
+description: "{boss.name} took the warden's horn down into {place.name}, about {place.distance} blocks {place.direction}. The horn calls the watch, and nobody has heard it since."
+quest_items:
+  horn:
+    material: GOAT_HORN
+    name: "&6Warden's Horn"
+    lore: ["&7Used to call the watch.", "&7The bell-note is still good."]
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: HUSK
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: ZOMBIE
+        abilities: [slam, summon]
+        drop: horn
+  - description: "Bring the horn back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: horn } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The warden's horn was taken into {place.name}, {place.distance} blocks {place.direction}. Something big is down there with it. Will you go?"
+  accept: "Mind the dead. They don't stay down in that place."
+  in_progress: "Is the horn still with you?"
+  complete: "Good. Now the watch can hear again. Wear this, it's a good coat for the cold halls."

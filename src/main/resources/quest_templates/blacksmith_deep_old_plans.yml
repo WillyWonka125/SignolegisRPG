@@ -1,0 +1,53 @@
+# Deep template: a smith's plans are hidden in a ruin, and a husk guards the mould; bring both back. Target: a ruined site. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 5
+  target:
+    place: site
+    subtype: [ruin]
+    ruined: only
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 30, per_100_blocks: 3 }
+
+name: "The Old Smith's Plans"
+description: "The first smith of {giver.place} left his plans and his mould in {place.name}, about {place.distance} blocks {place.direction}. Something dead guards the mould now."
+quest_items:
+  plans:
+    material: PAPER
+    name: "&e{relic.name}"
+    lore: ["&7Drawings of a blade no one makes any more."]
+  mould:
+    material: IRON_NUGGET
+    name: "&7Old Mould"
+    lore: ["&7The mould the blade was cast in."]
+stages:
+  - description: "Search {place.name} for the plans"
+    objectives:
+      find: { type: FIND, item: plans, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A rolled sheet, tucked somewhere dry." }
+  - description: "Defeat {boss.name} and take the mould"
+    objectives:
+      boss:
+        type: BOSS
+        entity: HUSK
+        name: "&6{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: ZOMBIE
+        abilities: [slam, teleport]
+        drop: mould
+  - description: "Bring the plans and the mould back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: plans }, { quest_item: mould } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+dialogue:
+  offer: "Our first smith hid his plans in {place.name}, {place.distance} blocks {place.direction}, and something has been guarding them since. Bring me the plans and the mould, and I will make the blade again."
+  accept: "Be careful in there. The walls are old and they do not forgive mistakes."
+  in_progress: "Did you find the plans?"
+  complete: "The first smith's own drawings. Hold on to them. Take this blade; it's the first one cast from his design in a hundred years."

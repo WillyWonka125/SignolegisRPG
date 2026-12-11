@@ -1,0 +1,31 @@
+# A windmill's sails have been stuttering. Go look, wait by the millrace, report back. See README.txt.
+template:
+  creator: Claude
+  pools: [miller]
+  weight: 6
+  target:
+    place: site
+    subtype: [windmill]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "Watch the Sails at {place.name}"
+description: "The windmill at {place.name}, {place.distance} blocks {place.direction}, has been turning oddly. Check it and wait a while."
+stages:
+  - description: "Get to the windmill at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Stand by the millrace for five minutes"
+    objectives:
+      wait: { type: WAIT, seconds: 300 }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The sails at {place.name} have been stuttering. Go and look, {place.distance} blocks {place.direction}. Stand by the millrace five minutes, then come tell me what you saw."
+  complete: "Five minutes of creaking and you didn't mind it. Good. I'll ask the miller there about the sails."

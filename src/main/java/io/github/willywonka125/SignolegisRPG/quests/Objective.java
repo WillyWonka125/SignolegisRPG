@@ -43,4 +43,12 @@ public interface Objective {
 	default String formatProgress(int progress) {
 		return getRequired() > 1 ? progress + "/" + getRequired() : "";
 	}
+
+	/**
+	 * How much work this objective is, in points (a boss is 8, talking to someone 0.5). The quest's points
+	 * set XP for size "auto" and the strength of GEAR rewards. Default 1.
+	 */
+	default double complexity() {
+		return 1;
+	}
 }

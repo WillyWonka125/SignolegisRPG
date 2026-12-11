@@ -1,0 +1,51 @@
+# Deep template: a few husks drive off the flock, then a blaze guards the fleece it stole. Target: a volcano. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 5
+  target:
+    place: volcano
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 45, per_tier: 15, per_100_blocks: 3 }
+
+name: "The Ash Fleece of {place.name}"
+description: "Burnt husks herded our sheep toward {place.name}, {place.distance} blocks {place.direction}. {boss.name} sheared the best fleece there. {giver.name} wants it back."
+quest_items:
+  fleece:
+    material: WHITE_WOOL
+    name: "&f{relic.name}"
+    lore: ["&7Soft, warm, and scorched at the edges.", "&7Still smells of smoke."]
+stages:
+  - description: "Find the way up {place.name}"
+    objectives:
+      enter: { type: ENTER, place: volcano, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Drive off the husks"
+    objectives:
+      husks: { type: KILL, entity: HUSK, amount: 6 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: BLAZE
+        name: "&c{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: WITHER_SKELETON
+        abilities: [fire, teleport]
+        drop: fleece
+  - description: "Bring the fleece back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: fleece } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Husks came out of {place.name}, {place.distance} blocks {place.direction}, and something up there took the fleece off our best ram. Clear the way and bring it back."
+  accept: "Mind the heat. Those husks are tougher than they look."
+  in_progress: "The fleece, did you find it?"
+  complete: "It's singed, but it's ours. Thank you. Wear this, it'll keep you warm up there."

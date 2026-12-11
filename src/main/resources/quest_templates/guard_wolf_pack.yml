@@ -1,0 +1,30 @@
+# Go to a farmstead that wolves have been raiding, then drive them off. See README.txt.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 6
+  cooldown: 1d
+  target:
+    place: site
+    subtype: [farmstead]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 2 }
+
+name: "Wolves at {place.name}"
+description: "Wolves have been hanging round {place.name}, about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Go to {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Drive off the wolves"
+    objectives:
+      wolves: { type: KILL, entity: WOLF, amount: 6 }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Wolves are coming off the hills and worrying the farm at {place.name}, {place.distance} blocks {place.direction}. Go and thin them out."
+  accept: "Mind the pack. They don't come alone."
+  complete: "Six wolves fewer. The farmer will sleep easier tonight."

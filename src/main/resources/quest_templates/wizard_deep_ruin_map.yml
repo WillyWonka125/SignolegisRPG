@@ -1,0 +1,37 @@
+# Deep template: an old wizard hid a star map in a ruin; find it and bring it back. Target: a ruined site. See README.txt.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 5
+  target:
+    place: site
+    subtype: [ruin]
+    ruined: only
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "The Star Map of {place.name}"
+description: "An old wizard hid a star map in the ruins of {place.name}, about {place.distance} blocks {place.direction}. {giver.name} wants the map to read the sky again."
+quest_items:
+  map:
+    material: FILLED_MAP
+    name: "&b{relic.name}"
+    lore: ["&7A map of the stars, drawn in silver ink.", "&7Some of the stars are marked with crosses."]
+stages:
+  - description: "Search the ruins of {place.name} for the map"
+    objectives:
+      find: { type: FIND, item: map, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something rolled up and sealed in a wall, here." }
+  - description: "Bring the map to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: map } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "An old wizard hid a star map in the ruins of {place.name}, {place.distance} blocks {place.direction}. I need it to read the sky again. Please bring it to me."
+  accept: "Look in the walls and under the broken floors. It will be rolled up tight."
+  in_progress: "Have you found the star map?"
+  complete: "The stars, all in order. Take this tool; the old wizard would have wanted a working hand to hold it."

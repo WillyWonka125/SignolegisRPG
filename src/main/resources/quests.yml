@@ -30,7 +30,7 @@
 #   LOCATION  { type: LOCATION, world: world, x: 0, y: 64, z: 0, radius: 3 }
 #                                     y optional (without it, height doesn't matter)
 #   ENTER     { type: ENTER, place: settlement, id: 123, world: w, x: 410, z: -980, name: "Ashford" }
-#             { type: ENTER, place: dungeon, min_tier: 3 }          (any place; needs SettlementsWorldGen)
+#             { type: ENTER, place: dungeon, min_tier: 3 }          (any place made by the world generator)
 #             place: settlement, dungeon, volcano, site, world_tree or building. One place: copy its
 #             line from /sg quest here while standing in it. Any place: optional subtype (town, inn,
 #             graveyard...), min_tier, world. Counts at once if already inside.

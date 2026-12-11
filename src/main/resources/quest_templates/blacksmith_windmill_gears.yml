@@ -1,0 +1,29 @@
+# Look over a squeaking windmill's gears and report to the smith. Target: a windmill. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 6
+  target:
+    place: site
+    subtype: [windmill]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "Squeaking Windmill"
+description: "The windmill at {place.name}, about {place.distance} blocks {place.direction}, is seizing up. {giver.name} thinks its gears need a smith's eye."
+stages:
+  - description: "Visit the windmill at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Tell the smith what you found"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "That windmill grinds my charcoal, and now it squeaks like a sick cow. Go look at its gears and tell me what's wrong."
+  accept: "Don't climb anything you can't climb back down."
+  complete: "Worn cogs, just as I thought. I'll sort them out. Thank you."

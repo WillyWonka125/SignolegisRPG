@@ -1,0 +1,28 @@
+# Bring back word of a miner lost at a countryside mine, then report back. See README.txt.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 5
+  target:
+    place: site
+    subtype: [mine]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "The Lost Miner of {place.name}"
+description: "A miner went into {place.name}, {place.distance} blocks {place.direction}, and never came back up. {giver.name} wants to know what became of him."
+stages:
+  - description: "Search {place.name}"
+    objectives:
+      search: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Tell {giver.name} what you found"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A miner went into the workings at {place.name} and didn't come up. It's {place.distance} blocks {place.direction}. Go and look, then come back and tell me."
+  complete: "So that's where he ended up. Thank you for finding out."

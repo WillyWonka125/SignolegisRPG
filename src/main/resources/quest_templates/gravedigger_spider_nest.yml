@@ -1,0 +1,22 @@
+# Clear spiders from the churchyard. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 6
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "Spiders in the Plots"
+description: "Spiders have webbed up half the plots around {giver.place}. {giver.name} wants them cleared before the next burial."
+stages:
+  - description: "Destroy eight spiders"
+    objectives:
+      spiders: { type: KILL, entity: SPIDER, amount: 8 }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+  - { type: ITEMS, items: [ { material: STRING, amount: 4 } ] }
+dialogue:
+  offer: "The spiders have strung webs across the plots. Clear out eight of them before I have to dig around the silk."
+  complete: "The plots are clear. I can dig again tomorrow."

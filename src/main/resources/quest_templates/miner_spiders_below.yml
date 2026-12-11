@@ -1,0 +1,25 @@
+# Clear cave spiders from an old shaft. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 7
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "Spiders Below"
+description: "Cave spiders have nested in the old shaft beneath {giver.place}. {giver.name} wants them cleared out."
+stages:
+  - description: "Cull the cave spiders"
+    objectives:
+      spiders: { type: KILL, entity: CAVE_SPIDER, amount: 8 }
+  - description: "Report back"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Cave spiders in the old shaft, a dozen at least. Eight of them dead and the crew can get back to work."
+  accept: "Watch the ceiling, they drop down on you."
+  complete: "The shaft's clear. Good hunting."

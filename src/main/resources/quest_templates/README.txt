@@ -1,4 +1,5 @@
 # Quest templates: one file per template, <template id>.yml (a-z, 0-9 and _ only).
+# Bundled templates the server doesn't have yet: /sg gen install (never overwrites yours).
 # Reload with /sg quest reload. Check them with /sg gen templates (problems are in the console).
 #
 # NPCs with a pool (/sg npcquest pool <name>) offer quests made from the templates in that pool.
@@ -14,6 +15,8 @@
 # quests/README.txt) with {placeholders}, plus a template: section:
 #
 # template:
+#   creator: Human            # who wrote it: Human (default) or Claude. config.yml quests.generated.creators
+#                             # can leave out one kind. Shown in /sg gen templates.
 #   pools: [default]          # which givers offer it (default: [default])
 #   weight: 10                # how often it's picked compared to the pool's other templates
 #   shared: false             # true = one quest for everyone: the first to finish claims it,
@@ -38,6 +41,25 @@
 #   {place.distance} (blocks, rounded) {place.direction} (north, north-east, ...)   - needs a target
 #   {reward.<name>} for each reward amount
 #   {zone.level} the suggested quest level of the zone the target (or giver) is in
+#   {boss.name} a random boss name ("Morvath the Hollow")   {relic.name} a random relic name ("Ember Chalice")
+#   {place.boss_x} {place.boss_y} {place.boss_z}  the boss dais of a dungeon or volcano, else the place's middle
+#                                                (y "surface")                                - needs a target
+#   {place.hide_x} {place.hide_y} {place.hide_z}  a hiding spot (on a loot chest, or a building's hiding spot),
+#                                                else near the place's middle (y "surface")    - needs a target
+#
+# Deep quests: bosses, hidden items, quest items and gear (see priest_deep_ember_chalice.yml and
+# librarian_deep_lost_ledger.yml):
+#   quest_items:              # items made for this quest only; can't be dropped, stored or faked; kept on death,
+#     relic: { material: GOLDEN_APPLE, name: "&6{relic.name}", lore: ["&7..."] }   # removed when the quest ends
+#   { type: BOSS, entity: WITHER_SKELETON, name: "&4{boss.name}", world: "{place.world}", x: "{place.boss_x}",
+#     y: "{place.boss_y}", z: "{place.boss_z}", minions: SKELETON, abilities: [slam, summon, fire, teleport],
+#     drop: relic }           # optional: health (x normal, default 6), damage (default 1.5), radius, arena
+#   { type: FIND, item: relic, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}" }
+#   { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: relic } ] }
+#   { type: GEAR, slot: weapon }   # reward: weapon, armor, tool or any; level = quest level, stronger for harder quests
+#   { type: XP, size: auto }       # XP from how much work the quest is (its complexity)
+# Templates without a BOSS or FIND are "shallow": offered less often, and less again far from 0,0
+# (config.yml quests.generated.shallow_weight).
 #
 # Each generated quest's level (which XP rewards scale with) is that zone level, unless the template sets
 # level: itself. Give XP by size: { type: XP, size: quick } (quick, standard, long or story).

@@ -1,0 +1,53 @@
+# Deep template: a rune and a seal were hidden at the stone circle; a stone warden guards the seal. Find the rune, beat the warden, bring both back. Target: a site (stone circle). See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 5
+  target:
+    place: site
+    subtype: [stone_circle]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "The Oath of {place.name}"
+description: "The oath stones at {place.name}, about {place.distance} blocks {place.direction}, have lost their rune. The seal that keeps it safe is guarded by {boss.name}. {giver.name} wants both returned."
+quest_items:
+  rune:
+    material: AMETHYST_SHARD
+    name: "&d{relic.name} Rune"
+    lore: ["&7A cut stone with an old sign on it."]
+  seal:
+    material: AMETHYST_CLUSTER
+    name: "&5The Warden's Seal"
+    lore: ["&7It hums like the stones at {place.name}."]
+stages:
+  - description: "Search {place.name} for the rune"
+    objectives:
+      find: { type: FIND, item: rune, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "A small stone with a mark, under the circle's edge." }
+  - description: "Defeat {boss.name} and take the seal"
+    objectives:
+      boss:
+        type: BOSS
+        entity: STRAY
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: SKELETON
+        abilities: [slam]
+        drop: seal
+  - description: "Bring the rune and the seal to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: rune }, { quest_item: seal } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: any }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Someone took the rune from the oath stones at {place.name}, {place.distance} blocks {place.direction}. The warden who keeps the seal has gone bad. Find the rune, deal with him, and bring both to me."
+  accept: "The stones will not hold without them. Hurry."
+  in_progress: "Do you have the rune and the seal?"
+  complete: "The rune is back where it belongs, and the stones are quiet again. Take this. You kept your word, and ours."

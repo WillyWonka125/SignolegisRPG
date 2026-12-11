@@ -1,0 +1,23 @@
+# Wolves took sheep from the giver's pen. Kill some, then go back and talk. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [farmer]
+  weight: 7
+  reward_amounts:
+    money: 12
+
+name: "Wolves at the Fence"
+description: "Wolves took two sheep from {giver.name}'s pen. Drive off six of them, then report back."
+stages:
+  - description: "Kill six wolves"
+    objectives:
+      wolves: { type: KILL, entity: WOLF, amount: 6 }
+  - description: "Tell {giver.name} it's done"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Wolves took two of my sheep last night. Six of them off the land and I'd sleep easier. Come back and tell me."
+  complete: "Six wolves, and my sheep are safe. You've earned your supper."

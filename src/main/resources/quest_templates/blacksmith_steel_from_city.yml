@@ -1,0 +1,29 @@
+# Visit a city's armoury for steel, then report back to the smith. Target: a city. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 6
+  target:
+    place: settlement
+    subtype: [city]
+    min_distance: 300
+    max_distance: 2500
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 3 }
+
+name: "Steel from {place.name}"
+description: "{giver.name} wants to know if the armourer in {place.name}, a city about {place.distance} blocks {place.direction}, can spare a load of steel."
+stages:
+  - description: "Visit {place.name} and ask after steel"
+    objectives:
+      visit: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Return and tell the smith the answer"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Good steel is scarce. {place.name} is a city about {place.distance} blocks {place.direction}, and its smiths might spare a load. Go and ask."
+  accept: "Bring me back their answer, whatever it is."
+  complete: "They'll sell? Good news. Thank you for the trip."

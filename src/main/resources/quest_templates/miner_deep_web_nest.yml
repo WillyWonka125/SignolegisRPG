@@ -1,0 +1,49 @@
+# Deep template: a spider mother nests in a crypt and wraps the miners' ore in web; clear her out and bring back the web-bound gem. Target: a crypt. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [crypt]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 30, per_tier: 10, per_100_blocks: 2 }
+
+name: "The Web Mother of {place.name}"
+description: "{boss.name} has webbed up the ore in {place.name}, about {place.distance} blocks {place.direction}. Our best gem is locked in the web, and the spiders keep coming."
+quest_items:
+  gem:
+    material: AMETHYST_SHARD
+    name: "&d{relic.name}"
+    lore: ["&7Pulled from the web, still wrapped in silk."]
+stages:
+  - description: "Cut down the cave spiders in {place.name}"
+    objectives:
+      spiders: { type: KILL, entity: CAVE_SPIDER, amount: 10 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: SPIDER
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: CAVE_SPIDER
+        abilities: [summon, slam]
+        drop: gem
+  - description: "Bring the gem back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: gem } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A spider mother has webbed up the ore in {place.name}, {place.distance} blocks {place.direction}. Our best gem is in there, stuck in silk. Clear her out and bring it back."
+  accept: "Cut the webs as you go. They drop on you from above."
+  in_progress: "Is the gem still in the web?"
+  complete: "You cut her out of the dark. That gem paid for a year of lamps. Here, wear this, it's thick enough for the webs."

@@ -1,0 +1,28 @@
+# Carry bread to a settlement with no baker. See README.txt.
+template:
+  creator: Claude
+  pools: [miller]
+  weight: 7
+  target:
+    place: settlement
+    subtype: [hamlet, village, town]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "Bread for {place.name}"
+description: "{place.name}, a {place.type} about {place.distance} blocks {place.direction}, has had no baker for a week."
+stages:
+  - description: "Carry eight loaves of bread"
+    objectives:
+      bread: { type: COLLECT, items: [ { material: BREAD, amount: 8 } ] }
+  - description: "Take the loaves to {place.name}"
+    objectives:
+      visit: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "There's a {place.type} out {place.direction} with no bread for a week. Take eight loaves to {place.name}, {place.distance} blocks away."
+  complete: "Bread in {place.name} at last. They'll be grateful."

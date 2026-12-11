@@ -173,6 +173,22 @@ public class Progression {
 		return "story".equalsIgnoreCase(size) ? xp : Math.min(xp, levelXp);
 	}
 
+	/**
+	 * @return XP for size "auto": progression.quest_xp.per_point (share of a level) x the quest's complexity,
+	 * at least the "quick" share, capped at one level of XP.
+	 */
+	public long complexityXp(int questLevel, double complexity) {
+		double perPoint = config().getDouble("progression.quest_xp.per_point", 0.05);
+		double share = Math.max(sizeShare("quick"), perPoint * Math.max(0, complexity));
+		long levelXp = xpToNext(questLevel);
+		return Math.min(levelXp, Math.round(levelXp * share));
+	}
+
+	/** @return The XP a boss is worth in total, split between the players who hurt it (progression.boss_xp share of a level). */
+	public long bossXp(int questLevel) {
+		return Math.round(xpToNext(questLevel) * config().getDouble("progression.boss_xp", 0.30));
+	}
+
 	/** @return A fixed amount, capped at one level of XP at the quest's level. */
 	public long cappedXp(int questLevel, long amount) {
 		return Math.min(amount, xpToNext(questLevel));

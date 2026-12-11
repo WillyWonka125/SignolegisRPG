@@ -1,0 +1,21 @@
+# Wolves are killing the estate's sheep. No target: works anywhere. See README.txt.
+template:
+  creator: Claude
+  pools: [steward]
+  weight: 8
+  cooldown: 1d
+  reward_amounts:
+    money: 15
+
+name: "Wolves on the Pasture"
+description: "Wolves have taken sheep from the lord's pasture near {giver.place}. {giver.name} wants eight of them gone."
+stages:
+  - description: "Kill 8 wolves"
+    objectives:
+      wolves: { type: KILL, entity: WOLF, amount: 8 }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Three sheep gone this week and the wolves are bold as brass. Eight of them dead and the pasture is ours again."
+  complete: "No more sheep lost. The lord will hear about this."

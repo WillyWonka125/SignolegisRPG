@@ -1,0 +1,24 @@
+# Leave a field alone for a while, then report back. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [farmer]
+  weight: 5
+  cooldown: 12h
+  reward_amounts:
+    money: 10
+
+name: "Let the Field Rest"
+description: "{giver.name} wants the old field left alone for a few minutes, then looked at again."
+stages:
+  - description: "Leave the field alone for ten minutes"
+    objectives:
+      rest: { type: WAIT, seconds: 600 }
+  - description: "Go back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The north field needs a rest. Leave it alone ten minutes, then come tell me what you saw."
+  complete: "Good. The soil looks tired, but it'll come round."

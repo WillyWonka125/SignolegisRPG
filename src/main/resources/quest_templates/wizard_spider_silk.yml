@@ -1,0 +1,23 @@
+# No target: bring spider string for binding runes.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 8
+  cooldown: 1d
+  reward_amounts:
+    money: 12
+
+name: "Silk for the Runes"
+description: "{giver.name} binds runes with spider silk. The jar is empty again."
+stages:
+  - description: "Bring twelve string"
+    objectives:
+      silk: { type: DELIVER, npc: "{giver.npc}", items: [ { material: STRING, amount: 12 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+  - { type: ITEMS, items: [ { material: AMETHYST_SHARD, amount: 2 } ] }
+dialogue:
+  offer: "Spider silk, twelve strands, and I'll not ask where you found them. The runes won't bind without it."
+  accept: "Spiders in the dark, usually under a cave lip. Watch your step."
+  complete: "Good strands, nice and clean. Take these shards for your trouble."

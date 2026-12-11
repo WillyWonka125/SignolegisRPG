@@ -1,0 +1,23 @@
+# Fish for the mill crew's supper. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [miller]
+  weight: 7
+  reward_amounts:
+    money: 8
+
+name: "Fish for the Millhands"
+description: "{giver.name}'s crew hasn't had a proper supper in days."
+stages:
+  - description: "Bring six cod to {giver.name}"
+    objectives:
+      cod: { type: DELIVER, npc: "{giver.npc}", items: [ { material: COD, amount: 6 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - type: ITEMS
+    items:
+      - { material: BREAD, amount: 4 }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The river's full of cod and my crew is starving. Six cod and they'll stop grumbling."
+  complete: "A fine supper tonight. You've earned a plate of it."

@@ -15,6 +15,7 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 /**
  * A hand-written item from quests.yml: { material: WHEAT, amount: 16, name: "&6...", lore: [...] }.
  * name and lore are optional; if given, only items with exactly that name/lore match.
+ * Or a quest item of the same quest: { quest_item: relic } (see QuestItems; matched by its hidden tag).
  */
 public final class ItemSpec {
 
@@ -22,12 +23,18 @@ public final class ItemSpec {
 	private final int amount;
 	private final String name;        // colored, or null
 	private final List<String> lore;  // colored, or null
+	private final String questTag;    // "<quest id>:<key>" for quest items, else null
 
 	private ItemSpec(Material material, int amount, String name, List<String> lore) {
+		this(material, amount, name, lore, null);
+	}
+
+	private ItemSpec(Material material, int amount, String name, List<String> lore, String questTag) {
 		this.material = material;
 		this.amount = amount;
 		this.name = name;
 		this.lore = lore;
+		this.questTag = questTag;
 	}
 
 	/**
@@ -41,9 +48,25 @@ public final class ItemSpec {
 		}
 		List<ItemSpec> items = new ArrayList<>();
 		for (Map<?, ?> map : maps) {
-			items.add(parse(map));
+			if (map.get("quest_item") != null) {
+				items.add(parseQuestItem(section, map));
+			} else {
+				items.add(parse(map));
+			}
 		}
 		return items;
+	}
+
+	/** { quest_item: relic, amount: 1 }: the quest's id and item names come from QuestRegister. */
+	private static ItemSpec parseQuestItem(ConfigurationSection section, Map<?, ?> map) {
+		String key = map.get("quest_item").toString();
+		String questId = section.getString("quest_id");
+		ConfigurationSection names = section.getConfigurationSection("quest_item_names");
+		if (questId == null || names == null || !names.isString(key)) {
+			throw new IllegalArgumentException("quest_item '" + key + "' isn't in the quest's quest_items");
+		}
+		int amount = map.get("amount") instanceof Number n ? Math.max(1, n.intValue()) : 1;
+		return new ItemSpec(Material.PAPER, amount, names.getString(key), null, QuestItems.tag(questId, key));
 	}
 
 	private static ItemSpec parse(Map<?, ?> map) {
@@ -80,6 +103,9 @@ public final class ItemSpec {
 
 	/** @return true if the item is this material (and has this name/lore, if set). */
 	public boolean matches(ItemStack item) {
+		if (questTag != null) {
+			return questTag.equals(QuestItems.tagOf(item));
+		}
 		if (item == null || item.getType() != material) {
 			return false;
 		}
@@ -130,6 +156,9 @@ public final class ItemSpec {
 	/** @return New item stacks for this spec, split into full stacks (e.g. 100 wheat = 64 + 36). */
 	public List<ItemStack> createStacks() {
 		List<ItemStack> stacks = new ArrayList<>();
+		if (questTag != null) {
+			return stacks; // quest items are only made by QuestItems
+		}
 		int left = amount;
 		int max = Math.max(1, material.getMaxStackSize());
 		while (left > 0) {

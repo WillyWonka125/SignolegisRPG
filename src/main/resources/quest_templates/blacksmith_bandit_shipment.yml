@@ -1,0 +1,32 @@
+# Bandits took a cart of iron: find their camp, clear it, report back. Target: a bandit camp. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 7
+  target:
+    place: site
+    subtype: [bandit_camp]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "Stolen Iron"
+description: "Bandits took a cart of pig iron from {giver.name}. The trail leads to the camp at {place.name}, about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Find the bandit camp at {place.name}"
+    objectives:
+      find: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Cut down the bandits"
+    objectives:
+      bandits: { type: KILL, entity: PILLAGER, amount: 6 }
+  - description: "Tell the smith the iron is safe"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Bandits took my iron cart. I'd guess six of them, and the trail leads to {place.name}, {place.distance} blocks {place.direction}."
+  accept: "Mind their crossbows."
+  complete: "My iron's back and the road's a little safer. Well done."

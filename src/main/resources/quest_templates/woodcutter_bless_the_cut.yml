@@ -1,0 +1,25 @@
+# Visit a shrine before the season's first cut. A single visit. See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 6
+  target:
+    place: site
+    subtype: [shrine, stone_circle]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "A Blessing for the Cut"
+description: "{giver.name} wants a blessing said at the old shrine of {place.name}, about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Go to {place.name}"
+    objectives:
+      shrine: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Before the first cut of the season I always ask the blessing at {place.name}. It's {place.distance} blocks {place.direction}. Would you go in my stead?"
+  complete: "Thank you. The trees will forgive us a little more easily this year."

@@ -1,0 +1,21 @@
+# The estate's barns need timber. No target: works anywhere. See README.txt.
+template:
+  creator: Claude
+  pools: [steward]
+  weight: 8
+  cooldown: 12h
+  reward_amounts:
+    money: 12
+
+name: "Barn Repairs"
+description: "The lord's barn roof has come down in a storm. {giver.name} needs sixteen oak planks to patch it before the rains."
+stages:
+  - description: "Bring 16 oak planks to {giver.name}"
+    objectives:
+      timber: { type: DELIVER, npc: "{giver.npc}", items: [ { material: OAK_PLANKS, amount: 16 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The storm took half the barn roof. Sixteen oak planks and we'll have it patched before the rain comes in."
+  complete: "That's the roof sorted. The cattle thank you."

@@ -1,5 +1,6 @@
-# No target: works in any world, with or without SettlementsWorldGen. See README.txt.
+# No target: works in any world, generated or not. See README.txt.
 template:
+  creator: Claude
   pools: [default]
   weight: 5
   cooldown: 12h

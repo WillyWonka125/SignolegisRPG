@@ -1,0 +1,29 @@
+# Serve a summons on a village reeve and report back. See README.txt.
+template:
+  creator: Claude
+  pools: [steward]
+  weight: 7
+  cooldown: 1d
+  target:
+    place: settlement
+    subtype: [village, hamlet]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 18, per_100_blocks: 3 }
+
+name: "Summons for {place.name}"
+description: "The lord's bailiff wants a summons delivered to the reeve of {place.name}, a {place.type} about {place.distance} blocks {place.direction}, and the answer brought back."
+stages:
+  - description: "Deliver the summons in {place.name}"
+    objectives:
+      arrive: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The reeve in {place.name} owes the estate three seasons of dues. Take this summons to him, {place.distance} blocks {place.direction}, and bring me back his reply."
+  complete: "The reeve has answered, and he's paying. You've done the estate a service."

@@ -1,0 +1,21 @@
+# Silverfish are eating the shaft's stonework. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 5
+  cooldown: 12h
+  reward_amounts:
+    money: 10
+
+name: "Silverfish in the Stone"
+description: "Silverfish are chewing through the stonework of the lower shaft around {giver.place}."
+stages:
+  - description: "Kill silverfish in the lower shaft"
+    objectives:
+      silverfish: { type: KILL, entity: SILVERFISH, amount: 8 }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Silverfish are chewing through our stonework. Eight of them and the shaft will hold."
+  complete: "The shaft's holding. Thank you."

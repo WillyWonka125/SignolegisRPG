@@ -31,15 +31,23 @@ quests:
     refresh_hour: 6
     # Multiplies every generated quest's reward amounts (template.reward_amounts).
     reward_multiplier: 1.0
+    # Only use templates by these creators (template.creator: Claude or Human). Empty = all.
+    # Example: [human] leaves out the templates Claude wrote.
+    creators: []
+    # Shallow templates (no boss or hidden item) are offered less often, and less again further from 0,0:
+    # their weight is x near at 0,0, sliding to x far at far_distance blocks and beyond.
+    shallow_weight:
+      near: 0.6
+      far: 0.15
+      far_distance: 20000
 
-# SettlementsWorldGen (swg) integration: quests that use generated towns, dungeons, volcanoes,
-# countryside sites and world trees. Needs SettlementsWorldGen 0.10.0 or newer; without it,
-# these settings do nothing and hand-written quests work as usual.
+# Quests in generated places (swg): towns, dungeons, volcanoes, countryside sites and world trees
+# made by the built-in world generator (its own settings are in worldgen.yml).
 swg:
   # Turn the whole integration on or off.
   enabled: true
   # Worlds that get generated quests. Leave empty ([]) for every world that uses the
-  # SettlementsWorldGen generator. Example: [lordsventure, newworld]
+  # SignolegisRPG world generator. Example: [lordsventure, newworld]
   worlds: []
   # Quest givers created at towns and countryside sites (never ruins) the first time a player is
   # there, at the spots where townspeople work. Each offers generated quests from its job's pool
@@ -128,3 +136,14 @@ progression:
     standard: 0.25
     long: 0.75
     story: 1.5
+    # size: auto = this share of a level per complexity point (a boss is 8 points, entering a place 2,
+    # each 400 blocks of travel 1, talking 0.5; see docs). At least "quick", at most one level.
+    per_point: 0.05
+  # A quest boss is worth this share of a level's XP (at the quest's level), split by damage dealt.
+  boss_xp: 0.30
+
+# Quest bosses (BOSS objectives). Health and damage are x (1 + level_scale x (quest level - 1)).
+bosses:
+  # Seconds the quest holder may stay outside the arena before the fight resets.
+  arena_timeout: 30
+  level_scale: 0.05

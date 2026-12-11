@@ -45,7 +45,7 @@ public class GiversCommand {
 			return;
 		}
 		if (!givers.isEnabled()) {
-			player.sendMessage(ChatColor.RED + "Quest givers at generated places are off (swg.givers.enabled, or no SettlementsWorldGen: "
+			player.sendMessage(ChatColor.RED + "Quest givers at generated places are off (swg.givers.enabled, or no generated places: "
 					+ si.getPlaces().describe() + ").");
 			return;
 		}

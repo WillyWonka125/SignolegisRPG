@@ -1,0 +1,25 @@
+# Phantoms circling the watch tower at night. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 5
+  cooldown: 1d
+  reward_amounts:
+    money: 14
+
+name: "Phantoms over the Watch"
+description: "Phantoms circle the watch tower at night and keep the men awake. {giver.name} wants them driven off."
+stages:
+  - description: "Drive off four phantoms"
+    objectives:
+      phantoms: { type: KILL, entity: PHANTOM, amount: 4 }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Phantoms keep circling the watch tower after dark and waking the men. Drive off four of them and come tell me."
+  accept: "Don't sleep on the roof tonight. That's how they get you."
+  complete: "Four fewer over the tower. The men can sleep now, when they're off duty."

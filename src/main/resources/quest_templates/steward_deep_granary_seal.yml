@@ -1,0 +1,36 @@
+# Deep template: a granary seal was hidden at a windmill or farmstead; find it and bring it back. Target: a windmill or farmstead.
+template:
+  creator: Claude
+  pools: [steward]
+  weight: 5
+  target:
+    place: site
+    subtype: [windmill, farmstead]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 3 }
+
+name: "The Granary Seal"
+description: "The granary seal went missing from {place.name}, about {place.distance} blocks {place.direction}. Without it nobody can sell grain. {giver.name} wants it found."
+quest_items:
+  granary_seal:
+    material: HONEYCOMB
+    name: "&6Granary Seal"
+    lore: ["&7A wax seal, pressed with the parish mark.", "&7Someone hid it well."]
+stages:
+  - description: "Search {place.name} for the seal"
+    objectives:
+      find: { type: FIND, item: granary_seal, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Look where the grain is counted." }
+  - description: "Bring the seal to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: granary_seal } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The granary seal was taken from {place.name}, {place.distance} blocks {place.direction}. Find it and I'll make sure the parish thanks you."
+  accept: "Check the sacks, the bins, and the corners by the mill."
+  in_progress: "Any sign of the seal?"
+  complete: "Pressed and whole again. The grain can move at last. Take this, you'll need it on the road."

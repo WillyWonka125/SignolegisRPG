@@ -1,0 +1,21 @@
+# No target: silverfish are eating the spellbooks.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 6
+  cooldown: 12h
+  reward_amounts:
+    money: 12
+
+name: "Silverfish in the Study"
+description: "Silverfish are chewing through {giver.name}'s spellbooks. Twelve of them need to go."
+stages:
+  - description: "Put down twelve silverfish"
+    objectives:
+      silverfish: { type: KILL, entity: SILVERFISH, amount: 12 }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The little grey things have eaten a whole chapter on frost. Twelve, and I'll call the study clean."
+  complete: "Clean as a new page. I owe you a favour, and I'll pay it when I can."

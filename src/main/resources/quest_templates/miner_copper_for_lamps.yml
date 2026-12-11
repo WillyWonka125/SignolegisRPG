@@ -1,0 +1,21 @@
+# Bring raw copper for the shaft lamps. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 8
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "Copper for the Lamps"
+description: "{giver.name} is short of copper for the shaft lamps and wants a dozen raw pieces brought in."
+stages:
+  - description: "Bring twelve raw copper to {giver.name}"
+    objectives:
+      deliver: { type: DELIVER, npc: "{giver.npc}", items: [ { material: RAW_COPPER, amount: 12 } ] }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The lamps in the lower shaft are running dark. Twelve raw copper would light them again."
+  complete: "Bright as day down there now. Thank you."

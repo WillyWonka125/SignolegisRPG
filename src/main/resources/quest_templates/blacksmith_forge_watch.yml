@@ -1,0 +1,25 @@
+# Stand watch over a cooling ingot, then check it with the smith. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 6
+  cooldown: 1d
+  reward_amounts:
+    money: 10
+
+name: "Banked Fire"
+description: "A fresh ingot has to cool slowly or it will crack. {giver.name} needs someone to watch the forge."
+stages:
+  - description: "Keep watch over the forge"
+    objectives:
+      watch: { type: WAIT, seconds: 600, description: "Keep watch over the forge" }
+  - description: "Check the ingot with the smith"
+    objectives:
+      check: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "I've a fresh ingot that must cool slow or it'll crack. Stand by the forge for ten minutes and mind the fire."
+  accept: "Stay close. Don't let the fire go out."
+  complete: "Still whole. Good work, friend."

@@ -1,0 +1,21 @@
+# Creepers blowing up the saplings. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 6
+  cooldown: 12h
+  reward_amounts:
+    money: 12
+
+name: "Creeper Trouble"
+description: "Creepers keep blowing up the young trees near {giver.place}. {giver.name} wants six of them gone."
+stages:
+  - description: "Kill six creepers"
+    objectives:
+      creepers: { type: KILL, entity: CREEPER, amount: 6 }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Every time I plant a sapling, a creeper comes along and blows it to bits. Six of them, please."
+  complete: "No more craters in my nursery. Thank you."

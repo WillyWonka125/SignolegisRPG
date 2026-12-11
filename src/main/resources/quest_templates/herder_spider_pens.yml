@@ -1,0 +1,21 @@
+# Spiders in the sheep pens. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 5
+  cooldown: 12h
+  reward_amounts:
+    money: 12
+
+name: "Spiders in the Pens"
+description: "Spiders have crept into the sheep pens around {giver.place}. {giver.name} wants them cleared out."
+stages:
+  - description: "Kill ten spiders"
+    objectives:
+      spiders: { type: KILL, entity: SPIDER, amount: 10 }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Spiders in the pens again, and the lambs won't stop screaming. Ten of them, please."
+  complete: "The lambs can sleep now. Thank you."

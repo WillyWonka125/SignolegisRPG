@@ -1,0 +1,27 @@
+# Be the first to reach a deep crypt: a shared bounty. See README.txt.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 5
+  shared: true
+  target:
+    place: dungeon
+    subtype: [DEEP]
+    min_tier: 2
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 30, per_tier: 15, per_100_blocks: 2 }
+
+name: "The Deep Dead of {place.name}"
+description: "A tier {place.tier} crypt lies {place.distance} blocks {place.direction}, deep under the stone. The first to get down there collects the bounty."
+stages:
+  - description: "Get down into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Something was buried deep, {place.distance} blocks {place.direction}, and the family wants it dug up. Whoever gets down there first is paid."
+  complete: "You got down first. The bounty is yours, and may the ones down there rest easy."

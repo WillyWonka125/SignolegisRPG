@@ -1,0 +1,28 @@
+# A tax chest was carried into a dungeon. Go in and report back. See README.txt.
+template:
+  creator: Claude
+  pools: [steward]
+  weight: 5
+  cooldown: 1d
+  target:
+    place: dungeon
+    min_distance: 100
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_tier: 10, per_100_blocks: 2 }
+
+name: "The Tax Chest in {place.name}"
+description: "A tax collector never came back from the crypt at {place.name}, a tier {place.tier} dungeon about {place.distance} blocks {place.direction}, and the chest went with him."
+stages:
+  - description: "Go into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The collector went into {place.name} with the summer's tax chest and didn't come out. It's {place.distance} blocks {place.direction}. Go in and find out what happened to him."
+  complete: "You found the chest, or what's left of it. The estate's accounts are saved."

@@ -1,0 +1,48 @@
+# Deep template: the guards of a volcano keep a map of its tunnels; kill them, beat their chief, bring the atlas back. Target: a volcano. See README.txt.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 5
+  target:
+    place: volcano
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 40, per_tier: 15, per_100_blocks: 3 }
+
+name: "The Ash Atlas of {place.name}"
+description: "{boss.name} and its fire-hounds have taken the old atlas of {place.name}, about {place.distance} blocks {place.direction}. {giver.name} wants the map back."
+quest_items:
+  atlas:
+    material: MAP
+    name: "&6{relic.name}"
+    lore: ["&7A map of tunnels, drawn in ink.", "&7Warm to the touch."]
+stages:
+  - description: "Cut down the fire-hounds in {place.name}"
+    objectives:
+      hounds: { type: KILL, entity: BLAZE, amount: 6 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: BLAZE
+        name: "&c{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: BLAZE
+        abilities: [fire, teleport]
+        drop: atlas
+  - description: "Bring the atlas back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: atlas } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{boss.name} took our atlas of {place.name}'s tunnels, {place.distance} blocks {place.direction}. Its blazing guards won't let anyone near. Can you clear the way?"
+  accept: "Be careful of the heat. Bring the atlas back and we will talk about payment."
+  in_progress: "Still fighting the fire-hounds?"
+  complete: "The atlas, warm and whole. Take this blade. It has been in the furnace too, and it was made for this."

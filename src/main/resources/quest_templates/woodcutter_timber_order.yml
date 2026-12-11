@@ -1,0 +1,25 @@
+# Deliver logs to the giver. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 8
+  cooldown: 1d
+  reward_amounts:
+    money: 15
+
+name: "Timber Order"
+description: "{giver.name} is short of logs for a new order and needs sixteen oak logs."
+stages:
+  - description: "Bring 16 oak logs to {giver.name}"
+    objectives:
+      logs: { type: DELIVER, npc: "{giver.npc}", items: [ { material: OAK_LOG, amount: 16 } ] }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+  - type: ITEMS
+    items:
+      - { material: OAK_SAPLING, amount: 4 }
+dialogue:
+  offer: "The mason wants sixteen oak logs by the week's end, and I've only got eight left standing. Can you help?"
+  accept: "Oak, not birch. The mason is particular."
+  complete: "Good, straight logs. The mason will be glad of these."

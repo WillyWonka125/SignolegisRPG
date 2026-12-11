@@ -1,0 +1,37 @@
+# Deep template: a tally stick is hidden in a ruin; find it and bring it back. Target: a ruined site. See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 5
+  target:
+    place: site
+    subtype: [ruin]
+    ruined: only
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 3 }
+
+name: "The Tally Stick of {place.name}"
+description: "My grandfather kept his cut counts on a tally stick, and he hid it in the ruins at {place.name}, {place.distance} blocks {place.direction}. {giver.name} wants it back."
+quest_items:
+  stick:
+    material: STICK
+    name: "&6{relic.name}"
+    lore: ["&7Notches cut down one side, one for every tree."]
+stages:
+  - description: "Search {place.name} for the tally stick"
+    objectives:
+      find: { type: FIND, item: stick, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something carved, tucked behind a broken wall." }
+  - description: "Bring the tally stick to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: stick } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "My grandfather hid his tally stick in the ruins at {place.name}, {place.distance} blocks {place.direction}. Look behind the broken walls. Bring it to me."
+  accept: "It's old and easy to miss. Look carefully."
+  in_progress: "Did you find the stick?"
+  complete: "Every cut he ever made, right here. Thank you. Take this, it's a good tool for the trade."

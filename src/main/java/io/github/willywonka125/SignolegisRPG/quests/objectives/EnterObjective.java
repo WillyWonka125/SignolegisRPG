@@ -11,7 +11,7 @@ import io.github.willywonka125.SignolegisRPG.quests.Objective;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /**
- * ENTER: go into a generated place (needs SettlementsWorldGen; counted: once reached, it stays done).
+ * ENTER: go into a generated place (from the world generator; counted: once reached, it stays done).
  * Counts straight away if the player is already there when the stage starts.
  * <pre>
  * One place (copy the line from /sg quest here, or use the editor):
@@ -145,5 +145,11 @@ public class EnterObjective implements Objective {
 	@Override
 	public String getDescription() {
 		return description;
+	}
+
+	/** Getting there (distance is counted separately, as the quest's travel). */
+	@Override
+	public double complexity() {
+		return 2;
 	}
 }

@@ -1,0 +1,29 @@
+# Gather wool, then take it to a market town or village. See README.txt.
+template:
+  creator: Claude
+  pools: [herder]
+  weight: 6
+  target:
+    place: settlement
+    subtype: [village, town]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "Wool to Market"
+description: "{giver.name} wants wool taken to the market at {place.name}, about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Gather 8 white wool"
+    objectives:
+      wool: { type: COLLECT, items: [ { material: WHITE_WOOL, amount: 8 } ] }
+  - description: "Take the wool to {place.name}"
+    objectives:
+      market: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The buyers at {place.name} pay the best price for wool, {place.distance} blocks {place.direction}. Bring eight fleeces and I'll make it worth your walk."
+  accept: "Off you go, then. Keep the wool dry."
+  complete: "Eight fleeces sold, and they paid well. Thank you."

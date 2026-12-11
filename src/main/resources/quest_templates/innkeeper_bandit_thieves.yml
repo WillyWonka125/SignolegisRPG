@@ -1,0 +1,31 @@
+# Bandits keep stealing from the inn's supply carts. Go and drive them off. See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 5
+  cooldown: 1d
+  target:
+    place: site
+    subtype: [bandit_camp]
+    min_distance: 150
+    max_distance: 1400
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 4 }
+
+name: "Thieves at {place.name}"
+description: "Bandits at {place.name}, about {place.distance} blocks {place.direction}, have been raiding {giver.name}'s supply carts."
+stages:
+  - description: "Get to the bandit camp at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Drive off five of the thieves"
+    objectives:
+      thieves: { type: KILL, entity: VINDICATOR, amount: 5 }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Bandits at {place.name} took two of my carts last week. Go {place.direction}, about {place.distance} blocks, and send five of them packing."
+  accept: "Take a sword. They won't be polite about it."
+  in_progress: "My carts are still short, I'm afraid."
+  complete: "No more carts lost. The whole valley owes you a drink."

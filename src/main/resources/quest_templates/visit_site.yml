@@ -1,5 +1,6 @@
 # Visit a countryside site (inn, farmstead, wizard tower, graveyard...). See README.txt.
 template:
+  creator: Claude
   pools: [default]
   weight: 8
   target:
@@ -20,3 +21,4 @@ rewards:
   - { type: MONEY, amount: "{reward.money}" }
 dialogue:
   offer: "Could you look in on {place.name}? It's about {place.distance} blocks {place.direction}."
+  complete: "Back from {place.name} already? Thank you for looking in."

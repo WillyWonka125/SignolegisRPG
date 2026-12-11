@@ -1,0 +1,30 @@
+# Look into a ruin where someone may be squatting, then report back. See README.txt.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 5
+  cooldown: 1d
+  target:
+    place: site
+    subtype: [ruin]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 12, per_100_blocks: 2 }
+
+name: "Squatters in {place.name}"
+description: "Smoke has been seen over the ruin at {place.name}, about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Go to {place.name} and look around"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "There's been smoke over the ruin at {place.name}, {place.distance} blocks {place.direction}. Go and see who's squatting in it, then come tell me."
+  accept: "Just look first. Don't start anything."
+  complete: "Only vagrants? Good. We'll move them along."

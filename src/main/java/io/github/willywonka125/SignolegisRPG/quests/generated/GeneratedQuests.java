@@ -37,6 +37,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.world.WorldLoadEvent;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.integration.places.AnchorRef;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceKind;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
 import io.github.willywonka125.SignolegisRPG.integration.places.Places;
@@ -73,8 +74,6 @@ public class GeneratedQuests implements Listener {
 	private static final String GENERATED_FOLDER = "generated";
 	private static final String STATE_FILE = "_state.yml";
 	private static final String JAR_TEMPLATES = "quest_templates/";
-	private static final String[] DEFAULT_TEMPLATES = { "README.txt", "scout_town.yml", "delve_dungeon.yml", "visit_site.yml",
-			"cull_monsters.yml" };
 	/** A giver whose pool had nothing to offer tries again after this long (not on every click). */
 	private static final long RETRY_EMPTY_MS = 10 * 60 * 1000L;
 	private static final long REFRESH_CHECK_TICKS = 20L * 60;
@@ -184,6 +183,7 @@ public class GeneratedQuests implements Listener {
 		java.util.Arrays.sort(files);
 		boolean vault = hasVault();
 		boolean moneyLeftOut = false;
+		int skippedByCreator = 0;
 		for (File f : files) {
 			String id = f.getName().substring(0, f.getName().length() - 4);
 			String where = "Quest template (templates/" + f.getName() + "): ";
@@ -193,6 +193,11 @@ public class GeneratedQuests implements Listener {
 			}
 			try {
 				QuestTemplate t = QuestTemplate.load(id, YamlConfiguration.loadConfiguration(f));
+				List<String> creators = si.getConfig().getStringList("quests.generated.creators");
+				if (!creators.isEmpty() && creators.stream().noneMatch(c -> c.equalsIgnoreCase(t.creator()))) {
+					skippedByCreator++;
+					continue;
+				}
 				List<String> problems = validate(t);
 				if (!problems.isEmpty()) {
 					logger.warning(where + "skipped: " + String.join("; ", problems));
@@ -207,22 +212,62 @@ public class GeneratedQuests implements Listener {
 		if (moneyLeftOut) {
 			logger.info("Vault isn't installed: MONEY rewards in generated quests are left out until it is.");
 		}
-		logger.info("Loaded " + templates.size() + " quest template(s).");
+		logger.info("Loaded " + templates.size() + " quest template(s)."
+				+ (skippedByCreator > 0 ? " " + skippedByCreator + " left out by quests.generated.creators." : ""));
 		return templates.size();
 	}
 
 	private void copyDefaultTemplates() {
 		templateFolder.mkdirs();
-		for (String name : DEFAULT_TEMPLATES) {
+		int copied = installBundledTemplates();
+		logger.info("Created quests/templates with " + copied + " bundled quest templates.");
+	}
+
+	/** @return The file names of the templates (and README.txt) bundled in the plugin jar. */
+	private List<String> bundledTemplateNames() {
+		List<String> names = new ArrayList<>();
+		try {
+			File jar = new File(GeneratedQuests.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+			try (java.util.jar.JarFile jf = new java.util.jar.JarFile(jar)) {
+				jf.stream().map(java.util.jar.JarEntry::getName)
+						.filter(n -> n.startsWith(JAR_TEMPLATES) && n.length() > JAR_TEMPLATES.length() && !n.endsWith("/"))
+						.map(n -> n.substring(JAR_TEMPLATES.length()))
+						.filter(n -> !n.contains("/"))
+						.forEach(names::add);
+			}
+		} catch (IOException | java.net.URISyntaxException | RuntimeException ex) {
+			logger.log(Level.WARNING, "Could not list the bundled quest templates", ex);
+		}
+		java.util.Collections.sort(names);
+		return names;
+	}
+
+	/**
+	 * Copies the bundled templates the templates folder doesn't have yet. Never overwrites a template, but a
+	 * bundled one you deleted comes back (only on first start and /sg gen install). README.txt is always refreshed.
+	 * @return How many files were copied.
+	 */
+	public int installBundledTemplates() {
+		templateFolder.mkdirs();
+		int copied = 0;
+		for (String name : bundledTemplateNames()) {
+			File target = new File(templateFolder, name);
+			boolean readme = name.equals("README.txt");
+			if (target.exists() && !readme) {
+				continue;
+			}
 			try (InputStream in = si.getResource(JAR_TEMPLATES + name)) {
 				if (in != null) {
-					Files.copy(in, new File(templateFolder, name).toPath());
+					Files.copy(in, target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+					if (!readme) {
+						copied++;
+					}
 				}
 			} catch (IOException ex) {
-				logger.log(Level.WARNING, "Could not copy the example quest template " + name, ex);
+				logger.log(Level.WARNING, "Could not copy the bundled quest template " + name, ex);
 			}
 		}
-		logger.info("Created quests/templates with example quest templates.");
+		return copied;
 	}
 
 	/** Fills a template with example values and checks the quest it makes loads. @return The problems (empty = fine). */
@@ -239,6 +284,15 @@ public class GeneratedQuests implements Listener {
 		}
 		t.rewardAmounts().keySet().forEach(name -> values.put("reward." + name, 10));
 		values.put("zone.level", 1);
+		putNames(values);
+		if (t.target() != null) {
+			values.put("place.boss_x", 0);
+			values.put("place.boss_y", 64);
+			values.put("place.boss_z", 500);
+			values.put("place.hide_x", 2);
+			values.put("place.hide_y", 64);
+			values.put("place.hide_z", 502);
+		}
 		@SuppressWarnings("unchecked")
 		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(t.body(), values);
 		List<String> problems = new ArrayList<>();
@@ -411,7 +465,7 @@ public class GeneratedQuests implements Listener {
 		for (int pass = 0; pass < 2 && ids.size() < wanted; pass++) {
 			List<QuestTemplate> left = new ArrayList<>(pass == 0 ? pool : pool.stream().filter(t -> t.target() != null).toList());
 			while (ids.size() < wanted && !left.isEmpty()) {
-				QuestTemplate t = pickWeighted(left);
+				QuestTemplate t = pickWeighted(left, giver.location());
 				left.remove(t);
 				List<String> why = new ArrayList<>();
 				Quest quest = generate(t, giver, usedTargets, why);
@@ -426,16 +480,70 @@ public class GeneratedQuests implements Listener {
 		return new Offers(ids, System.currentTimeMillis());
 	}
 
-	private QuestTemplate pickWeighted(List<QuestTemplate> list) {
-		int total = list.stream().mapToInt(QuestTemplate::weight).sum();
-		int roll = random.nextInt(total);
-		for (QuestTemplate t : list) {
-			roll -= t.weight();
+	/**
+	 * Weighted pick. Shallow templates (no BOSS or FIND) count less, and less again further from 0,0:
+	 * quests.generated.shallow_weight.near (at 0,0) down to .far (at .far_distance blocks and beyond).
+	 */
+	private QuestTemplate pickWeighted(List<QuestTemplate> list, Location at) {
+		double distance = at == null ? 0 : Math.hypot(at.getX(), at.getZ());
+		double near = si.getConfig().getDouble("quests.generated.shallow_weight.near", 0.6);
+		double far = si.getConfig().getDouble("quests.generated.shallow_weight.far", 0.15);
+		double farDistance = Math.max(1, si.getConfig().getDouble("quests.generated.shallow_weight.far_distance", 20000));
+		double shallow = near + (far - near) * Math.min(1, distance / farDistance);
+		double[] weights = new double[list.size()];
+		double total = 0;
+		for (int i = 0; i < list.size(); i++) {
+			QuestTemplate t = list.get(i);
+			weights[i] = t.weight() * (t.deep() ? 1 : Math.max(0.01, shallow));
+			total += weights[i];
+		}
+		double roll = random.nextDouble() * total;
+		for (int i = 0; i < list.size(); i++) {
+			roll -= weights[i];
 			if (roll < 0) {
-				return t;
+				return list.get(i);
 			}
 		}
 		return list.get(list.size() - 1);
+	}
+
+	private void putNames(Map<String, Object> values) {
+		values.put("boss.name", NameGen.boss(random));
+		values.put("relic.name", NameGen.relic(random));
+	}
+
+	/**
+	 * Fills {place.boss_*} and {place.hide_*} if the template uses them: the boss dais / a hiding spot when the
+	 * place has one, else its middle on the surface (y "surface", worked out when the player gets there).
+	 */
+	private void putSpots(QuestTemplate t, Map<String, Object> values, PlaceRef target) {
+		String text = String.valueOf(t.body());
+		if (text.contains("place.boss_")) {
+			List<AnchorRef> bosses = si.getPlaces().spotsOf(target, "BOSS_SPAWN");
+			if (!bosses.isEmpty()) {
+				AnchorRef a = bosses.get(0);
+				values.put("place.boss_x", a.x());
+				values.put("place.boss_y", a.y());
+				values.put("place.boss_z", a.z());
+			} else {
+				values.put("place.boss_x", target.x());
+				values.put("place.boss_y", "surface");
+				values.put("place.boss_z", target.z());
+			}
+		}
+		if (text.contains("place.hide_")) {
+			List<AnchorRef> spots = si.getPlaces().spotsOf(target, "HIDING_SPOT");
+			if (!spots.isEmpty()) {
+				AnchorRef a = spots.get(random.nextInt(spots.size()));
+				values.put("place.hide_x", a.x());
+				values.put("place.hide_y", a.y());
+				values.put("place.hide_z", a.z());
+			} else {
+				values.put("place.hide_x", target.x() + random.nextInt(17) - 8);
+				values.put("place.hide_y", "surface");
+				values.put("place.hide_z", target.z() + random.nextInt(17) - 8);
+			}
+		}
 	}
 
 	/**
@@ -509,7 +617,9 @@ public class GeneratedQuests implements Listener {
 			target = candidates.get(random.nextInt(candidates.size()));
 			distance = target.distance(gx, gz);
 			putPlace(values, target, distance, direction(target.x() - gx, target.z() - gz));
+			putSpots(t, values, target);
 		}
+		putNames(values);
 		int tier = target != null ? target.tier() : 0;
 		// The quest's level: the zone its target is in (or the giver's, without a target).
 		int zoneLevel = target != null ? si.getProgression().zoneAt(target.x(), target.z()).questLevel()
@@ -523,6 +633,7 @@ public class GeneratedQuests implements Listener {
 		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(t.body(), values);
 		prepareBody(body);
 		body.putIfAbsent("level", zoneLevel);
+		body.put("travel", (int) Math.round(distance)); // counts toward the quest's complexity
 		String id = QuestRegister.GENERATED_PREFIX + t.id() + "_" + (++counter);
 		GeneratedInfo info = new GeneratedInfo(t.id(), giver.key(), giver.npcId(), System.currentTimeMillis(), world.getName(),
 				world.getUID().toString(), world.getSeed(), t.shared(), target != null ? target.key() : null);

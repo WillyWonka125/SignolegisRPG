@@ -1,0 +1,21 @@
+# Collect bones for the charnel house, then report back. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 6
+  cooldown: 1d
+
+name: "Bones for the Charnel House"
+description: "The charnel house under the chapel is running out of room. {giver.name} needs bones moved in from the old pits."
+stages:
+  - description: "Gather twelve bones"
+    objectives:
+      bones: { type: COLLECT, items: [ { material: BONE, amount: 12 } ] }
+  - description: "Tell {giver.name} the bones are gathered"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+dialogue:
+  offer: "The charnel house is full to the rafters. Gather twelve bones for me, and then come back so I know you have them."
+  complete: "That makes room for the next few. Thank you."

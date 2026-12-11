@@ -199,6 +199,15 @@ public class QuestWaypoints implements Listener {
 			double y = loc.getY() != null ? loc.getY() : player.getLocation().getY();
 			return w == null ? null : new Location(w, loc.getX(), y, loc.getZ());
 		}
+		if (obj instanceof io.github.willywonka125.SignolegisRPG.quests.objectives.BossObjective boss) {
+			World w = Bukkit.getWorld(boss.getWorld());
+			return w == null ? null : new Location(w, boss.getX(), player.getLocation().getY(), boss.getZ());
+		}
+		if (obj instanceof io.github.willywonka125.SignolegisRPG.quests.objectives.FindObjective find) {
+			World w = Bukkit.getWorld(find.getWorld());
+			double y = find.getY() != null ? find.getY() : player.getLocation().getY();
+			return w == null ? null : new Location(w, find.getX(), y, find.getZ());
+		}
 		if (obj instanceof TalkObjective talk) {
 			return npcLocation(talk.getNpcId());
 		}

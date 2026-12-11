@@ -1,0 +1,36 @@
+# Deep template: a lantern was left hidden at an old inn or cottage; find it and bring it back. Target: a site (inn or cottage). See README.txt.
+template:
+  creator: Claude
+  pools: [innkeeper]
+  weight: 5
+  target:
+    place: site
+    subtype: [inn, cottage]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 3 }
+
+name: "The Lantern of {place.name}"
+description: "An old lantern was hidden at {place.name}, about {place.distance} blocks {place.direction}, by a traveller who never came back for it. {giver.name} wants it home."
+quest_items:
+  lantern:
+    material: LANTERN
+    name: "&e{relic.name}"
+    lore: ["&7A brass lantern with the inn's mark on the side."]
+stages:
+  - description: "Search {place.name} for the lantern"
+    objectives:
+      find: { type: FIND, item: lantern, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something glints under a loose board." }
+  - description: "Bring the lantern to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: lantern } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A traveller left our old lantern at {place.name}, {place.distance} blocks {place.direction}, and never came back for it. Find it and bring it here."
+  accept: "Check under the boards and in the corners. It is heavier than it looks."
+  in_progress: "Have you found the lantern yet?"
+  complete: "Our old lantern. Now the road will be lit again for the next traveller. Take this, you have earned it."

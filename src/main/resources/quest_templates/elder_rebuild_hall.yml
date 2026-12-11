@@ -1,0 +1,24 @@
+# The old meeting hall needs timber and stone before winter. No target: works in any world. See README.txt.
+template:
+  creator: Claude
+  pools: [elder]
+  weight: 6
+  cooldown: 1d
+  reward_amounts:
+    money: 25
+
+name: "Mending the Meeting Hall"
+description: "The village meeting hall at {giver.place} has a sagging roof. {giver.name} needs timber and stone."
+stages:
+  - description: "Bring planks and cobblestone to {giver.name}"
+    objectives:
+      materials: { type: DELIVER, npc: "{giver.npc}", items: [ { material: OAK_PLANKS, amount: 24 }, { material: COBBLESTONE, amount: 16 } ] }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+  - { type: ITEMS, items: [ { material: BOOK, amount: 1 } ] }
+dialogue:
+  offer: "The meeting hall's roof is sagging and winter is coming. Twenty-four planks and sixteen cobblestone, and we can patch it before the snow."
+  accept: "Stack it by the hall doors. Bless you."
+  in_progress: "The roof won't mend itself, I'm afraid."
+  complete: "Dry for another generation. Take this book, it's the old village chronicle. Read it sometime."

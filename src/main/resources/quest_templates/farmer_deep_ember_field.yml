@@ -1,0 +1,48 @@
+# Deep template: a blaze took the ember sickle from the field's old reaper; bring it back. Target: a volcano. See README.txt.
+template:
+  creator: Claude
+  pools: [farmer]
+  weight: 5
+  target:
+    place: volcano
+    min_distance: 300
+    max_distance: 2500
+  reward_amounts:
+    money: { base: 35, per_tier: 15, per_100_blocks: 3 }
+
+name: "The Ember Sickle of {place.name}"
+description: "{boss.name} carried the ember sickle up to {place.name}, about {place.distance} blocks {place.direction}. The fields need it for the harvest."
+quest_items:
+  sickle:
+    material: BLAZE_ROD
+    name: "&6Ember Sickle"
+    lore: ["&7It is warm to the touch.", "&7It was used to cut the first wheat."]
+stages:
+  - description: "Climb to {place.name}"
+    objectives:
+      enter: { type: ENTER, place: volcano, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: BLAZE
+        name: "&c{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: MAGMA_CUBE
+        abilities: [fire, teleport]
+        drop: sickle
+  - description: "Bring the ember sickle back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: sickle } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{boss.name} came out of the hot ground and took the ember sickle. It went up to {place.name}, {place.distance} blocks {place.direction}. The wheat won't cut without it."
+  accept: "Mind the heat. Bring the sickle down before it cools to nothing."
+  in_progress: "Still hot, the sickle? Good."
+  complete: "The ember sickle. Now the field can be cut. Take this blade, it was forged in the same fire."

@@ -1,0 +1,29 @@
+# Walk the walls of another city and report what you find. See README.txt.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 6
+  target:
+    place: settlement
+    subtype: [city]
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 15, per_100_blocks: 2 }
+
+name: "Walk the Walls of {place.name}"
+description: "The watch at {place.name}, {place.distance} blocks {place.direction}, has gone quiet on its walls."
+stages:
+  - description: "Walk the walls of {place.name}"
+    objectives:
+      walls: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Report to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The watch at {place.name} stopped sending word. Walk their walls, {place.distance} blocks {place.direction}, and tell me what you find."
+  accept: "Look for gaps in the battlements and men asleep at their posts."
+  complete: "Their walls are still standing and manned. Good news, for once."

@@ -1,0 +1,29 @@
+# Visit a world tree, then report back. See README.txt.
+template:
+  creator: Claude
+  pools: [woodcutter]
+  weight: 5
+  target:
+    place: world_tree
+    min_distance: 200
+    max_distance: 2500
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 2 }
+
+name: "The Old Hometree"
+description: "{place.name} stands about {place.distance} blocks {place.direction}. {giver.name} wants to know whether its wood is still sound."
+stages:
+  - description: "Go to {place.name}"
+    objectives:
+      visit: { type: ENTER, place: world_tree, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Report back to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "{place.name} is {place.distance} blocks {place.direction}. Its wood is the finest in the land, and I want to see if it's still sound. Would you look at it for me?"
+  accept: "Take care under the canopy. It's a long way up."
+  in_progress: "How does the old tree look?"
+  complete: "Still standing and still sound? Then my axes will go there gladly. Thank you."

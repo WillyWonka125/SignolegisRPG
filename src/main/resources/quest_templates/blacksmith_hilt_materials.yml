@@ -1,0 +1,26 @@
+# Gather leather and string for sword hilts, then deliver them. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [blacksmith]
+  weight: 7
+  cooldown: 12h
+  reward_amounts:
+    money: 15
+
+name: "Sword Hilts"
+description: "{giver.name} is making hilts for a set of blades and has run out of leather and string."
+stages:
+  - description: "Gather leather and string"
+    objectives:
+      gather: { type: COLLECT, items: [ { material: LEATHER, amount: 4 }, { material: STRING, amount: 4 } ] }
+  - description: "Bring them to the smith"
+    objectives:
+      deliver: { type: DELIVER, npc: "{giver.npc}", items: [ { material: LEATHER, amount: 4 }, { material: STRING, amount: 4 } ] }
+rewards:
+  - { type: XP, size: standard }
+  - { type: ITEMS, items: [ { material: IRON_NUGGET, amount: 6 } ] }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Hilts need leather and string, and I'm out of both. Four each and I'll get these blades finished."
+  accept: "Good. Leather first, string second."
+  complete: "Four leather, four string. That's a proper grip for a blade."

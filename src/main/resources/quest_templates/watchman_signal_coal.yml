@@ -1,0 +1,25 @@
+# Keep the signal fire on the north wall burning through the night. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 5
+  cooldown: 1d
+  reward_amounts:
+    money: 14
+
+name: "The Signal Fire"
+description: "The signal fire on the north wall burns through coal fast. {giver.name} needs it kept lit until morning."
+stages:
+  - description: "Bring eight coal for the signal fire"
+    objectives:
+      coal: { type: COLLECT, items: [ { material: COAL, amount: 8 } ] }
+  - description: "Keep the fire lit for ten minutes"
+    objectives:
+      burn: { type: WAIT, seconds: 600 }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The signal fire on the north wall burns through coal fast. Have eight coal ready, then sit by it and keep it lit for ten minutes."
+  accept: "Don't let it go out. The bell only rings if the fire's burning."
+  complete: "It burned through the night. Good work."

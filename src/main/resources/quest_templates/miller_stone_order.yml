@@ -1,0 +1,20 @@
+# Stone to patch a cracked millrace wall. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [miller]
+  weight: 6
+  reward_amounts:
+    money: 12
+
+name: "Stone for the Millrace"
+description: "The millrace wall has cracked. {giver.name} needs stone to patch it before the river gets in."
+stages:
+  - description: "Bring sixteen cobblestone to {giver.name}"
+    objectives:
+      stone: { type: DELIVER, npc: "{giver.npc}", items: [ { material: COBBLESTONE, amount: 16 } ] }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The millrace wall has a crack and the river gets in. Sixteen cobblestone would patch it."
+  complete: "That'll hold until spring. Thank you."

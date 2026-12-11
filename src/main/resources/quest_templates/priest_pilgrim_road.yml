@@ -1,0 +1,30 @@
+# Carry a blessing to a town, then tell the giver it was received. See README.txt.
+template:
+  creator: Claude
+  pools: [priest]
+  weight: 6
+  target:
+    place: settlement
+    subtype: [town, city]
+    min_distance: 200
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "A Blessing for {place.name}"
+description: "{giver.name} has written a blessing for the people of {place.name}, {place.distance} blocks {place.direction}. Carry it there and report back."
+stages:
+  - description: "Carry the blessing to {place.name}"
+    objectives:
+      arrive: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Tell {giver.name} the blessing was received"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "I have a blessing folded up for the people of {place.name}. It's {place.distance} blocks {place.direction}. Will you take it there?"
+  accept: "Keep it dry. Come back and tell me when it's delivered."
+  in_progress: "Is it in {place.name} yet?"
+  complete: "The blessing has reached them. Well walked."

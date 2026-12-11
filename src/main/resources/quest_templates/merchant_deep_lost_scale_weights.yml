@@ -1,0 +1,36 @@
+# Deep template: a merchant's brass weight was hidden in a village; find it and bring it back. Target: a hamlet or village.
+template:
+  creator: Claude
+  pools: [merchant]
+  weight: 5
+  target:
+    place: settlement
+    subtype: [hamlet, village]
+    min_distance: 100
+    max_distance: 1200
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 4 }
+
+name: "The Missing Weight"
+description: "One of my brass scale weights was hidden somewhere in {place.name}, about {place.distance} blocks {place.direction}. Without it my scales are wrong. {giver.name} wants it found."
+quest_items:
+  weight:
+    material: IRON_NUGGET
+    name: "&6Brass Scale Weight"
+    lore: ["&7Stamped with a merchant's mark.", "&7Heavier than it looks."]
+stages:
+  - description: "Search {place.name} for the weight"
+    objectives:
+      find: { type: FIND, item: weight, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Something small and heavy has been put away out of sight." }
+  - description: "Bring the weight to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: weight } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "I lost a brass weight in {place.name}, {place.distance} blocks {place.direction}. Someone hid it. Find it and I'll pay you for your time."
+  accept: "Check the chests and the corners. Nobody leaves a weight lying in the open."
+  in_progress: "Any luck with the weight?"
+  complete: "Ah, there it is. My scales are true again. Here, this tool has served me well."

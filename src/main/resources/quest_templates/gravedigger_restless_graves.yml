@@ -1,0 +1,21 @@
+# Kill zombies pulling at the old graves. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [gravedigger]
+  weight: 7
+  cooldown: 12h
+  reward_amounts:
+    money: 18
+
+name: "Zombies at the Old Graves"
+description: "Zombies have been clawing out of the old graves near {giver.place}. {giver.name} wants the ground held shut."
+stages:
+  - description: "Put down twelve zombies"
+    objectives:
+      zombies: { type: KILL, entity: ZOMBIE, amount: 12 }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The old graves are cracking open again. Put down twelve of the things, and I'll patch the ground myself."
+  complete: "The ground's holding for now. Thank you."

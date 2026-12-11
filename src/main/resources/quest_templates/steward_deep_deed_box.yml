@@ -1,0 +1,52 @@
+# Deep template: skeletons took the parish deed box into a crypt, and a bogged boss keeps it; bring it back. Target: a crypt.
+template:
+  creator: Claude
+  pools: [steward]
+  weight: 5
+  target:
+    place: dungeon
+    subtype: [crypt]
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 35, per_tier: 10, per_100_blocks: 3 }
+
+name: "The Deed Box of {place.name}"
+description: "The parish deed box was carried into the crypt at {place.name}, about {place.distance} blocks {place.direction}. {boss.name} keeps it now. {giver.name} wants every deed back in its place."
+quest_items:
+  deed_box:
+    material: BARREL
+    name: "&6Stolen Deed Box"
+    lore: ["&7Iron-banded oak, locked tight.", "&7Every land deed in the parish is inside."]
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Clear the skeletons from the crypt"
+    objectives:
+      bones: { type: KILL, entity: SKELETON, amount: 6 }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: BOGGED
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: SKELETON
+        abilities: [fire, teleport]
+        drop: deed_box
+  - description: "Bring the deed box back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: deed_box } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Skeletons carried the parish deed box into the crypt at {place.name}, {place.distance} blocks {place.direction}. {boss.name} is guarding it. Bring it back and the parish will pay you well."
+  accept: "The crypt is old and the dead do not rest easy there. Be careful."
+  in_progress: "Is the deed box still in the crypt?"
+  complete: "Every deed is in place again. You have done the parish a great service. Take this blade."

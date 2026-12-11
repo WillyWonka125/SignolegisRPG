@@ -1,0 +1,35 @@
+# Deep template: a book hidden somewhere in a site; find it and bring it back. Target: a ruin or wizard tower.
+template:
+  creator: Claude
+  pools: [librarian]
+  weight: 5
+  target:
+    place: site
+    subtype: [ruin, wizard_tower]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "The Hidden Ledger"
+description: "A scholar hid a ledger at {place.name}, about {place.distance} blocks {place.direction}, before she vanished. {giver.name} wants it found."
+quest_items:
+  ledger:
+    material: WRITTEN_BOOK
+    name: "&e{relic.name}"
+    lore: ["&7A scholar's ledger, full of cramped notes."]
+stages:
+  - description: "Search {place.name} for the ledger"
+    objectives:
+      find: { type: FIND, item: ledger, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Loose stones... something is tucked away here." }
+  - description: "Bring the ledger to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: ledger } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: armor }
+dialogue:
+  offer: "Our scholar hid her ledger at {place.name}, {place.distance} blocks {place.direction}, before she disappeared. Find it and bring it to me."
+  accept: "Look for loose stones and dark corners."
+  in_progress: "Any sign of the ledger?"
+  complete: "Her handwriting... thank you. Take this; it was hers, and she'd want it used."

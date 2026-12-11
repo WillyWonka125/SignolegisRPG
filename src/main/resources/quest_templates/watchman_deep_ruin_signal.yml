@@ -1,0 +1,50 @@
+# Deep template: a signal horn was taken into an old ruin; go in, break the boss, bring the horn back. Target: a ruin.
+template:
+  creator: Claude
+  pools: [watchman]
+  weight: 5
+  target:
+    place: site
+    subtype: [ruin]
+    ruined: only
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "The Signal Horn of {place.name}"
+description: "{boss.name} took the watch's signal horn into the ruin at {place.name}, about {place.distance} blocks {place.direction}. Without the horn, the watch can't warn the walls."
+quest_items:
+  signal_horn:
+    material: GOAT_HORN
+    name: "&6Signal Horn"
+    lore: ["&7Sounds across the whole valley.", "&7A watchman's horn."]
+stages:
+  - description: "Enter the ruin at {place.name}"
+    objectives:
+      enter: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Defeat {boss.name} and take the horn"
+    objectives:
+      boss:
+        type: BOSS
+        entity: BOGGED
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: SKELETON
+        abilities: [summon, teleport]
+        drop: signal_horn
+  - description: "Bring the horn back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: signal_horn } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: weapon }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Our signal horn went missing at the ruin of {place.name}, {place.distance} blocks {place.direction}. {boss.name} has it. We need it to warn the walls."
+  accept: "Careful in there. The old walls don't like company."
+  in_progress: "Have you got the horn yet?"
+  complete: "Our horn. Now the valley will hear us coming. Take this bow; it's the watch's own."

@@ -1,0 +1,23 @@
+# Witches sneak into the mill and steal flour. No target. See README.txt.
+template:
+  creator: Claude
+  pools: [miller]
+  weight: 6
+  reward_amounts:
+    money: 14
+
+name: "Witches in the Flour"
+description: "Witches have been slipping into {giver.place} at night and lifting flour from the sacks."
+stages:
+  - description: "Kill three witches"
+    objectives:
+      witches: { type: KILL, entity: WITCH, amount: 3 }
+  - description: "Tell {giver.name} it's done"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Witches have been in my flour store. Three of them, if you please. Then come tell me."
+  complete: "No more sneaking about. Thank you, truly."

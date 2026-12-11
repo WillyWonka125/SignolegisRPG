@@ -1,0 +1,28 @@
+# Visit a volcano and bring back obsidian. Target: a volcano. See README.txt.
+template:
+  creator: Claude
+  pools: [miner]
+  weight: 6
+  target:
+    place: volcano
+    min_distance: 200
+    max_distance: 2000
+  reward_amounts:
+    money: { base: 20, per_100_blocks: 3 }
+
+name: "Black Glass from {place.name}"
+description: "{giver.name} wants obsidian for cutting tools. The old volcano {place.name} is about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Go to the volcano {place.name}"
+    objectives:
+      visit: { type: ENTER, place: volcano, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Bring four obsidian to {giver.name}"
+    objectives:
+      deliver: { type: DELIVER, npc: "{giver.npc}", items: [ { material: OBSIDIAN, amount: 4 } ] }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "I need obsidian for cutting tools. The volcano at {place.name}, {place.distance} blocks {place.direction}, has plenty if you bring a diamond pick. Four pieces will do."
+  accept: "Mind the lava, and don't stand where the rock is cracking."
+  complete: "Good black glass. These will cut clean."

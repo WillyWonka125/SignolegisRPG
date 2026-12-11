@@ -1,0 +1,30 @@
+# Go to a bandit camp and drive the bandits out. See README.txt.
+template:
+  creator: Claude
+  pools: [guard]
+  weight: 6
+  cooldown: 1d
+  target:
+    place: site
+    subtype: [bandit_camp]
+    min_distance: 200
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 25, per_100_blocks: 3 }
+
+name: "Break the Camp at {place.name}"
+description: "Bandits have set up at {place.name}, about {place.distance} blocks {place.direction}. Carters keep losing their goods on the road."
+stages:
+  - description: "Reach {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Drive out the bandits"
+    objectives:
+      raiders: { type: KILL, entity: PILLAGER, amount: 6 }
+rewards:
+  - { type: XP, size: long }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "There's a bandit camp at {place.name}, {place.distance} blocks {place.direction}. Their raiders keep stealing from our carts. Go and break it up."
+  accept: "Don't try to parley. Bring them down."
+  complete: "The camp's broken. The carters can sleep sound now."
