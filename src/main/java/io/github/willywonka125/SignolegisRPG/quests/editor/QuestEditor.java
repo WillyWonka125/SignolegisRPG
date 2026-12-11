@@ -126,6 +126,10 @@ public class QuestEditor implements Listener {
 			player.sendMessage(ChatColor.RED + "Quest ids may only use a-z, 0-9 and _ (e.g. lost_ring).");
 			return false;
 		}
+		if (id.startsWith(QuestRegister.GENERATED_PREFIX)) {
+			player.sendMessage(ChatColor.RED + "Ids starting with " + QuestRegister.GENERATED_PREFIX + " are kept for generated quests.");
+			return false;
+		}
 		if (qr.getFile(id).exists() || qr.isQuest(id)) {
 			player.sendMessage(ChatColor.RED + "A quest with id '" + id + "' already exists.");
 			return false;

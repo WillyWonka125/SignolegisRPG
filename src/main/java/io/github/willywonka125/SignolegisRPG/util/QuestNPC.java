@@ -8,15 +8,24 @@ import net.citizensnpcs.api.persistence.Persist;
 import net.citizensnpcs.api.trait.Trait;
 
 /**
- * Citizens trait for a quest giver: just the list of quest ids this NPC offers.
- * Saved by Citizens with the NPC. Clicks are handled by QuestNPCListener.
+ * Citizens trait for a quest giver: the hand-written quests this NPC offers, and optionally a pool of
+ * generated quests (templates whose pools include it). Saved by Citizens with the NPC. Clicks are handled
+ * by QuestNPCListener.
  * <p>
- * Manage with /sg npcquest add|remove|list (on the NPC selected with /npc select).
+ * Manage with /sg npcquest add|remove|pool|list (on the NPC selected with /npc select).
  */
 public class QuestNPC extends Trait {
 
 	@Persist("quests")
 	private List<String> quests = new ArrayList<>();
+
+	/** Generated quest pools (templates in any of them are offered); empty = no generated quests. */
+	@Persist("pools")
+	private List<String> pools = new ArrayList<>();
+
+	/** Before several pools were possible (moved into pools on first use). */
+	@Persist("pool")
+	private String pool = null;
 
 	public QuestNPC() {
 		super("QuestNPC");
@@ -33,6 +42,28 @@ public class QuestNPC extends Trait {
 			return false;
 		}
 		return quests.add(questId);
+	}
+
+	/** @return The generated quest pools (read-only); empty = none. */
+	public List<String> getPools() {
+		if (pool != null) {
+			if (!pools.contains(pool)) {
+				pools.add(pool);
+			}
+			pool = null;
+		}
+		return Collections.unmodifiableList(pools);
+	}
+
+	/** @param newPools The generated quest pools (empty = none). */
+	public void setPools(List<String> newPools) {
+		pool = null;
+		pools = new ArrayList<>(newPools);
+	}
+
+	/** @return true if the NPC offers nothing (no quests, no pools), so the trait can go. */
+	public boolean isEmpty() {
+		return quests.isEmpty() && getPools().isEmpty();
 	}
 
 	/** @return false if the NPC didn't offer it. */

@@ -1,0 +1,476 @@
+package io.github.willywonka125.SignolegisRPG.givers;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.World;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Villager;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.world.WorldLoadEvent;
+
+import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.integration.places.AnchorRef;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceEnterEvent;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceKind;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
+import io.github.willywonka125.SignolegisRPG.integration.places.Places;
+import io.github.willywonka125.SignolegisRPG.util.QuestNPC;
+import net.citizensnpcs.api.CitizensAPI;
+import net.citizensnpcs.api.event.CitizensEnableEvent;
+import net.citizensnpcs.api.npc.NPC;
+import net.citizensnpcs.trait.LookClose;
+import net.citizensnpcs.trait.VillagerProfession;
+
+/**
+ * Quest givers at generated places: the first time a player is in a town or countryside site (never a
+ * ruin), Citizens NPCs are created at the spots where its townspeople work (swg's NPC anchors, e.g. the
+ * inn's "innkeeper"). Each gets a name ("Mara the Innkeeper"), a matching villager profession, and the
+ * generated quest pools of its job plus "default".
+ * <ul>
+ * <li>How many per place: swg.givers.max_per_place by settlement type ("site" for countryside sites).
+ * Jobs earlier in job_order come first, different jobs before repeats.</li>
+ * <li>Spots only exist once the buildings have generated, and NPCs are only created in loaded chunks, so
+ * a place is tried again (at most every 30 s) while players are in it, until it's full.</li>
+ * <li>A settlement with no NPC spots after a few minutes gets one giver (the fallback job) at its plaza's
+ * quest-giver spot, or its centre.</li>
+ * <li>NPCs of a world that was reset (other UID) are removed.</li>
+ * </ul>
+ * Citizens saves the NPCs (with an {@link AnchorNpc} trait); which places are finished is kept in givers.yml.
+ */
+public class AnchorGivers implements Listener {
+
+	private static final long SCAN_TICKS = 20L * 10;
+	private static final long RETRY_MS = 30_000L;
+	/** Tries (one per RETRY_MS with a player present) before a place without NPC spots gets the fallback giver. */
+	private static final int FALLBACK_AFTER = 10;
+	private static final String FILE = "givers.yml";
+
+	/** What's known about one place. */
+	static final class PlaceState {
+		final String world;
+		final String worldUid;
+		int attempts;
+		boolean done;
+		long lastTry;
+
+		PlaceState(String world, String worldUid, int attempts, boolean done) {
+			this.world = world;
+			this.worldUid = worldUid;
+			this.attempts = attempts;
+			this.done = done;
+		}
+	}
+
+	private final Signolegis si;
+	private final Logger logger;
+	private final File file;
+	private final Random random = new Random();
+	/** By place key. */
+	private final Map<String, PlaceState> states = new LinkedHashMap<>();
+	private boolean citizensReady = false;
+
+	public AnchorGivers(Signolegis instance) {
+		si = instance;
+		logger = si.getLogger();
+		file = new File(si.getDataFolder(), FILE);
+		load();
+	}
+
+	// -- Settings -----------------------------------
+	// Read without explicit fallbacks where config.yml in the jar has the value: on the first start after a
+	// setting is added, it is only in the defaults, and getInt(path, fallback) would return the fallback.
+
+	private ConfigurationSection config() {
+		ConfigurationSection s = si.getConfig().getConfigurationSection("swg.givers");
+		return s != null ? s : si.getConfig().createSection("swg.givers");
+	}
+
+	public boolean isEnabled() {
+		return config().getBoolean("enabled", true) && si.getPlaces().isAvailable();
+	}
+
+	/** @return How many givers this place gets. */
+	int cap(PlaceRef p) {
+		String type = p.kind() == PlaceKind.SITE ? "site" : p.type().toLowerCase(Locale.ROOT);
+		String path = "max_per_place." + type;
+		return Math.max(0, config().contains(path) ? config().getInt(path) : config().getInt("default_max"));
+	}
+
+	private boolean excluded(String job) {
+		return config().getStringList("excluded_jobs").stream().anyMatch(j -> j.equalsIgnoreCase(job));
+	}
+
+	/** @return The job's place in job_order (unlisted jobs after the listed ones). */
+	private int priority(String job) {
+		List<String> order = config().getStringList("job_order");
+		for (int i = 0; i < order.size(); i++) {
+			if (order.get(i).equalsIgnoreCase(job)) {
+				return i;
+			}
+		}
+		return order.size();
+	}
+
+	private String fallbackJob() {
+		String job = config().getString("fallback_job");
+		return job == null || job.isBlank() ? "elder" : job;
+	}
+
+	// -- Places -------------------------------------
+
+	/** @return e.g. "newworld/settlement:123" (dots in world names become _, so it works as a YAML key). */
+	public static String placeKey(PlaceRef p) {
+		return p.world().replace('.', '_') + "/" + p.key();
+	}
+
+	/** @return true if this kind of place gets givers. */
+	static boolean hostsGivers(PlaceRef p) {
+		return (p.kind() == PlaceKind.SETTLEMENT || p.kind() == PlaceKind.SITE) && !p.ruined();
+	}
+
+	// -- Lifecycle ----------------------------------
+
+	/** Starts the timer that fills places players are in. Call once on enable. */
+	public void start() {
+		if (!isEnabled()) {
+			return;
+		}
+		Bukkit.getScheduler().runTaskTimer(si, this::scan, SCAN_TICKS, SCAN_TICKS);
+		// After /reload Citizens is already enabled and won't fire CitizensEnableEvent again.
+		Bukkit.getScheduler().runTaskLater(si, () -> {
+			if (!citizensReady) {
+				onCitizensReady();
+			}
+		}, 40L);
+	}
+
+	@EventHandler
+	public void onCitizensEnable(CitizensEnableEvent e) {
+		onCitizensReady();
+	}
+
+	private void onCitizensReady() {
+		citizensReady = true;
+		removeResetWorlds();
+	}
+
+	@EventHandler
+	public void onWorldLoad(WorldLoadEvent e) {
+		if (citizensReady) {
+			removeResetWorlds();
+		}
+	}
+
+	@EventHandler
+	public void onPlaceEnter(PlaceEnterEvent e) {
+		if (isEnabled() && hostsGivers(e.getPlace())) {
+			fill(e.getPlayer().getWorld(), e.getPlace(), false);
+		}
+	}
+
+	/** Every few seconds: fill the places players are standing in (already inside at startup, retries). */
+	private void scan() {
+		if (!citizensReady || !isEnabled()) {
+			return;
+		}
+		Places places = si.getPlaces();
+		Set<String> seen = new HashSet<>();
+		for (Player p : Bukkit.getOnlinePlayers()) {
+			World w = p.getWorld();
+			if (!places.isActive(w)) {
+				continue;
+			}
+			for (PlaceRef place : places.placesAt(p.getLocation())) {
+				if (hostsGivers(place) && seen.add(placeKey(place))) {
+					fill(w, place, false);
+				}
+			}
+		}
+	}
+
+	// -- Filling a place ----------------------------
+
+	/**
+	 * Creates givers at the place's free NPC spots (in loaded chunks) until it has its share.
+	 * @param force Try now even if it's finished or was tried a moment ago (admin command).
+	 * @return How many givers were created.
+	 */
+	public int fill(World w, PlaceRef p, boolean force) {
+		if (!citizensReady || !hostsGivers(p)) {
+			return 0;
+		}
+		String key = placeKey(p);
+		PlaceState state = states.computeIfAbsent(key, k -> new PlaceState(w.getName(), w.getUID().toString(), 0, false));
+		long now = System.currentTimeMillis();
+		if (!force && (state.done || now - state.lastTry < RETRY_MS)) {
+			return 0;
+		}
+		state.lastTry = now;
+		state.attempts++;
+
+		List<NPC> existing = npcsOf(key);
+		int need = cap(p) - existing.size();
+		int made = 0;
+		Set<String> usedSpots = new HashSet<>();
+		Set<String> usedJobs = new HashSet<>();
+		for (NPC npc : existing) {
+			AnchorNpc t = npc.getTraitNullable(AnchorNpc.class);
+			usedSpots.add(t.getSpot());
+			usedJobs.add(t.getJob().toLowerCase(Locale.ROOT));
+		}
+
+		List<AnchorRef> free = new ArrayList<>();
+		for (AnchorRef a : si.getPlaces().anchorsOf(w, p.kind(), p.id(), "NPC")) {
+			String job = a.hint().trim();
+			if (!job.isEmpty() && !excluded(job) && !usedSpots.contains(spot(a))) {
+				free.add(a);
+			}
+		}
+		Collections.shuffle(free, random);
+		while (need > 0) {
+			// Best free spot in a loaded chunk: a job not here yet, then by job_order.
+			AnchorRef best = free.stream().filter(a -> w.isChunkLoaded(a.x() >> 4, a.z() >> 4))
+					.min(Comparator.comparingInt((AnchorRef a) -> usedJobs.contains(a.hint().trim().toLowerCase(Locale.ROOT)) ? 1 : 0)
+							.thenComparingInt(a -> priority(a.hint().trim())))
+					.orElse(null);
+			if (best == null) {
+				break;
+			}
+			free.remove(best);
+			String job = best.hint().trim();
+			if (spawn(w, p, key, job, new Location(w, best.x() + 0.5, best.y(), best.z() + 0.5), spot(best)) != null) {
+				usedJobs.add(job.toLowerCase(Locale.ROOT));
+				need--;
+				made++;
+			}
+		}
+
+		if (need <= 0) {
+			state.done = true;
+		} else if (state.attempts >= FALLBACK_AFTER) {
+			if (existing.isEmpty() && made == 0 && free.isEmpty()) {
+				// No NPC spots at all (e.g. a hamlet): one giver at the plaza, or the centre.
+				if (p.kind() != PlaceKind.SETTLEMENT || spawnFallback(w, p, key) != null) {
+					state.done = true;
+				}
+			} else if (free.isEmpty()) {
+				state.done = true; // every spot is used; fewer spots than the cap
+			}
+			// Otherwise free spots are in unloaded chunks: keep trying while players are around.
+		}
+		save();
+		return made;
+	}
+
+	private NPC spawnFallback(World w, PlaceRef p, String key) {
+		for (AnchorRef a : si.getPlaces().anchorsOf(w, p.kind(), p.id(), "QUEST_GIVER")) {
+			if (w.isChunkLoaded(a.x() >> 4, a.z() >> 4)) {
+				return spawn(w, p, key, fallbackJob(), new Location(w, a.x() + 0.5, a.y(), a.z() + 0.5), spot(a));
+			}
+		}
+		if (!w.isChunkLoaded(p.x() >> 4, p.z() >> 4)) {
+			return null;
+		}
+		int y = w.getHighestBlockYAt(p.x(), p.z()) + 1;
+		return spawn(w, p, key, fallbackJob(), new Location(w, p.x() + 0.5, y, p.z() + 0.5), p.x() + "," + y + "," + p.z());
+	}
+
+	private static String spot(AnchorRef a) {
+		return a.x() + "," + a.y() + "," + a.z();
+	}
+
+	/** Creates and spawns one giver. @return The NPC, or null if Citizens refused. */
+	private NPC spawn(World w, PlaceRef p, String key, String job, Location at, String spot) {
+		String name = randomName() + " the " + title(job);
+		NPC npc;
+		try {
+			npc = CitizensAPI.getNPCRegistry().createNPC(EntityType.VILLAGER, name);
+			npc.getOrAddTrait(VillagerProfession.class).setProfession(profession(job));
+			npc.getOrAddTrait(LookClose.class).lookClose(true);
+			String jobPool = job.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+			List<String> pools = new ArrayList<>(List.of(jobPool));
+			if (!pools.contains("default")) {
+				pools.add("default");
+			}
+			npc.getOrAddTrait(QuestNPC.class).setPools(pools);
+			npc.getOrAddTrait(AnchorNpc.class).set(key, w.getName(), w.getUID().toString(), job, spot);
+			at.setYaw(random.nextFloat() * 360f);
+			npc.spawn(at);
+		} catch (RuntimeException ex) {
+			logger.log(Level.WARNING, "Could not create a quest giver (" + job + ") at " + p.name(), ex);
+			return null;
+		}
+		logger.info("Quest giver " + name + " (#" + npc.getId() + ") created at " + p.name() + " (" + at.getBlockX() + " " + at.getBlockY()
+				+ " " + at.getBlockZ() + ").");
+		return npc;
+	}
+
+	private String randomName() {
+		List<String> names = config().getStringList("names");
+		return names.isEmpty() ? "Someone" : names.get(random.nextInt(names.size()));
+	}
+
+	/** @return "gate guard" -> "Gate Guard". */
+	static String title(String job) {
+		StringBuilder b = new StringBuilder();
+		for (String word : job.trim().split("[ _]+")) {
+			if (!word.isEmpty()) {
+				b.append(b.length() > 0 ? " " : "").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1).toLowerCase(Locale.ROOT));
+			}
+		}
+		return b.toString();
+	}
+
+	private Villager.Profession profession(String job) {
+		String path = "professions." + job.toLowerCase(Locale.ROOT);
+		String name = config().contains(path) ? config().getString(path) : "none";
+		Villager.Profession prof = Registry.VILLAGER_PROFESSION.get(NamespacedKey.minecraft(name.toLowerCase(Locale.ROOT)));
+		if (prof == null) {
+			logger.warning("swg.givers.professions: unknown villager profession '" + name + "' for " + job + "; using none.");
+			return Villager.Profession.NONE;
+		}
+		return prof;
+	}
+
+	// -- NPCs ---------------------------------------
+
+	/** @return The auto-givers of a place that still exist. */
+	public List<NPC> npcsOf(String placeKey) {
+		List<NPC> out = new ArrayList<>();
+		for (NPC npc : CitizensAPI.getNPCRegistry()) {
+			AnchorNpc t = npc.getTraitNullable(AnchorNpc.class);
+			if (t != null && t.getPlace().equals(placeKey)) {
+				out.add(npc);
+			}
+		}
+		return out;
+	}
+
+	/** @return Every auto-giver, by place key. */
+	public Map<String, List<NPC>> allNpcs() {
+		Map<String, List<NPC>> out = new LinkedHashMap<>();
+		for (NPC npc : CitizensAPI.getNPCRegistry()) {
+			AnchorNpc t = npc.getTraitNullable(AnchorNpc.class);
+			if (t != null) {
+				out.computeIfAbsent(t.getPlace(), k -> new ArrayList<>()).add(npc);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Removes a place's auto-givers.
+	 * @param again true = the place gets new givers on the next visit; false = it stays without.
+	 * @return How many were removed.
+	 */
+	public int clear(PlaceRef p, boolean again) {
+		String key = placeKey(p);
+		List<NPC> npcs = npcsOf(key);
+		npcs.forEach(NPC::destroy);
+		if (again) {
+			states.remove(key);
+		} else {
+			World w = Bukkit.getWorld(p.world());
+			PlaceState state = states.computeIfAbsent(key, k -> new PlaceState(p.world(), w != null ? w.getUID().toString() : "", 0, true));
+			state.done = true;
+		}
+		save();
+		return npcs.size();
+	}
+
+	/** @return What's known about a place (null if nobody has been there yet). */
+	PlaceState state(PlaceRef p) {
+		return states.get(placeKey(p));
+	}
+
+	/** Removes auto-givers (and place records) of worlds that were reset: same name, other UID. */
+	private void removeResetWorlds() {
+		int removed = 0;
+		for (NPC npc : new ArrayList<NPC>(toList(CitizensAPI.getNPCRegistry()))) {
+			AnchorNpc t = npc.getTraitNullable(AnchorNpc.class);
+			if (t == null) {
+				continue;
+			}
+			World w = Bukkit.getWorld(t.getWorld());
+			if (w != null && !w.getUID().toString().equals(t.getWorldUid())) {
+				npc.destroy();
+				removed++;
+			}
+		}
+		boolean changed = states.values().removeIf(state -> {
+			World w = Bukkit.getWorld(state.world);
+			return w != null && !w.getUID().toString().equals(state.worldUid);
+		});
+		if (removed > 0) {
+			logger.info("Removed " + removed + " quest giver(s) of reset world(s).");
+		}
+		if (changed || removed > 0) {
+			save();
+		}
+	}
+
+	private static List<NPC> toList(Iterable<NPC> npcs) {
+		List<NPC> out = new ArrayList<>();
+		npcs.forEach(out::add);
+		return out;
+	}
+
+	// -- File ---------------------------------------
+
+	private void load() {
+		states.clear();
+		if (!file.exists()) {
+			return;
+		}
+		ConfigurationSection places = YamlConfiguration.loadConfiguration(file).getConfigurationSection("places");
+		if (places == null) {
+			return;
+		}
+		for (String key : places.getKeys(false)) {
+			ConfigurationSection s = places.getConfigurationSection(key);
+			if (s != null && key.contains("/")) {
+				states.put(key, new PlaceState(s.getString("world", key.substring(0, key.indexOf('/'))), s.getString("world_uid", ""),
+						s.getInt("attempts"), s.getBoolean("done")));
+			}
+		}
+	}
+
+	private void save() {
+		YamlConfiguration yml = new YamlConfiguration();
+		yml.options().setHeader(List.of("Places that got quest givers (world/kind:id). Managed by the plugin.",
+				"Remove a place's entry (server stopped) or use /sg givers reset to let it get new givers."));
+		for (Map.Entry<String, PlaceState> e : states.entrySet()) {
+			ConfigurationSection s = yml.createSection("places." + e.getKey());
+			s.set("world", e.getValue().world);
+			s.set("world_uid", e.getValue().worldUid);
+			s.set("attempts", e.getValue().attempts);
+			s.set("done", e.getValue().done);
+		}
+		try {
+			yml.save(file);
+		} catch (IOException ex) {
+			logger.log(Level.SEVERE, "Could not save " + FILE, ex);
+		}
+	}
+}

@@ -25,6 +25,8 @@ import io.github.willywonka125.SignolegisRPG.Signolegis;
  *     progress: { &lt;objective id&gt;: 4 }
  * completed:
  *   &lt;quest id&gt;: { count: 1, last: &lt;millis&gt; }
+ * templates:            # generated quests completed, by template
+ *   &lt;template id&gt;: { count: 1, last: &lt;millis&gt; }
  * tracked: &lt;quest id shown in the HUD&gt;
  * hud: true
  * </pre>
@@ -84,6 +86,13 @@ public class QuestProgressStore {
 						completed.getInt(questId + ".count", 1), completed.getLong(questId + ".last", 0L)));
 			}
 		}
+		ConfigurationSection templates = yml.getConfigurationSection("templates");
+		if (templates != null) {
+			for (String templateId : templates.getKeys(false)) {
+				data.setTemplateCompletion(templateId, new PlayerQuestData.Completion(
+						templates.getInt(templateId + ".count", 1), templates.getLong(templateId + ".last", 0L)));
+			}
+		}
 		data.setTracked(yml.getString("tracked"));
 		data.setHudEnabled(yml.getBoolean("hud", true));
 		data.setNotifyEnabled(yml.getBoolean("notify", true));
@@ -118,6 +127,10 @@ public class QuestProgressStore {
 		for (Map.Entry<String, PlayerQuestData.Completion> c : data.getCompleted().entrySet()) {
 			yml.set("completed." + c.getKey() + ".count", c.getValue().count());
 			yml.set("completed." + c.getKey() + ".last", c.getValue().last());
+		}
+		for (Map.Entry<String, PlayerQuestData.Completion> c : data.getTemplateCompletions().entrySet()) {
+			yml.set("templates." + c.getKey() + ".count", c.getValue().count());
+			yml.set("templates." + c.getKey() + ".last", c.getValue().last());
 		}
 		try {
 			folder.mkdirs();

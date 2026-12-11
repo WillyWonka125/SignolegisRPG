@@ -13,8 +13,17 @@ import io.github.willywonka125.SignolegisRPG.handlers.ChestHandler;
 import io.github.willywonka125.SignolegisRPG.handlers.ChestInteractionListener;
 import io.github.willywonka125.SignolegisRPG.handlers.ChestProtectionListener;
 import io.github.willywonka125.SignolegisRPG.handlers.MenuListener;
+import io.github.willywonka125.SignolegisRPG.handlers.PlaceProgressTracker;
 import io.github.willywonka125.SignolegisRPG.handlers.QuestListener;
+import io.github.willywonka125.SignolegisRPG.givers.AnchorGivers;
+import io.github.willywonka125.SignolegisRPG.givers.AnchorNpc;
+import io.github.willywonka125.SignolegisRPG.givers.GiversCommand;
 import io.github.willywonka125.SignolegisRPG.handlers.QuestNPCListener;
+import io.github.willywonka125.SignolegisRPG.quests.generated.GenCommand;
+import io.github.willywonka125.SignolegisRPG.quests.generated.GeneratedQuests;
+import io.github.willywonka125.SignolegisRPG.integration.places.Places;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlacesCommand;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlacesSetup;
 import io.github.willywonka125.SignolegisRPG.quests.QuestAdminCommand;
 import io.github.willywonka125.SignolegisRPG.quests.QuestManager;
 import io.github.willywonka125.SignolegisRPG.quests.QuestNotifier;
@@ -49,6 +58,12 @@ public class Signolegis extends JavaPlugin  {
 	private QuestManager qm = null;
 	private QuestAdminCommand questAdmin = null;
 	private QuestEditor questEditor = null;
+	private Places places = null;
+	private PlacesCommand placesCommand = null;
+	private GeneratedQuests generatedQuests = null;
+	private GenCommand genCommand = null;
+	private AnchorGivers anchorGivers = null;
+	private GiversCommand giversCommand = null;
 
 	// Event Listeners
 	private ChestHandler ch = null;
@@ -81,7 +96,13 @@ public void onEnable() {
 		
 		//Create config.yml if it nodes not already exist.
 		saveDefaultConfig();
-		
+		// Add settings introduced by newer versions (e.g. swg) to an existing config.yml, with their defaults.
+		getConfig().options().copyDefaults(true);
+		saveConfig();
+
+		// Generated places (SettlementsWorldGen), or NoPlaces if it's missing/too old/off. Needs config.yml.
+		places = PlacesSetup.setup(this);
+
 		//Setup the DataFile next, so constructors can access it.
 		df = new DataFile(this);
 		df.saveDefaultData();
@@ -101,8 +122,15 @@ public void onEnable() {
 		qr = new QuestRegister(this);
 		qr.loadAll();
 		qm = new QuestManager(this);
+		// Generated quests load before anything uses quests (players' active generated quests must exist).
+		generatedQuests = new GeneratedQuests(this);
+		generatedQuests.load();
 		questEditor = new QuestEditor(this);
 		questAdmin = new QuestAdminCommand(this);
+		placesCommand = new PlacesCommand(this);
+		genCommand = new GenCommand(this);
+		anchorGivers = new AnchorGivers(this);
+		giversCommand = new GiversCommand(this);
 		questListener = new QuestListener(this);
 		questNPCListener = new QuestNPCListener(this);
 		questNotifier = new QuestNotifier(this);
@@ -127,9 +155,12 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(questNPCListener, this);
 		getServer().getPluginManager().registerEvents(questNotifier, this);
 		getServer().getPluginManager().registerEvents(questEditor, this);
+		getServer().getPluginManager().registerEvents(generatedQuests, this);
+		getServer().getPluginManager().registerEvents(anchorGivers, this);
 	   
 	   //Citizens Setup
 	   net.citizensnpcs.api.CitizensAPI.getTraitFactory().registerTrait(net.citizensnpcs.api.trait.TraitInfo.create(QuestNPC.class).withName("QuestNPC"));
+	   net.citizensnpcs.api.CitizensAPI.getTraitFactory().registerTrait(net.citizensnpcs.api.trait.TraitInfo.create(AnchorNpc.class).withName(AnchorNpc.NAME));
 	   
 	   //Load chests
 	   cr.loadAll();
@@ -137,6 +168,12 @@ public void onEnable() {
 	   // Quest progress for online players (after /reload) + live-objective and autosave tasks
 	   qm.start();
 	   questNotifier.start();
+	   generatedQuests.start();
+	   anchorGivers.start();
+	   new PlaceProgressTracker(this).start();
+	   // Next tick, once every plugin is enabled and Multiverse has loaded its worlds:
+	   // warn about ENTER objectives whose place can't be found.
+	   getServer().getScheduler().runTask(this, qr::checkPlaces);
 	   
 	   getLogger().info("SignolegisRPG has started.");
    }
@@ -179,7 +216,10 @@ public void onEnable() {
 		   primaryColor + "/sg dc,deletechest [name]" + secondaryColor + " - Delete (unregister) the chest you are looking at, or chest [name].",
 		   primaryColor + "/sg ce,chesteditor" + secondaryColor + " - Opens the chest edit menu for the chest you're looking at.",
 		   primaryColor + "/sg q,quest" + secondaryColor + " - Quest admin: edit, reload, list, here, start, reset.",
-		   primaryColor + "/sg nq,npcquest" + secondaryColor + " - Quests offered by the selected NPC: add, remove, list."
+		   primaryColor + "/sg nq,npcquest" + secondaryColor + " - Quests offered by the selected NPC: add, remove, pool, list.",
+		   primaryColor + "/sg swg here" + secondaryColor + " - Generated places, quest anchors and planned buildings where you stand.",
+		   primaryColor + "/sg gen" + secondaryColor + " - Generated quests: templates, generate, offers, list, refresh.",
+		   primaryColor + "/sg givers" + secondaryColor + " - Quest givers at generated towns/sites: here, fill, reset, clear, list."
    };
    
    
@@ -334,6 +374,10 @@ public void onEnable() {
 
            case "npcquest", "nq" -> questAdmin.handleNpcQuest(player, args);
 
+           case "swg" -> placesCommand.handle(player, args);
+           case "gen" -> genCommand.handle(player, args);
+           case "givers" -> giversCommand.handle(player, args);
+
            case "confirm" -> {
         	   
         	   //Get the PendingCommand and remove it in one line!.
@@ -393,5 +437,9 @@ public void onEnable() {
    public ChestStateFile getChestStateFile () { return csf; }
    public QuestRegister getQuestRegister () { return qr; }
    public QuestManager getQuestManager () { return qm; }
+   public GeneratedQuests getGeneratedQuests () { return generatedQuests; }
+   public AnchorGivers getAnchorGivers () { return anchorGivers; }
+   /** @return Generated places (towns, dungeons...); never null, but may be a NoPlaces that knows nothing. */
+   public Places getPlaces () { return places; }
    
 }

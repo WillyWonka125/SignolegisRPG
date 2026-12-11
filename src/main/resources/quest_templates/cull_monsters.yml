@@ -1,0 +1,21 @@
+# No target: works in any world, with or without SettlementsWorldGen. See README.txt.
+template:
+  pools: [default]
+  weight: 5
+  cooldown: 12h
+  reward_amounts:
+    xp: 40
+    money: 15
+
+name: "Thin the Herd"
+description: "The dead walk at night around {giver.place}. {giver.name} wants fewer of them."
+stages:
+  - description: "Cull the undead"
+    objectives:
+      zombies: { type: KILL, entity: ZOMBIE, amount: 10 }
+rewards:
+  - { type: XP, amount: "{reward.xp}" }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Zombies again, every night. Put down ten of them and I'll make it worth your while."
+  complete: "That's ten fewer. Thank you."

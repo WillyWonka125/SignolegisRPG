@@ -18,6 +18,8 @@ public class PlayerQuestData {
 
 	private final Map<String, ActiveQuest> active = new LinkedHashMap<>();
 	private final Map<String, Completion> completed = new HashMap<>();
+	/** Completions of generated quests, by template id (for each template's cooldown and limit). */
+	private final Map<String, Completion> templates = new HashMap<>();
 	private boolean dirty = false;
 	/** The quest shown in the HUD (boss bar / sidebar), or null. */
 	private String tracked = null;
@@ -122,6 +124,28 @@ public class PlayerQuestData {
 		completed.put(questId, completion);
 	}
 
+	/** @return Completions of generated quests made from this template, or null if none. */
+	public Completion getTemplateCompletion(String templateId) {
+		return templates.get(templateId);
+	}
+
+	/** Adds one completion of a generated quest made from this template. */
+	public void recordTemplateCompletion(String templateId, long now) {
+		Completion old = templates.get(templateId);
+		templates.put(templateId, new Completion(old == null ? 1 : old.count() + 1, now));
+		dirty = true;
+	}
+
+	/** Sets a template completion record directly (used when loading). */
+	public void setTemplateCompletion(String templateId, Completion completion) {
+		templates.put(templateId, completion);
+	}
+
+	/** @return Template completions by template id (read-only), for saving. */
+	public Map<String, Completion> getTemplateCompletions() {
+		return Collections.unmodifiableMap(templates);
+	}
+
 	/** Forgets a quest completely (active and completed). Used by admin reset. */
 	public void reset(String questId) {
 		active.remove(questId);
@@ -134,6 +158,7 @@ public class PlayerQuestData {
 	public void resetAll() {
 		active.clear();
 		completed.clear();
+		templates.clear();
 		notified.clear();
 		dirty = true;
 	}

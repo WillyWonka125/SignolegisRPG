@@ -1,0 +1,872 @@
+package io.github.willywonka125.SignolegisRPG.quests.generated;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.MemoryConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.world.WorldLoadEvent;
+
+import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceKind;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
+import io.github.willywonka125.SignolegisRPG.integration.places.Places;
+import io.github.willywonka125.SignolegisRPG.quests.Quest;
+import io.github.willywonka125.SignolegisRPG.quests.QuestAbandonEvent;
+import io.github.willywonka125.SignolegisRPG.quests.QuestCompleteEvent;
+import io.github.willywonka125.SignolegisRPG.quests.QuestManager;
+import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
+import io.github.willywonka125.SignolegisRPG.quests.QuestStartEvent;
+import io.github.willywonka125.SignolegisRPG.quests.progress.PlayerQuestData;
+import io.github.willywonka125.SignolegisRPG.util.Text;
+
+/**
+ * Generated quests: made from templates (quests/templates) for givers, saved as ordinary quest files in
+ * quests/generated (with a generated: section on top), and loaded into the QuestRegister like any quest,
+ * so the quest log, HUD and objectives work as usual.
+ * <ul>
+ * <li><b>Offers.</b> Each giver with a pool has a few offers (quests.generated.offers_per_giver), made the
+ * first time someone talks to it, the same for everyone. They are replaced every day at refresh_hour
+ * (server time), or when more than a day has passed. Offers nobody accepted are deleted then.</li>
+ * <li><b>Accepted quests never expire.</b> A generated quest's file is deleted only once it isn't offered
+ * any more and nobody is doing it.</li>
+ * <li><b>Shared</b> templates: the first player to finish claims the quest; it ends for everyone else.</li>
+ * <li><b>Limits.</b> A player can do at most max_active generated quests at once; each template can have
+ * its own cooldown and max_completions (counted per template, not per quest).</li>
+ * <li><b>World resets.</b> A quest whose world now has another UID or seed is ended for everyone
+ * (completions stay counted).</li>
+ * </ul>
+ * State (offers, who is doing what, claims) is kept in quests/generated/_state.yml.
+ */
+public class GeneratedQuests implements Listener {
+
+	private static final String TEMPLATE_FOLDER = "templates";
+	private static final String GENERATED_FOLDER = "generated";
+	private static final String STATE_FILE = "_state.yml";
+	private static final String JAR_TEMPLATES = "quest_templates/";
+	private static final String[] DEFAULT_TEMPLATES = { "README.txt", "scout_town.yml", "delve_dungeon.yml", "visit_site.yml",
+			"cull_monsters.yml" };
+	/** A giver whose pool had nothing to offer tries again after this long (not on every click). */
+	private static final long RETRY_EMPTY_MS = 10 * 60 * 1000L;
+	private static final long REFRESH_CHECK_TICKS = 20L * 60;
+
+	/** A giver's current offers (quest ids) and when they were made. */
+	private record Offers(List<String> ids, long made) { }
+
+	/** Who finished a shared quest first. */
+	public record Claim(UUID by, String name, long at) { }
+
+	private final Signolegis si;
+	private final QuestRegister qr;
+	private final QuestManager qm;
+	private final Logger logger;
+	private final File templateFolder;
+	private final File generatedFolder;
+	private final File stateFile;
+	private final Random random = new Random();
+
+	private final Map<String, QuestTemplate> templates = new LinkedHashMap<>();
+	/** Every loaded generated quest's origin, by quest id. */
+	private final Map<String, GeneratedInfo> infos = new LinkedHashMap<>();
+	/** Offers by giver key. */
+	private final Map<String, Offers> givers = new LinkedHashMap<>();
+	/** Players doing each generated quest (online or not), by quest id. */
+	private final Map<String, Set<UUID>> holders = new HashMap<>();
+	private final Map<String, Claim> claims = new HashMap<>();
+	/** Quests ended for everyone (claimed, world reset), by quest id: the message for players still doing them. */
+	private final Map<String, String> ended = new HashMap<>();
+	/** Why the last offers for a giver came out short (for /sg gen offers); not saved. */
+	private final Map<String, List<String>> lastProblems = new HashMap<>();
+
+	private long lastRefresh = 0;
+	private long counter = 0;
+	private RewardScaler scaler;
+
+	public GeneratedQuests(Signolegis instance) {
+		si = instance;
+		qr = si.getQuestRegister();
+		qm = si.getQuestManager();
+		logger = si.getLogger();
+		templateFolder = new File(qr.getFolder(), TEMPLATE_FOLDER);
+		generatedFolder = new File(qr.getFolder(), GENERATED_FOLDER);
+		stateFile = new File(generatedFolder, STATE_FILE);
+		scaler = RewardScaler.linear(si.getConfig().getDouble("quests.generated.reward_multiplier", 1.0));
+	}
+
+	// -- Settings -----------------------------------
+
+	private int offersPerGiver() {
+		return Math.max(1, si.getConfig().getInt("quests.generated.offers_per_giver", 3));
+	}
+
+	private int maxActive() {
+		return Math.max(1, si.getConfig().getInt("quests.generated.max_active", 5));
+	}
+
+	private int refreshHour() {
+		return Math.floorMod(si.getConfig().getInt("quests.generated.refresh_hour", 6), 24);
+	}
+
+	/** Replaces how reward amounts are worked out (e.g. by a future experience system). */
+	public void setRewardScaler(RewardScaler scaler) {
+		this.scaler = Objects.requireNonNull(scaler);
+	}
+
+	public RewardScaler getRewardScaler() {
+		return scaler;
+	}
+
+	// -- Loading ------------------------------------
+
+	/** Loads templates, generated quests and the saved state. Call once on enable, before QuestManager.start(). */
+	public void load() {
+		loadTemplates();
+		loadGeneratedQuests();
+		loadState();
+	}
+
+	/** Starts the refresh timer and the start rules. Call once on enable, after QuestManager.start(). */
+	public void start() {
+		qm.addStartCheck(this::whyCannotStart);
+		Bukkit.getScheduler().runTaskTimer(si, this::checkRefresh, REFRESH_CHECK_TICKS, REFRESH_CHECK_TICKS);
+		// Next tick, once Multiverse has loaded its worlds:
+		Bukkit.getScheduler().runTask(si, () -> {
+			checkRefresh();
+			checkWorlds();
+			for (Player p : Bukkit.getOnlinePlayers()) {
+				reconcile(p);
+			}
+		});
+	}
+
+	/**
+	 * (Re)loads the templates folder; on first use, fills it with the example templates.
+	 * @return How many templates loaded.
+	 */
+	public int loadTemplates() {
+		templates.clear();
+		if (!templateFolder.isDirectory()) {
+			copyDefaultTemplates();
+		}
+		File[] files = templateFolder.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
+		if (files == null) {
+			files = new File[0];
+		}
+		java.util.Arrays.sort(files);
+		boolean vault = hasVault();
+		boolean moneyLeftOut = false;
+		for (File f : files) {
+			String id = f.getName().substring(0, f.getName().length() - 4);
+			String where = "Quest template (templates/" + f.getName() + "): ";
+			if (!QuestRegister.ID_PATTERN.matcher(id).matches()) {
+				logger.warning(where + "skipped; template file names may only use a-z, 0-9 and _.");
+				continue;
+			}
+			try {
+				QuestTemplate t = QuestTemplate.load(id, YamlConfiguration.loadConfiguration(f));
+				List<String> problems = validate(t);
+				if (!problems.isEmpty()) {
+					logger.warning(where + "skipped: " + String.join("; ", problems));
+					continue;
+				}
+				templates.put(id, t);
+				moneyLeftOut |= !vault && hasMoney(t.body());
+			} catch (RuntimeException ex) {
+				logger.warning(where + "skipped: " + ex.getMessage());
+			}
+		}
+		if (moneyLeftOut) {
+			logger.info("Vault isn't installed: MONEY rewards in generated quests are left out until it is.");
+		}
+		logger.info("Loaded " + templates.size() + " quest template(s).");
+		return templates.size();
+	}
+
+	private void copyDefaultTemplates() {
+		templateFolder.mkdirs();
+		for (String name : DEFAULT_TEMPLATES) {
+			try (InputStream in = si.getResource(JAR_TEMPLATES + name)) {
+				if (in != null) {
+					Files.copy(in, new File(templateFolder, name).toPath());
+				}
+			} catch (IOException ex) {
+				logger.log(Level.WARNING, "Could not copy the example quest template " + name, ex);
+			}
+		}
+		logger.info("Created quests/templates with example quest templates.");
+	}
+
+	/** Fills a template with example values and checks the quest it makes loads. @return The problems (empty = fine). */
+	private List<String> validate(QuestTemplate t) {
+		Map<String, Object> values = new HashMap<>();
+		values.put("giver.name", "Example");
+		values.put("giver.place", "Example");
+		values.put("giver.npc", -1);
+		if (t.target() != null) {
+			World any = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0);
+			putPlace(values, new PlaceRef(t.target().kind(), 1, any != null ? any.getName() : "world", "Example",
+					t.target().subtypes().isEmpty() ? "example" : t.target().subtypes().get(0), 0, 500, Math.max(1, t.target().minTier()),
+					false), 500, "north");
+		}
+		t.rewardAmounts().keySet().forEach(name -> values.put("reward." + name, 10));
+		@SuppressWarnings("unchecked")
+		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(t.body(), values);
+		List<String> problems = new ArrayList<>();
+		Set<String> unknown = Placeholders.leftovers(body);
+		if (!unknown.isEmpty()) {
+			problems.add("unknown placeholder(s) " + String.join(", ", unknown)
+					+ (t.target() == null ? " ({place.*} needs a template.target)" : ""));
+		}
+		prepareBody(body);
+		ConfigurationSection section = new MemoryConfiguration().createSection("quest", body);
+		problems.addAll(qr.check(QuestRegister.GENERATED_PREFIX + t.id() + "_0", section));
+		return problems;
+	}
+
+	private void loadGeneratedQuests() {
+		qr.clearGenerated();
+		infos.clear();
+		File[] files = generatedFolder.listFiles((dir, name) -> name.startsWith(QuestRegister.GENERATED_PREFIX) && name.endsWith(".yml"));
+		if (files == null) {
+			return;
+		}
+		for (File f : files) {
+			String id = f.getName().substring(0, f.getName().length() - 4);
+			try {
+				YamlConfiguration yml = YamlConfiguration.loadConfiguration(f);
+				GeneratedInfo info = GeneratedInfo.load(yml.getConfigurationSection("generated"));
+				if (qr.addGenerated(id, yml) == null) {
+					setAside(f, "see above");
+					continue;
+				}
+				infos.put(id, info);
+			} catch (RuntimeException ex) {
+				setAside(f, ex.getMessage());
+			}
+		}
+		if (!infos.isEmpty()) {
+			logger.info("Loaded " + infos.size() + " generated quest(s).");
+		}
+	}
+
+	/** Renames a generated quest file that doesn't load to .broken, so it isn't tried on every start. */
+	private void setAside(File f, String why) {
+		File broken = new File(f.getPath() + ".broken");
+		boolean moved = !broken.exists() && f.renameTo(broken);
+		logger.warning("Generated quest " + f.getName() + " failed to load (" + why + ")" + (moved ? "; renamed to " + broken.getName() : "")
+				+ ". Players doing it will have it ended.");
+	}
+
+	private void loadState() {
+		givers.clear();
+		holders.clear();
+		claims.clear();
+		ended.clear();
+		if (!stateFile.exists()) {
+			return;
+		}
+		YamlConfiguration yml = YamlConfiguration.loadConfiguration(stateFile);
+		lastRefresh = yml.getLong("last_refresh", 0);
+		counter = yml.getLong("counter", 0);
+		ConfigurationSection g = yml.getConfigurationSection("givers");
+		if (g != null) {
+			for (String key : g.getKeys(false)) {
+				List<String> ids = new ArrayList<>(g.getStringList(key + ".offers"));
+				ids.removeIf(id -> !infos.containsKey(id));
+				givers.put(key, new Offers(ids, g.getLong(key + ".made")));
+			}
+		}
+		ConfigurationSection h = yml.getConfigurationSection("holders");
+		if (h != null) {
+			for (String id : h.getKeys(false)) {
+				Set<UUID> set = new LinkedHashSet<>();
+				for (String u : h.getStringList(id)) {
+					try {
+						set.add(UUID.fromString(u));
+					} catch (IllegalArgumentException ignored) {
+						// a broken entry: forget it
+					}
+				}
+				if (!set.isEmpty()) {
+					holders.put(id, set);
+				}
+			}
+		}
+		ConfigurationSection c = yml.getConfigurationSection("claims");
+		if (c != null) {
+			for (String id : c.getKeys(false)) {
+				try {
+					claims.put(id, new Claim(UUID.fromString(c.getString(id + ".by")), c.getString(id + ".name", "Someone"), c.getLong(id + ".at")));
+				} catch (IllegalArgumentException | NullPointerException ignored) {
+					// a broken entry: forget it
+				}
+			}
+		}
+		ConfigurationSection e = yml.getConfigurationSection("ended");
+		if (e != null) {
+			for (String id : e.getKeys(false)) {
+				ended.put(id, e.getString(id, "this quest has ended."));
+			}
+		}
+	}
+
+	private void saveState() {
+		YamlConfiguration yml = new YamlConfiguration();
+		yml.options().setHeader(List.of("Generated quest state: offers, who is doing what, claims. Managed by the plugin; don't edit while the server runs."));
+		yml.set("last_refresh", lastRefresh);
+		yml.set("counter", counter);
+		for (Map.Entry<String, Offers> e : givers.entrySet()) {
+			yml.set("givers." + e.getKey() + ".offers", e.getValue().ids());
+			yml.set("givers." + e.getKey() + ".made", e.getValue().made());
+		}
+		for (Map.Entry<String, Set<UUID>> e : holders.entrySet()) {
+			yml.set("holders." + e.getKey(), e.getValue().stream().map(UUID::toString).toList());
+		}
+		for (Map.Entry<String, Claim> e : claims.entrySet()) {
+			yml.set("claims." + e.getKey() + ".by", e.getValue().by().toString());
+			yml.set("claims." + e.getKey() + ".name", e.getValue().name());
+			yml.set("claims." + e.getKey() + ".at", e.getValue().at());
+		}
+		ended.forEach((id, message) -> yml.set("ended." + id, message));
+		try {
+			generatedFolder.mkdirs();
+			yml.save(stateFile);
+		} catch (IOException ex) {
+			logger.log(Level.SEVERE, "Could not save " + GENERATED_FOLDER + "/" + STATE_FILE, ex);
+		}
+	}
+
+	// -- Offers -------------------------------------
+
+	/**
+	 * The giver's current offers, made now if it has none since the last refresh.
+	 * @return The offered quests (empty if the giver has no pool, or nothing in its pool fits).
+	 */
+	public List<Quest> offers(Giver giver) {
+		checkRefresh();
+		if (giver.pools().isEmpty() || giver.location() == null) {
+			return List.of();
+		}
+		Offers current = givers.get(giver.key());
+		long now = System.currentTimeMillis();
+		if (current == null || (current.ids().isEmpty() && now - current.made() > RETRY_EMPTY_MS)) {
+			current = makeOffers(giver);
+			givers.put(giver.key(), current);
+			saveState();
+		}
+		return current.ids().stream().map(qr::getQuest).filter(Objects::nonNull).toList();
+	}
+
+	/** Picks templates from the giver's pool (weighted, different ones first) and generates up to offers_per_giver quests. */
+	private Offers makeOffers(Giver giver) {
+		List<String> problems = new ArrayList<>();
+		List<QuestTemplate> pool = templates.values().stream().filter(t -> t.inAnyPool(giver.pools())).toList();
+		if (pool.isEmpty()) {
+			problems.add("no template is in pool(s) " + String.join(", ", giver.pools()));
+		}
+		List<String> ids = new ArrayList<>();
+		Set<String> usedTargets = new HashSet<>();
+		int wanted = offersPerGiver();
+		// First pass: different templates. Second pass: repeat targeted templates (with other targets) if still short.
+		for (int pass = 0; pass < 2 && ids.size() < wanted; pass++) {
+			List<QuestTemplate> left = new ArrayList<>(pass == 0 ? pool : pool.stream().filter(t -> t.target() != null).toList());
+			while (ids.size() < wanted && !left.isEmpty()) {
+				QuestTemplate t = pickWeighted(left);
+				left.remove(t);
+				List<String> why = new ArrayList<>();
+				Quest quest = generate(t, giver, usedTargets, why);
+				if (quest != null) {
+					ids.add(quest.getId());
+				} else if (pass == 0) {
+					why.forEach(w -> problems.add(t.id() + ": " + w));
+				}
+			}
+		}
+		lastProblems.put(giver.key(), problems);
+		return new Offers(ids, System.currentTimeMillis());
+	}
+
+	private QuestTemplate pickWeighted(List<QuestTemplate> list) {
+		int total = list.stream().mapToInt(QuestTemplate::weight).sum();
+		int roll = random.nextInt(total);
+		for (QuestTemplate t : list) {
+			roll -= t.weight();
+			if (roll < 0) {
+				return t;
+			}
+		}
+		return list.get(list.size() - 1);
+	}
+
+	/**
+	 * Generates one quest from a template for an admin (/sg gen generate). It counts as an offer of the
+	 * admin's own giver key, so it's deleted at the next refresh if nobody takes it.
+	 * @param problems Filled with the reasons, if it fails.
+	 * @return The quest, or null.
+	 */
+	public Quest generateForAdmin(String templateId, Giver giver, List<String> problems) {
+		QuestTemplate t = templates.get(templateId);
+		if (t == null) {
+			problems.add("there is no loaded template '" + templateId + "'");
+			return null;
+		}
+		Offers current = givers.get(giver.key());
+		Set<String> used = new HashSet<>();
+		if (current != null) {
+			current.ids().stream().map(infos::get).filter(Objects::nonNull).map(GeneratedInfo::target).filter(Objects::nonNull).forEach(used::add);
+		}
+		Quest quest = generate(t, giver, used, problems);
+		if (quest != null) {
+			List<String> ids = new ArrayList<>(current != null ? current.ids() : List.of());
+			ids.add(quest.getId());
+			givers.put(giver.key(), new Offers(ids, current != null ? current.made() : System.currentTimeMillis()));
+			saveState();
+		}
+		return quest;
+	}
+
+	/**
+	 * Makes one quest from a template: picks a target around the giver, fills in the placeholders, saves
+	 * quests/generated/&lt;id&gt;.yml and loads it.
+	 * @param usedTargets Targets of the giver's other offers (skipped); the new target is added.
+	 * @param problems Filled with the reasons, if it fails.
+	 * @return The quest, or null.
+	 */
+	private Quest generate(QuestTemplate t, Giver giver, Set<String> usedTargets, List<String> problems) {
+		Location at = giver.location();
+		World world = at.getWorld();
+		if (world == null) {
+			problems.add("the giver's world isn't loaded");
+			return null;
+		}
+		Places places = si.getPlaces();
+		List<PlaceRef> giverPlaces = places.isActive(world) ? places.placesAt(at) : List.of();
+		Map<String, Object> values = new HashMap<>();
+		values.put("giver.name", giver.name());
+		values.put("giver.npc", giver.npcId());
+		values.put("giver.place", giverPlaces.stream().filter(p -> p.kind() == PlaceKind.SETTLEMENT).map(PlaceRef::name).findFirst()
+				.orElse(giverPlaces.isEmpty() ? "these parts" : giverPlaces.get(0).name()));
+
+		PlaceRef target = null;
+		double distance = 0;
+		if (t.target() != null) {
+			TargetSpec spec = t.target();
+			if (!places.isAvailable() || !places.isActive(world)) {
+				problems.add("needs generated places, which aren't available in " + world.getName());
+				return null;
+			}
+			Set<String> skip = new HashSet<>(usedTargets);
+			if (spec.skipGiverPlace()) {
+				giverPlaces.forEach(p -> skip.add(p.key()));
+			}
+			int gx = at.getBlockX(), gz = at.getBlockZ();
+			List<PlaceRef> candidates = places.near(world, spec.kind(), gx, gz, spec.maxDistance()).stream()
+					.filter(p -> !skip.contains(p.key()) && spec.accepts(p, p.distance(gx, gz))).toList();
+			if (candidates.isEmpty()) {
+				problems.add("no " + spec.describe() + " around " + gx + ", " + gz);
+				return null;
+			}
+			target = candidates.get(random.nextInt(candidates.size()));
+			distance = target.distance(gx, gz);
+			putPlace(values, target, distance, direction(target.x() - gx, target.z() - gz));
+		}
+		int tier = target != null ? target.tier() : 0;
+		for (Map.Entry<String, RewardFormula> e : t.rewardAmounts().entrySet()) {
+			values.put("reward." + e.getKey(), scaler.amount(t, e.getKey(), e.getValue(), tier, distance));
+		}
+
+		@SuppressWarnings("unchecked")
+		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(t.body(), values);
+		prepareBody(body);
+		String id = QuestRegister.GENERATED_PREFIX + t.id() + "_" + (++counter);
+		GeneratedInfo info = new GeneratedInfo(t.id(), giver.key(), giver.npcId(), System.currentTimeMillis(), world.getName(),
+				world.getUID().toString(), world.getSeed(), t.shared(), target != null ? target.key() : null);
+
+		YamlConfiguration out = new YamlConfiguration();
+		info.write(out.createSection("generated"));
+		body.forEach((key, value) -> out.set(key, value));
+		File file = file(id);
+		try {
+			generatedFolder.mkdirs();
+			out.save(file);
+		} catch (IOException ex) {
+			logger.log(Level.SEVERE, "Could not save generated quest " + id, ex);
+			problems.add("couldn't save the quest file (see the console)");
+			return null;
+		}
+		// Load it back from the file, exactly as it will load after a restart.
+		Quest quest = qr.addGenerated(id, YamlConfiguration.loadConfiguration(file));
+		if (quest == null) {
+			file.delete();
+			problems.add("the quest it made doesn't load (see the console)");
+			return null;
+		}
+		infos.put(id, info);
+		if (target != null) {
+			usedTargets.add(target.key());
+		}
+		saveState(); // the counter
+		return quest;
+	}
+
+	private static void putPlace(Map<String, Object> values, PlaceRef p, double distance, String direction) {
+		values.put("place.name", p.name());
+		values.put("place.id", p.id());
+		values.put("place.world", p.world());
+		values.put("place.x", p.x());
+		values.put("place.z", p.z());
+		values.put("place.kind", p.kind().name().toLowerCase(Locale.ROOT));
+		values.put("place.type", p.type().replace('_', ' ').toLowerCase(Locale.ROOT)); // for text: "wizard tower"
+		values.put("place.tier", p.tier());
+		values.put("place.distance", (int) (Math.round(distance / 10.0) * 10));
+		values.put("place.direction", direction);
+	}
+
+	/** @return e.g. "north-east" for a target dx, dz away (north is -z). */
+	static String direction(int dx, int dz) {
+		if (dx == 0 && dz == 0) {
+			return "right here";
+		}
+		double angle = Math.toDegrees(Math.atan2(dx, -dz));
+		if (angle < 0) {
+			angle += 360;
+		}
+		String[] names = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
+		return names[(int) Math.round(angle / 45) % 8];
+	}
+
+	/** Settings every generated quest has, whatever the template says; MONEY left out without Vault. */
+	private void prepareBody(Map<String, Object> body) {
+		body.put("max_completions", 1);
+		body.put("cooldown", 0);
+		body.put("announce", false);
+		body.put("hidden", false);
+		if (!hasVault() && body.get("rewards") instanceof List<?> list) {
+			List<Object> kept = new ArrayList<>();
+			for (Object o : list) {
+				if (!(o instanceof Map<?, ?> m && "MONEY".equalsIgnoreCase(String.valueOf(m.get("type"))))) {
+					kept.add(o);
+				}
+			}
+			body.put("rewards", kept);
+		}
+	}
+
+	private static boolean hasVault() {
+		return Bukkit.getPluginManager().getPlugin("Vault") != null;
+	}
+
+	private static boolean hasMoney(Map<String, Object> body) {
+		return body.get("rewards") instanceof List<?> list
+				&& list.stream().anyMatch(o -> o instanceof Map<?, ?> m && "MONEY".equalsIgnoreCase(String.valueOf(m.get("type"))));
+	}
+
+	private File file(String id) {
+		return new File(generatedFolder, id + ".yml");
+	}
+
+	/** Forgets a giver's offers (e.g. its pool changed); quests nobody is doing are deleted. */
+	public void clearOffers(String giverKey) {
+		Offers old = givers.remove(giverKey);
+		lastProblems.remove(giverKey);
+		if (old != null) {
+			old.ids().forEach(this::maybeDelete);
+		}
+		saveState();
+	}
+
+	// -- Daily refresh -------------------------------
+
+	/** Refreshes if refresh_hour has passed since the last refresh (which also covers "more than a day ago"). */
+	private void checkRefresh() {
+		long now = System.currentTimeMillis();
+		if (lastRefresh < lastRefreshTime(now)) {
+			refresh();
+		}
+	}
+
+	/** @return The most recent refresh_hour:00 (server time) at or before now. */
+	private long lastRefreshTime(long now) {
+		ZoneId zone = ZoneId.systemDefault();
+		ZonedDateTime time = Instant.ofEpochMilli(now).atZone(zone);
+		ZonedDateTime boundary = time.toLocalDate().atTime(refreshHour(), 0).atZone(zone);
+		if (boundary.isAfter(time)) {
+			boundary = boundary.minusDays(1);
+		}
+		return boundary.toInstant().toEpochMilli();
+	}
+
+	/** Drops every giver's offers (new ones are made when someone next talks to them) and deletes quests nobody is doing. */
+	public void refresh() {
+		lastRefresh = System.currentTimeMillis();
+		givers.clear();
+		lastProblems.clear();
+		int before = infos.size();
+		for (String id : new ArrayList<>(infos.keySet())) {
+			maybeDelete(id);
+		}
+		checkWorlds();
+		saveState();
+		logger.info("Generated quest offers refreshed (" + (before - infos.size()) + " unaccepted quest(s) removed).");
+	}
+
+	// -- Rules --------------------------------------
+
+	/** The QuestManager start check for generated quests. */
+	private String whyCannotStart(Player player, Quest quest) {
+		GeneratedInfo info = infos.get(quest.getId());
+		if (info == null) {
+			return null;
+		}
+		Claim claim = claims.get(quest.getId());
+		if (claim != null) {
+			return claim.name() + " already finished this quest.";
+		}
+		if (ended.containsKey(quest.getId())) {
+			return "This quest is no longer available.";
+		}
+		PlayerQuestData data = qm.getData(player);
+		long active = data.getActive().keySet().stream().filter(qr::isGenerated).count();
+		if (active >= maxActive()) {
+			return "You can only take " + maxActive() + " of these quests at once. Finish or abandon one first.";
+		}
+		QuestTemplate t = templates.get(info.template());
+		PlayerQuestData.Completion done = data.getTemplateCompletion(info.template());
+		if (t != null && done != null) {
+			if (t.maxCompletions() > 0 && done.count() >= t.maxCompletions()) {
+				return "You have done quests like this as many times as you can.";
+			}
+			long readyAt = done.last() + t.cooldown() * 1000L;
+			long now = System.currentTimeMillis();
+			if (now < readyAt) {
+				return "You can take another quest like this in " + Text.formatDuration((readyAt - now + 999) / 1000) + ".";
+			}
+		}
+		return null;
+	}
+
+	// -- Events -------------------------------------
+
+	@EventHandler
+	public void onStart(QuestStartEvent e) {
+		if (infos.containsKey(e.getQuest().getId())) {
+			holders.computeIfAbsent(e.getQuest().getId(), k -> new LinkedHashSet<>()).add(e.getPlayer().getUniqueId());
+			saveState();
+		}
+	}
+
+	@EventHandler
+	public void onComplete(QuestCompleteEvent e) {
+		String id = e.getQuest().getId();
+		GeneratedInfo info = infos.get(id);
+		if (info == null) {
+			return;
+		}
+		Player player = e.getPlayer();
+		qm.getData(player).recordTemplateCompletion(info.template(), System.currentTimeMillis());
+		removeHolder(id, player.getUniqueId());
+		if (info.shared() && !claims.containsKey(id)) {
+			claims.put(id, new Claim(player.getUniqueId(), player.getName(), System.currentTimeMillis()));
+			endForEveryone(id, player.getName() + " finished it first.");
+		}
+		saveState();
+		maybeDelete(id);
+	}
+
+	@EventHandler
+	public void onAbandon(QuestAbandonEvent e) {
+		if (infos.containsKey(e.getQuestId()) || holders.containsKey(e.getQuestId())) {
+			removeHolder(e.getQuestId(), e.getPlayer().getUniqueId());
+			saveState();
+			maybeDelete(e.getQuestId());
+		}
+	}
+
+	@EventHandler
+	public void onJoin(PlayerJoinEvent e) {
+		reconcile(e.getPlayer());
+	}
+
+	@EventHandler
+	public void onWorldLoad(WorldLoadEvent e) {
+		checkWorlds();
+	}
+
+	/**
+	 * Brings the state in line with a player's quests: ends generated quests that ended while they were
+	 * away (claimed, world reset, or gone), and fixes who-is-doing-what after an admin reset.
+	 */
+	private void reconcile(Player player) {
+		UUID uuid = player.getUniqueId();
+		PlayerQuestData data = qm.getData(player);
+		boolean changed = false;
+		for (String id : new ArrayList<>(data.getActive().keySet())) {
+			if (!id.startsWith(QuestRegister.GENERATED_PREFIX)) {
+				continue;
+			}
+			String message = ended.get(id);
+			if (message != null) {
+				qm.end(player, id, message);
+			} else if (!qr.isGenerated(id)) {
+				qm.end(player, id, "this quest no longer exists.");
+			} else if (holders.computeIfAbsent(id, k -> new LinkedHashSet<>()).add(uuid)) {
+				changed = true;
+			}
+		}
+		for (String id : new ArrayList<>(holders.keySet())) {
+			if (holders.get(id).contains(uuid) && !data.isActive(id)) {
+				removeHolder(id, uuid);
+				changed = true;
+				maybeDelete(id);
+			}
+		}
+		if (changed) {
+			saveState();
+		}
+	}
+
+	// -- Ending and cleanup ----------------------------
+
+	/** Ends generated quests whose world was reset (other UID or seed). Completions stay counted. */
+	private void checkWorlds() {
+		for (Map.Entry<String, GeneratedInfo> e : new ArrayList<>(infos.entrySet())) {
+			GeneratedInfo info = e.getValue();
+			if (ended.containsKey(e.getKey())) {
+				continue;
+			}
+			World w = Bukkit.getWorld(info.world());
+			if (w != null && (!w.getUID().toString().equals(info.worldUid()) || w.getSeed() != info.seed())) {
+				logger.info("Generated quest " + e.getKey() + " ended: world '" + info.world() + "' was reset.");
+				endForEveryone(e.getKey(), "its world (" + info.world() + ") has been reset.");
+				maybeDelete(e.getKey());
+			}
+		}
+	}
+
+	/** Takes the quest out of every offer and ends it for everyone doing it (offline players: when they join). */
+	private void endForEveryone(String id, String message) {
+		ended.put(id, message);
+		for (Map.Entry<String, Offers> e : givers.entrySet()) {
+			if (e.getValue().ids().contains(id)) {
+				List<String> ids = new ArrayList<>(e.getValue().ids());
+				ids.remove(id);
+				e.setValue(new Offers(ids, e.getValue().made()));
+			}
+		}
+		for (UUID uuid : new ArrayList<>(holders.getOrDefault(id, Set.of()))) {
+			Player p = Bukkit.getPlayer(uuid);
+			if (p != null) {
+				qm.end(p, id, message); // fires QuestAbandonEvent, which removes the holder
+			}
+		}
+		saveState();
+	}
+
+	private void removeHolder(String id, UUID uuid) {
+		Set<UUID> set = holders.get(id);
+		if (set != null && set.remove(uuid) && set.isEmpty()) {
+			holders.remove(id);
+		}
+	}
+
+	private boolean isOffered(String id) {
+		return givers.values().stream().anyMatch(o -> o.ids().contains(id));
+	}
+
+	/** Deletes a generated quest once it isn't offered and nobody is doing it. */
+	private void maybeDelete(String id) {
+		if (isOffered(id) || holders.containsKey(id)) {
+			return;
+		}
+		file(id).delete();
+		qr.removeGenerated(id);
+		boolean had = infos.remove(id) != null;
+		claims.remove(id);
+		ended.remove(id);
+		if (had) {
+			saveState();
+		}
+	}
+
+	// -- For commands and other parts of the plugin ----
+
+	/** @return Loaded templates by id (read-only). */
+	public Map<String, QuestTemplate> getTemplates() {
+		return Collections.unmodifiableMap(templates);
+	}
+
+	/** @return Where a generated quest came from, or null if it isn't one. */
+	public GeneratedInfo getInfo(String questId) {
+		return infos.get(questId);
+	}
+
+	/** @return Ids of every loaded generated quest. */
+	public Collection<String> getIds() {
+		return Collections.unmodifiableSet(infos.keySet());
+	}
+
+	/** @return How many players (online or not) are doing it. */
+	public int holderCount(String questId) {
+		return holders.getOrDefault(questId, Set.of()).size();
+	}
+
+	/** @return The giver keys currently offering it. */
+	public List<String> offeredBy(String questId) {
+		return givers.entrySet().stream().filter(e -> e.getValue().ids().contains(questId)).map(Map.Entry::getKey).toList();
+	}
+
+	public Claim getClaim(String questId) {
+		return claims.get(questId);
+	}
+
+	/** @return The message for players if it ended for everyone, else null. */
+	public String getEnded(String questId) {
+		return ended.get(questId);
+	}
+
+	/** @return Why the giver's last offers came out short (empty if they didn't, or none were made yet). */
+	public List<String> getLastProblems(String giverKey) {
+		return lastProblems.getOrDefault(giverKey, List.of());
+	}
+
+	/** @return true if the quest is generated and was given out by this giver. */
+	public boolean isFrom(String questId, String giverKey) {
+		GeneratedInfo info = infos.get(questId);
+		return info != null && info.giver().equals(giverKey);
+	}
+
+	/** @return When offers are next replaced (millis). */
+	public long nextRefresh() {
+		return Instant.ofEpochMilli(lastRefreshTime(System.currentTimeMillis())).atZone(ZoneId.systemDefault()).plusDays(1).toInstant()
+				.toEpochMilli();
+	}
+}

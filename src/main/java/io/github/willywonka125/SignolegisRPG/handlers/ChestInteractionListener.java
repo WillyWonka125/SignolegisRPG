@@ -75,8 +75,8 @@ public class ChestInteractionListener implements Listener {
 	}
 	
 	private boolean isTake(InventoryClickEvent ice) {
-		//Is action in the chest?
-		boolean inChest = ice.getRawSlot() < ice.getView().getTopInventory().getSize();
+		//Is action in the chest? (Clicks outside the window have raw slot -999.)
+		boolean inChest = ice.getRawSlot() >= 0 && ice.getRawSlot() < ice.getView().getTopInventory().getSize();
 		InventoryAction iceAction = ice.getAction();
 		switch (iceAction) {
 		case PICKUP_ALL, PICKUP_HALF, PICKUP_ONE, PICKUP_SOME -> {
@@ -110,8 +110,8 @@ public class ChestInteractionListener implements Listener {
 	}
 	
 	private boolean isPut(InventoryClickEvent ice) {
-		boolean inChest = ice.getRawSlot() < ice.getView().getTopInventory().getSize();
-				InventoryAction iceAction = ice.getAction();
+		boolean inChest = ice.getRawSlot() >= 0 && ice.getRawSlot() < ice.getView().getTopInventory().getSize();
+		InventoryAction iceAction = ice.getAction();
 		switch (iceAction) {
 		case PLACE_ALL, PLACE_ONE, PLACE_SOME -> {
 			return inChest;

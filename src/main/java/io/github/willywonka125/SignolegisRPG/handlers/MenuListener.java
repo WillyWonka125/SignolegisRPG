@@ -23,6 +23,9 @@ public class MenuListener implements Listener {
 	public void onInventoryClickEvent(InventoryClickEvent e) {
 		if (e.getView().getTopInventory().getHolder() instanceof Menu menu) {
 			e.setCancelled(true);
+			if (e.getRawSlot() < 0) {
+				return; // click outside the window (raw slot -999): not a slot of either inventory
+			}
 			if (e.getRawSlot() < menu.getInventory().getSize()) {
 				menu.handleClick(e.getWhoClicked(), e.getRawSlot(), e.getClick());
 			} else {

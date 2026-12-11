@@ -7,15 +7,19 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.bukkit.ChatColor;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.quests.Quest;
 import io.github.willywonka125.SignolegisRPG.quests.QuestGiverMenu;
 import io.github.willywonka125.SignolegisRPG.quests.QuestManager;
 import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
+import io.github.willywonka125.SignolegisRPG.quests.generated.GeneratedQuests;
+import io.github.willywonka125.SignolegisRPG.quests.generated.Giver;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.DeliverObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.TalkObjective;
 import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
@@ -28,8 +32,9 @@ import net.citizensnpcs.api.npc.NPC;
  * Right-clicking a Citizens NPC:
  * <ol>
  * <li>TALK / DELIVER objectives for this NPC progress first. If one did, that's all the click does.</li>
- * <li>Otherwise, if the NPC is a quest giver (QuestNPC trait): with one quest, it's offered in chat
- * (with a clickable [Accept]); with several, a menu opens.</li>
+ * <li>Otherwise, if the NPC is a quest giver (QuestNPC trait): its quests, plus today's generated offers if
+ * it has a pool (and generated quests the player took from it). With one quest, it's offered in chat (with
+ * a clickable [Accept]); with several, a menu opens.</li>
  * </ol>
  */
 public class QuestNPCListener implements Listener {
@@ -46,6 +51,12 @@ public class QuestNPCListener implements Listener {
 		si = instance;
 		qm = si.getQuestManager();
 		qr = si.getQuestRegister();
+	}
+
+	/** Forget the player's last click when they leave, so the map doesn't grow forever. */
+	@EventHandler
+	public void onQuit(PlayerQuitEvent e) {
+		lastClick.remove(e.getPlayer().getUniqueId());
 	}
 
 	@EventHandler(ignoreCancelled = true)
@@ -91,6 +102,23 @@ public class QuestNPCListener implements Listener {
 			Quest quest = qr.getQuest(id);
 			// Hidden quests stay secret until the player meets their prerequisites.
 			if (quest != null && qm.isVisible(player, quest)) {
+				quests.add(quest);
+			}
+		}
+		// Generated quests: today's offers from the NPC's pool, plus ones the player took from it earlier.
+		GeneratedQuests generated = si.getGeneratedQuests();
+		String giverKey = Giver.npcKey(npcId);
+		if (!trait.getPools().isEmpty()) {
+			Location at = npc.isSpawned() ? npc.getEntity().getLocation() : npc.getStoredLocation();
+			for (Quest quest : generated.offers(new Giver(giverKey, npc.getName(), at, npcId, trait.getPools()))) {
+				if (!quests.contains(quest)) {
+					quests.add(quest);
+				}
+			}
+		}
+		for (String id : qm.getData(player).getActive().keySet()) {
+			Quest quest = qr.getQuest(id);
+			if (quest != null && !quests.contains(quest) && generated.isFrom(id, giverKey)) {
 				quests.add(quest);
 			}
 		}

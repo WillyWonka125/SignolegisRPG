@@ -1,0 +1,97 @@
+package io.github.willywonka125.SignolegisRPG.quests.generated;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import org.bukkit.configuration.ConfigurationSection;
+
+import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
+import io.github.willywonka125.SignolegisRPG.util.Text;
+
+/**
+ * A quest template: quests/templates/&lt;id&gt;.yml. An ordinary quest (name, description, stages, rewards,
+ * dialogue) with {placeholders}, plus a template: section saying how to fill them in. See the README.txt
+ * in that folder.
+ *
+ * @param id The file name without .yml.
+ * @param weight How often it's picked compared to the pool's other templates.
+ * @param pools The pools (giver groups) it belongs to.
+ * @param shared true = one quest for everyone: the first player to finish it claims it, and it ends for the rest.
+ * @param cooldown Seconds a player must wait after finishing one of these before taking another (0 = none).
+ * @param maxCompletions How many of these a player can ever finish (0 = no limit).
+ * @param target The place the quest is about, or null for quests without one.
+ * @param rewardAmounts Named amounts, scaled by tier and distance: {reward.&lt;name&gt;}.
+ * @param body The quest settings (plain maps and lists), placeholders not yet filled in.
+ */
+public record QuestTemplate(String id, int weight, List<String> pools, boolean shared, long cooldown, int maxCompletions,
+		TargetSpec target, Map<String, RewardFormula> rewardAmounts, Map<String, Object> body) {
+
+	public static final String DEFAULT_POOL = "default";
+
+	/** @throws IllegalArgumentException with the reason, if the template is broken. */
+	static QuestTemplate load(String id, ConfigurationSection yml) {
+		ConfigurationSection t = yml.getConfigurationSection("template");
+		if (t == null) {
+			throw new IllegalArgumentException("missing the 'template:' section");
+		}
+		int weight = t.getInt("weight", 10);
+		if (weight < 1) {
+			throw new IllegalArgumentException("weight must be at least 1");
+		}
+		List<String> pools = new ArrayList<>();
+		if (t.isList("pools")) {
+			t.getStringList("pools").forEach(p -> pools.add(p.toLowerCase(Locale.ROOT)));
+		} else if (t.isString("pools")) {
+			pools.add(t.getString("pools").toLowerCase(Locale.ROOT));
+		}
+		if (pools.isEmpty()) {
+			pools.add(DEFAULT_POOL);
+		}
+		long cooldown = t.isString("cooldown") ? Text.parseDuration(t.getString("cooldown")) : t.getLong("cooldown", 0);
+		int maxCompletions = t.getInt("max_completions", 0);
+		if (cooldown < 0 || maxCompletions < 0) {
+			throw new IllegalArgumentException("cooldown and max_completions can't be negative");
+		}
+		TargetSpec target = t.isConfigurationSection("target") ? TargetSpec.load(t.getConfigurationSection("target")) : null;
+
+		Map<String, RewardFormula> amounts = new LinkedHashMap<>();
+		ConfigurationSection amountSection = t.getConfigurationSection("reward_amounts");
+		if (amountSection != null) {
+			for (String name : amountSection.getKeys(false)) {
+				if (!QuestRegister.ID_PATTERN.matcher(name).matches()) {
+					throw new IllegalArgumentException("reward amount names may only use a-z, 0-9 and _ ('" + name + "')");
+				}
+				amounts.put(name, RewardFormula.load(amountSection, name));
+			}
+		}
+
+		Map<String, Object> body = new LinkedHashMap<>();
+		for (String key : yml.getKeys(false)) {
+			if (!key.equals("template")) {
+				body.put(key, QuestRegister.toPlain(yml.get(key)));
+			}
+		}
+		if (!body.containsKey("stages")) {
+			throw new IllegalArgumentException("has no stages");
+		}
+		String unquoted = Placeholders.unquoted(body);
+		if (unquoted != null) {
+			throw new IllegalArgumentException("put placeholders in quotes, e.g. amount: \"{" + unquoted + "}\" (without quotes YAML reads {...} as a list of settings)");
+		}
+		return new QuestTemplate(id, weight, List.copyOf(pools), t.getBoolean("shared", false), cooldown, maxCompletions, target,
+				Map.copyOf(amounts), body);
+	}
+
+	/** @return true if givers with this pool offer it. */
+	public boolean inPool(String pool) {
+		return pool != null && pools.contains(pool.toLowerCase(Locale.ROOT));
+	}
+
+	/** @return true if givers with any of these pools offer it. */
+	public boolean inAnyPool(List<String> givenPools) {
+		return givenPools.stream().anyMatch(this::inPool);
+	}
+}

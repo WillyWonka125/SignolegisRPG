@@ -1,10 +1,17 @@
 package io.github.willywonka125.SignolegisRPG.quests;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
+import io.github.willywonka125.SignolegisRPG.quests.generated.GeneratedQuests;
+import io.github.willywonka125.SignolegisRPG.quests.generated.Giver;
+import io.github.willywonka125.SignolegisRPG.quests.objectives.EnterObjective;
 import io.github.willywonka125.SignolegisRPG.util.QuestNPC;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 import net.citizensnpcs.api.CitizensAPI;
@@ -14,7 +21,7 @@ import net.citizensnpcs.api.npc.NPC;
  * Admin quest commands, under /sg:
  * <ul>
  * <li>/sg quest edit [id] | reload | list | here | start &lt;player&gt; &lt;id&gt; | reset &lt;player&gt; [id]</li>
- * <li>/sg npcquest add &lt;id&gt; | remove &lt;id&gt; | list - on the NPC selected with /npc select</li>
+ * <li>/sg npcquest add &lt;id&gt; | remove &lt;id&gt; | pool &lt;name|none&gt; | list - on the NPC selected with /npc select</li>
  * </ul>
  */
 public class QuestAdminCommand {
@@ -42,9 +49,12 @@ public class QuestAdminCommand {
 
 		case "reload" -> {
 			int count = qr.loadAll();
+			int templates = si.getGeneratedQuests().loadTemplates();
 			qr.checkNpcs();
+			qr.checkPlaces();
 			qm.validateAll();
-			player.sendMessage(ChatColor.GREEN + "Reloaded the quests folder: " + count + " quest(s) loaded. Check the console for warnings.");
+			player.sendMessage(ChatColor.GREEN + "Reloaded the quests folder: " + count + " quest(s) and " + templates
+					+ " template(s) loaded. Check the console for warnings.");
 		}
 
 		case "list" -> {
@@ -57,6 +67,9 @@ public class QuestAdminCommand {
 				player.sendMessage(ChatColor.YELLOW + " " + quest.getId() + ChatColor.GRAY + " - " + Text.color(quest.getName())
 						+ ChatColor.GRAY + " (" + quest.getStages().size() + " stage(s))");
 			}
+			if (!qr.getGeneratedQuests().isEmpty()) {
+				player.sendMessage(ChatColor.GRAY + "Plus " + qr.getGeneratedQuests().size() + " generated quest(s): /sg gen list");
+			}
 		}
 
 		case "here" -> {
@@ -66,9 +79,16 @@ public class QuestAdminCommand {
 					+ ", y: " + loc.getBlockY() + ", z: " + loc.getBlockZ() + ", radius: 5 }";
 			player.sendMessage(ChatColor.YELLOW + "You are in world '" + ChatColor.WHITE + loc.getWorld().getName()
 					+ ChatColor.YELLOW + "'. LOCATION objective for this spot (click to copy):");
-			net.md_5.bungee.api.chat.TextComponent copy = new net.md_5.bungee.api.chat.TextComponent(ChatColor.WHITE + line);
-			copy.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(net.md_5.bungee.api.chat.ClickEvent.Action.COPY_TO_CLIPBOARD, line));
-			player.spigot().sendMessage(copy);
+			sendCopyable(player, line);
+			// ENTER objectives for the generated places you're in (towns, dungeons, buildings...).
+			java.util.List<PlaceRef> places = new java.util.ArrayList<>(si.getPlaces().placesAt(loc));
+			si.getPlaces().buildingAt(loc).ifPresent(places::add);
+			if (!places.isEmpty()) {
+				player.sendMessage(ChatColor.YELLOW + "ENTER objectives for the generated places you're in (click to copy):");
+				for (PlaceRef p : places) {
+					sendCopyable(player, EnterObjective.yamlLine(p));
+				}
+			}
 		}
 
 		case "start" -> {
@@ -112,6 +132,13 @@ public class QuestAdminCommand {
 		}
 	}
 
+	/** Sends a line the player can click to copy to the clipboard. */
+	private static void sendCopyable(Player player, String line) {
+		net.md_5.bungee.api.chat.TextComponent copy = new net.md_5.bungee.api.chat.TextComponent(ChatColor.WHITE + line);
+		copy.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(net.md_5.bungee.api.chat.ClickEvent.Action.COPY_TO_CLIPBOARD, line));
+		player.spigot().sendMessage(copy);
+	}
+
 	/** /sg npcquest ... (args[0] is "npcquest"). */
 	public void handleNpcQuest(Player player, String[] args) {
 		NPC npc = CitizensAPI.getDefaultNPCSelector().getSelected(player);
@@ -149,15 +176,58 @@ public class QuestAdminCommand {
 				player.sendMessage(ChatColor.RED + npc.getName() + " doesn't offer '" + args[2] + "'.");
 				return;
 			}
-			if (trait.getQuests().isEmpty()) {
+			if (trait.isEmpty()) {
 				npc.removeTrait(QuestNPC.class);
 			}
 			player.sendMessage(ChatColor.GREEN + npc.getName() + " no longer offers '" + args[2] + "'.");
 		}
 
+		case "pool" -> {
+			QuestNPC trait = npc.getTraitNullable(QuestNPC.class);
+			GeneratedQuests generated = si.getGeneratedQuests();
+			if (args.length < 3) {
+				List<String> pools = trait == null ? List.of() : trait.getPools();
+				player.sendMessage(ChatColor.YELLOW + npc.getName() + (pools.isEmpty() ? " has no generated quest pools."
+						: "'s generated quest pools: " + ChatColor.WHITE + String.join(", ", pools)));
+				player.sendMessage(ChatColor.GRAY + "Usage: /sg npcquest pool <pool> [more pools...] | none");
+				return;
+			}
+			if (args[2].equalsIgnoreCase("none")) {
+				if (trait == null || trait.getPools().isEmpty()) {
+					player.sendMessage(ChatColor.RED + npc.getName() + " has no generated quest pools.");
+					return;
+				}
+				trait.setPools(List.of());
+				if (trait.isEmpty()) {
+					npc.removeTrait(QuestNPC.class);
+				}
+				generated.clearOffers(Giver.npcKey(npc.getId()));
+				player.sendMessage(ChatColor.GREEN + npc.getName() + " no longer offers generated quests.");
+				return;
+			}
+			List<String> pools = new ArrayList<>();
+			for (int i = 2; i < args.length; i++) {
+				String pool = args[i].toLowerCase();
+				if (!QuestRegister.ID_PATTERN.matcher(pool).matches()) {
+					player.sendMessage(ChatColor.RED + "Pool names may only use a-z, 0-9 and _ ('" + args[i] + "').");
+					return;
+				}
+				if (!pools.contains(pool)) {
+					pools.add(pool);
+				}
+			}
+			npc.getOrAddTrait(QuestNPC.class).setPools(pools);
+			generated.clearOffers(Giver.npcKey(npc.getId()));
+			long templates = generated.getTemplates().values().stream().filter(t -> t.inAnyPool(pools)).count();
+			player.sendMessage(ChatColor.GREEN + npc.getName() + " now offers generated quests from " + String.join(", ", pools) + " (" + templates + " template(s)).");
+			if (templates == 0) {
+				player.sendMessage(ChatColor.GOLD + "No loaded template is in those pools yet: add one to a template's template.pools (see quests/templates/README.txt).");
+			}
+		}
+
 		case "list" -> {
 			QuestNPC trait = npc.getTraitNullable(QuestNPC.class);
-			if (trait == null || trait.getQuests().isEmpty()) {
+			if (trait == null || trait.isEmpty()) {
 				player.sendMessage(ChatColor.YELLOW + npc.getName() + " (#" + npc.getId() + ") offers no quests.");
 				return;
 			}
@@ -166,11 +236,15 @@ public class QuestAdminCommand {
 				boolean loaded = si.getQuestRegister().isQuest(questId);
 				player.sendMessage((loaded ? ChatColor.YELLOW : ChatColor.RED) + " " + questId + (loaded ? "" : " (not loaded!)"));
 			}
+			if (!trait.getPools().isEmpty()) {
+				player.sendMessage(ChatColor.YELLOW + " Generated quests from " + String.join(", ", trait.getPools()) + ChatColor.GRAY + " (today's offers: /sg gen offers)");
+			}
 		}
 
 		default -> {
 			player.sendMessage(ChatColor.AQUA + "/sg npcquest add <id>" + ChatColor.GREEN + " - Selected NPC offers this quest.");
 			player.sendMessage(ChatColor.AQUA + "/sg npcquest remove <id>" + ChatColor.GREEN + " - Selected NPC stops offering it.");
+			player.sendMessage(ChatColor.AQUA + "/sg npcquest pool <pool> [pools...] | none" + ChatColor.GREEN + " - Selected NPC offers generated quests from these pools.");
 			player.sendMessage(ChatColor.AQUA + "/sg npcquest list" + ChatColor.GREEN + " - Quests the selected NPC offers.");
 		}
 		}

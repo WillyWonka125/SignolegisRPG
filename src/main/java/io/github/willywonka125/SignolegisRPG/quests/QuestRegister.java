@@ -19,16 +19,20 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
+import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.integration.places.Places;
 import io.github.willywonka125.SignolegisRPG.quests.conditions.LevelCondition;
 import io.github.willywonka125.SignolegisRPG.quests.conditions.PermissionCondition;
 import io.github.willywonka125.SignolegisRPG.quests.conditions.QuestCompletedCondition;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.CollectObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.DeliverObjective;
+import io.github.willywonka125.SignolegisRPG.quests.objectives.EnterObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.KillObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.LevelObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.LocationObjective;
@@ -55,11 +59,16 @@ public class QuestRegister {
 	private static final String README = "README.txt";
 	/** Allowed quest ids (they are also file names). */
 	public static final Pattern ID_PATTERN = Pattern.compile("[a-z0-9_]+");
+	/** Ids starting with this are generated quests; hand-written quests can't use it. */
+	public static final String GENERATED_PREFIX = "g_";
 
 	private final Signolegis si;
 	private final Logger logger;
 	private final File folder;
+	/** Hand-written quests (the quests folder). */
 	private final Map<String, Quest> quests = new LinkedHashMap<>();
+	/** Generated quests (quests/generated, managed by GeneratedQuests); not touched by loadAll. */
+	private final Map<String, Quest> generated = new LinkedHashMap<>();
 
 	private final TypeRegistry<Objective> objectives;
 	private final TypeRegistry<Reward> rewards;
@@ -78,6 +87,7 @@ public class QuestRegister {
 		objectives.register("LOCATION", LocationObjective::new);
 		objectives.register("WAIT", WaitObjective::new);
 		objectives.register("LEVEL", LevelObjective::new);
+		objectives.register("ENTER", EnterObjective::new);
 
 		rewards = new TypeRegistry<>("reward", logger);
 		rewards.register("XP", XpReward::new);
@@ -109,6 +119,10 @@ public class QuestRegister {
 			String id = f.getName().substring(0, f.getName().length() - 4);
 			if (!ID_PATTERN.matcher(id).matches()) {
 				logger.warning("quests/" + f.getName() + ": skipped; quest file names may only use a-z, 0-9 and _.");
+				continue;
+			}
+			if (id.startsWith(GENERATED_PREFIX)) {
+				logger.warning("quests/" + f.getName() + ": skipped; ids starting with " + GENERATED_PREFIX + " are kept for generated quests. Rename the file.");
 				continue;
 			}
 			try {
@@ -389,6 +403,41 @@ public class QuestRegister {
 	}
 
 	/**
+	 * Warns about ENTER objectives whose place can't be found (e.g. after the world was regenerated).
+	 * Run once the server has started (worlds and SettlementsWorldGen loaded) and after a reload.
+	 */
+	public void checkPlaces() {
+		Places places = si.getPlaces();
+		int enterCount = 0;
+		for (Quest quest : quests.values()) {
+			for (int i = 0; i < quest.getStages().size(); i++) {
+				for (Map.Entry<String, Objective> e : quest.getStages().get(i).getObjectives().entrySet()) {
+					if (!(e.getValue() instanceof EnterObjective enter)) {
+						continue;
+					}
+					enterCount++;
+					if (enter.getId() == null || !places.isAvailable()) {
+						continue;
+					}
+					String where = "Quest (" + quest.getId() + ", stage " + (i + 1) + ", " + e.getKey() + "): ";
+					World world = Bukkit.getWorld(enter.getWorld());
+					if (world == null) {
+						logger.warning(where + "world '" + enter.getWorld() + "' isn't loaded.");
+					} else if (!places.isActive(world)) {
+						logger.warning(where + "world '" + enter.getWorld() + "' isn't a SettlementsWorldGen world (or isn't in swg.worlds).");
+					} else if (places.find(world, enter.getPlace(), enter.getId(), enter.getX(), enter.getZ()).isEmpty()) {
+						logger.warning(where + "there is no " + enter.getPlace().name().toLowerCase() + " with id " + enter.getId()
+								+ " near " + enter.getX() + ", " + enter.getZ() + " (was the world regenerated? Copy a new line from /sg quest here).");
+					}
+				}
+			}
+		}
+		if (enterCount > 0 && !places.isAvailable()) {
+			logger.warning(enterCount + " ENTER objective(s) can't be completed: " + places.describe());
+		}
+	}
+
+	/**
 	 * Short { ... } entries inside a list come back from the YAML loader as Maps, not sections.
 	 * This turns one into a section (nested maps become nested sections too).
 	 */
@@ -396,17 +445,55 @@ public class QuestRegister {
 		return new MemoryConfiguration().createSection("entry", map);
 	}
 
-	/** @return The quest, or null if there is none with this id. */
+	/** @return The quest (hand-written or generated), or null if there is none with this id. */
 	public Quest getQuest(String id) {
-		return id == null ? null : quests.get(id);
+		if (id == null) {
+			return null;
+		}
+		Quest quest = quests.get(id);
+		return quest != null ? quest : generated.get(id);
 	}
 
+	/** @return true if a hand-written or generated quest with this id is loaded. */
 	public boolean isQuest(String id) {
-		return id != null && quests.containsKey(id);
+		return id != null && (quests.containsKey(id) || generated.containsKey(id));
 	}
 
-	/** @return All loaded quests, in file name order (read-only). */
+	/** @return All hand-written quests, in file name order (read-only). Generated quests are left out. */
 	public Collection<Quest> getQuests() {
 		return Collections.unmodifiableCollection(quests.values());
+	}
+
+	// -- Generated quests (see quests.generated.GeneratedQuests) --
+
+	/**
+	 * Loads a generated quest from its settings (replacing one with the same id).
+	 * @return The quest, or null (after logging why) if it couldn't be loaded.
+	 */
+	public Quest addGenerated(String id, ConfigurationSection section) {
+		Quest quest = loadQuest(id, section);
+		if (quest != null) {
+			generated.put(id, quest);
+		}
+		return quest;
+	}
+
+	/** Forgets a generated quest. */
+	public void removeGenerated(String id) {
+		generated.remove(id);
+	}
+
+	/** Forgets every generated quest (before loading them again). */
+	public void clearGenerated() {
+		generated.clear();
+	}
+
+	public boolean isGenerated(String id) {
+		return id != null && generated.containsKey(id);
+	}
+
+	/** @return All generated quests (read-only). */
+	public Collection<Quest> getGeneratedQuests() {
+		return Collections.unmodifiableCollection(generated.values());
 	}
 }

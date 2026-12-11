@@ -3,6 +3,7 @@ package io.github.willywonka125.SignolegisRPG.quests.editor;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.bukkit.ChatColor;
@@ -13,6 +14,8 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
+import io.github.willywonka125.SignolegisRPG.integration.places.Places;
 import io.github.willywonka125.SignolegisRPG.quests.Npcs;
 import io.github.willywonka125.SignolegisRPG.quests.Quest;
 import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
@@ -90,7 +93,11 @@ class EntryEditMenu extends EditorMenu {
 			return;
 		}
 		if (click == ClickType.SHIFT_RIGHT && !field.required()) {
-			entry.values.remove(field.key());
+			if (field.kind() == FieldKind.PLACE) {
+				clearPlace();
+			} else {
+				entry.values.remove(field.key());
+			}
 			draw();
 			return;
 		}
@@ -152,12 +159,68 @@ class EntryEditMenu extends EditorMenu {
 			player.sendMessage(ChatColor.GREEN + "Location set to where you stand.");
 			draw();
 		}
+		case CHOICE -> {
+			List<String> choices = field.choices();
+			if (choices.isEmpty()) {
+				return;
+			}
+			int index = choices.indexOf(String.valueOf(entry.values.get(key)));
+			int step = click.isRightClick() ? choices.size() - 1 : 1;
+			String next = choices.get(index < 0 ? 0 : (index + step) % choices.size());
+			if (!next.equals(entry.values.get(key))) {
+				entry.values.put(key, next);
+				clearPlace(); // a picked place of the old kind no longer fits
+			}
+			draw();
+		}
+		case PLACE -> pickPlace();
 		case QUEST -> {
 			Object current = entry.values.get(key);
 			new QuestPickerMenu(editor, player, id -> entry.values.put(key, id), this::show,
 					current == null ? null : String.valueOf(current), 0).show();
 		}
 		}
+	}
+
+	/** Keys a PLACE field sets. "place" stays: it's the kind, chosen on its own too. */
+	private static final List<String> PLACE_KEYS = List.of("id", "world", "x", "z", "name");
+
+	private void clearPlace() {
+		PLACE_KEYS.forEach(entry.values::remove);
+	}
+
+	/** Sets the PLACE field to a generated place the player stands in; clicking again moves on to the next one there. */
+	private void pickPlace() {
+		Places places = editor.getPlugin().getPlaces();
+		if (!places.isAvailable()) {
+			player.sendMessage(ChatColor.RED + "Generated places aren't available: " + places.describe());
+			return;
+		}
+		Location loc = player.getLocation();
+		List<PlaceRef> here = new ArrayList<>(places.placesAt(loc));
+		places.buildingAt(loc).ifPresent(here::add);
+		if (here.isEmpty()) {
+			player.sendMessage(ChatColor.RED + "You aren't standing in a generated place (town, dungeon, site, building...).");
+			return;
+		}
+		int current = -1;
+		for (int i = 0; i < here.size(); i++) {
+			PlaceRef p = here.get(i);
+			if (p.kind().name().equalsIgnoreCase(String.valueOf(entry.values.get("place")))
+					&& entry.values.get("id") instanceof Number n && n.longValue() == p.id()) {
+				current = i;
+			}
+		}
+		PlaceRef p = here.get((current + 1) % here.size());
+		entry.values.put("place", p.kind().name().toLowerCase(Locale.ROOT));
+		entry.values.put("id", p.id());
+		entry.values.put("world", p.world());
+		entry.values.put("x", p.x());
+		entry.values.put("z", p.z());
+		entry.values.put("name", p.name());
+		player.sendMessage(ChatColor.GREEN + "Place set to " + p.name() + " (" + Text.pretty(p.kind().name()).toLowerCase(Locale.ROOT) + ")."
+				+ (here.size() > 1 ? ChatColor.GRAY + " You're in " + here.size() + " places: click again for the next." : ""));
+		draw();
 	}
 
 	private static String clickHint(Field field) {
@@ -167,6 +230,8 @@ class EntryEditMenu extends EditorMenu {
 			case ITEMS -> "Click to edit the items";
 			case QUEST -> "Click to pick the quest";
 			case LOCATION -> "Click to use where you stand";
+			case CHOICE -> "Left-click: next, right-click: previous";
+			case PLACE -> "Click to use the place you stand in";
 			default -> "Click to change";
 		};
 	}
@@ -182,6 +247,8 @@ class EntryEditMenu extends EditorMenu {
 			case ITEMS -> Material.CHEST;
 			case LOCATION -> Material.COMPASS;
 			case QUEST -> Material.BOOK;
+			case CHOICE -> Material.COMPARATOR;
+			case PLACE -> Material.FILLED_MAP;
 		};
 	}
 
@@ -204,7 +271,11 @@ class EntryEditMenu extends EditorMenu {
 		}
 		Object value = entry.values.get(field.key());
 		return switch (field.kind()) {
-			case LOCATION -> entry.values.get("world") + " (" + entry.values.get("x") + ", " + entry.values.get("y") + ", " + entry.values.get("z") + ")";
+			case LOCATION -> entry.values.get("world") + " (" + entry.values.get("x") + ", "
+					+ (entry.values.containsKey("y") ? entry.values.get("y") + ", " : "") + entry.values.get("z") + ")";
+			case PLACE -> (entry.values.get("name") != null ? Text.color(String.valueOf(entry.values.get("name"))) : "#" + value)
+					+ " (" + entry.values.get("world") + " " + entry.values.get("x") + ", " + entry.values.get("z") + ")";
+			case CHOICE -> Text.pretty(String.valueOf(value));
 			case ITEMS -> itemsText((List<?>) value);
 			case NPC -> value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
 			case DURATION -> value instanceof Number n ? Text.formatDuration(n.longValue()) : String.valueOf(value);

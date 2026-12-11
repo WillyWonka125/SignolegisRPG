@@ -1,0 +1,77 @@
+# SignolegisRPG settings.
+# Settings missing from an existing config.yml are added with their default values on startup.
+
+quests:
+  hud:
+    # Boss bar with the tracked quest's next objective; the bar fills with the stage's progress.
+    bossbar: true
+    # Sidebar with every objective of the tracked quest's stage. Never replaces another plugin's scoreboard.
+    scoreboard: true
+  # Generated quests: made from the templates in quests/templates for NPCs with a pool
+  # (/sg npcquest pool <name>). See quests/templates/README.txt.
+  generated:
+    # How many quests each giver offers at once. Everyone sees the same offers.
+    offers_per_giver: 3
+    # Most generated quests one player can be doing at once.
+    max_active: 5
+    # Offers are replaced every day at this hour (server time, 0-23), or on startup if that
+    # hour has passed since the last time. Offers nobody accepted are deleted; accepted
+    # quests never expire.
+    refresh_hour: 6
+    # Multiplies every generated quest's reward amounts (template.reward_amounts).
+    reward_multiplier: 1.0
+
+# SettlementsWorldGen (swg) integration: quests that use generated towns, dungeons, volcanoes,
+# countryside sites and world trees. Needs SettlementsWorldGen 0.10.0 or newer; without it,
+# these settings do nothing and hand-written quests work as usual.
+swg:
+  # Turn the whole integration on or off.
+  enabled: true
+  # Worlds that get generated quests. Leave empty ([]) for every world that uses the
+  # SettlementsWorldGen generator. Example: [lordsventure, newworld]
+  worlds: []
+  # Quest givers created at towns and countryside sites (never ruins) the first time a player is
+  # there, at the spots where townspeople work. Each offers generated quests from its job's pool
+  # (e.g. innkeeper) and the default pool. Manage them with /sg givers.
+  givers:
+    enabled: true
+    # Givers per place, by settlement type; "site" = countryside sites.
+    max_per_place:
+      hamlet: 1
+      village: 1
+      town: 3
+      city: 5
+      site: 1
+    # For settlement types not listed above.
+    default_max: 1
+    # Jobs (swg's NPC spot hints) that never become givers.
+    excluded_jobs: [bandit, prisoner, gate guard, lord]
+    # Jobs listed first are picked first; different jobs come before repeats.
+    job_order: [innkeeper, priest, blacksmith, merchant, librarian, steward, guard, watchman, wizard,
+      farmer, miller, herder, woodcutter, miner, gravedigger]
+    # A settlement with no NPC spots gets one giver with this job at its plaza.
+    fallback_job: elder
+    # Villager profession for each job (minecraft names: armorer, butcher, cartographer, cleric,
+    # farmer, fisherman, fletcher, leatherworker, librarian, mason, nitwit, shepherd, toolsmith,
+    # weaponsmith, none). Jobs not listed get none.
+    professions:
+      innkeeper: butcher
+      priest: cleric
+      blacksmith: armorer
+      merchant: cartographer
+      librarian: librarian
+      steward: librarian
+      guard: weaponsmith
+      watchman: weaponsmith
+      wizard: cleric
+      farmer: farmer
+      miller: farmer
+      herder: shepherd
+      woodcutter: fletcher
+      miner: toolsmith
+      gravedigger: mason
+      elder: nitwit
+    # First names for givers ("Mara the Innkeeper").
+    names: [Aldric, Mara, Edwin, Isolde, Garrick, Wren, Tobias, Elspeth, Bram, Rowena, Osric, Maud,
+      Cedric, Hilda, Fenwick, Agnes, Leofric, Brenna, Godwin, Ysolde, Corin, Ethel, Hamund, Tamsin,
+      Alaric, Sybil, Dunstan, Merry, Oswin, Gwen, Rolf, Edith, Percival, Nell, Thorne, Avice]

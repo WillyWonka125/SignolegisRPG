@@ -2,8 +2,10 @@ package io.github.willywonka125.SignolegisRPG.quests;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.ToIntFunction;
 
 import org.bukkit.Bukkit;
@@ -41,11 +43,22 @@ public class QuestManager {
 	private record Offer(int npcId, long time) {
 	}
 
+	/** Extra rules for starting quests, added by other parts of the plugin (e.g. generated quests' limits). */
+	private final List<BiFunction<Player, Quest, String>> startChecks = new ArrayList<>();
+
 	public QuestManager(Signolegis instance) {
 		si = instance;
 		qr = si.getQuestRegister();
 		store = new QuestProgressStore(si);
 		hud = new QuestHud(si, this);
+	}
+
+	/**
+	 * Adds a rule checked by {@link #whyCannotStart} (after the quest's own rules).
+	 * @param check Returns null if the player may start the quest, otherwise why not (a message for the player).
+	 */
+	public void addStartCheck(BiFunction<Player, Quest, String> check) {
+		startChecks.add(check);
 	}
 
 	/** @return The boss bar / sidebar display. */
@@ -164,6 +177,12 @@ public class QuestManager {
 				return "Requires: " + Text.strip(condition.getDescription());
 			}
 		}
+		for (BiFunction<Player, Quest, String> check : startChecks) {
+			String reason = check.apply(player, quest);
+			if (reason != null) {
+				return reason;
+			}
+		}
 		return null;
 	}
 
@@ -201,6 +220,7 @@ public class QuestManager {
 		player.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "Quest started: " + ChatColor.RESET + ChatColor.YELLOW + Text.color(quest.getName()));
 		sendDialogue(player, quest, aq, "accept");
 		player.playSound(player.getLocation(), Sound.UI_TOAST_IN, 1f, 1f);
+		Bukkit.getPluginManager().callEvent(new QuestStartEvent(player, quest));
 		showStage(player, quest, aq);
 		checkStage(player, quest, aq);
 		hud.update(player);
@@ -217,12 +237,32 @@ public class QuestManager {
 		Quest quest = qr.getQuest(questId);
 		player.sendMessage(ChatColor.RED + "Quest abandoned: " + (quest != null ? Text.color(quest.getName()) : questId));
 		hud.update(player);
+		Bukkit.getPluginManager().callEvent(new QuestAbandonEvent(player, questId, quest));
+		return true;
+	}
+
+	/**
+	 * Ends a quest for a player without completing it (not counted as completed), e.g. someone else
+	 * finished a shared quest first, or its world was reset.
+	 * @param message Told to the player (with the quest's name in front).
+	 * @return true if it was active.
+	 */
+	public boolean end(Player player, String questId, String message) {
+		ActiveQuest removed = getData(player).removeActive(questId);
+		if (removed == null) {
+			return false;
+		}
+		store.save(player.getUniqueId());
+		Quest quest = qr.getQuest(questId);
+		player.sendMessage(ChatColor.GOLD + "Quest ended: " + ChatColor.YELLOW + (quest != null ? Text.color(quest.getName()) : questId)
+				+ ChatColor.GRAY + " - " + message);
+		hud.update(player);
+		Bukkit.getPluginManager().callEvent(new QuestAbandonEvent(player, questId, quest));
 		return true;
 	}
 
 	// -- Offers (quests offered in chat) -------------
 
-	/** Remembers that an NPC offered this quest, so /quests accept &lt;id&gt; can accept it. */
 	/**
 	 * The NPC offers the quest in chat: its offer line (or the quest description), then a clickable [Accept]
 	 * that runs /quests accept &lt;id&gt;. Used for single-quest NPCs and when a quest is picked in the NPC's menu.
@@ -243,6 +283,7 @@ public class QuestManager {
 		player.spigot().sendMessage(line);
 	}
 
+	/** Remembers that an NPC offered this quest, so /quests accept &lt;id&gt; can accept it. */
 	public void offer(Player player, Quest quest, int npcId) {
 		offers.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>())
 				.put(quest.getId(), new Offer(npcId, System.currentTimeMillis()));

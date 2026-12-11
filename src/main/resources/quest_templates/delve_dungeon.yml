@@ -1,0 +1,26 @@
+# Be the first to reach a dungeon. Shared: one quest for everyone; the first to get there claims
+# it and it ends for the rest. See README.txt.
+template:
+  pools: [default]
+  weight: 6
+  shared: true
+  target:
+    place: dungeon
+    min_distance: 100
+    max_distance: 1500
+  reward_amounts:
+    xp: { base: 40, per_tier: 25, per_100_blocks: 5 }
+    money: { base: 20, per_tier: 15, per_100_blocks: 2 }
+
+name: "Into {place.name}"
+description: "A tier {place.tier} dungeon lies about {place.distance} blocks {place.direction}. The first adventurer to reach it gets the bounty."
+stages:
+  - description: "Find the way into {place.name}"
+    objectives:
+      enter: { type: ENTER, place: dungeon, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, amount: "{reward.xp}" }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "There's a bounty on {place.name}, {place.distance} blocks {place.direction}. Whoever gets inside first collects. Interested?"
+  complete: "You made it into {place.name} first. The bounty is yours."

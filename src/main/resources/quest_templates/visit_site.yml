@@ -1,0 +1,23 @@
+# Visit a countryside site (inn, farmstead, wizard tower, graveyard...). See README.txt.
+template:
+  pools: [default]
+  weight: 8
+  target:
+    place: site
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    xp: { base: 25, per_100_blocks: 5 }
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "The {place.type} out {place.direction}"
+description: "{giver.name} wants someone to look in on {place.name}, about {place.distance} blocks {place.direction}."
+stages:
+  - description: "Visit {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, amount: "{reward.xp}" }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Could you look in on {place.name}? It's about {place.distance} blocks {place.direction}."

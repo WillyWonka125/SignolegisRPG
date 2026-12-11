@@ -1,0 +1,25 @@
+# Travel to a settlement some way from the giver. See README.txt.
+template:
+  pools: [default]
+  weight: 10
+  target:
+    place: settlement
+    min_distance: 150
+    max_distance: 1200
+  reward_amounts:
+    xp: { base: 30, per_100_blocks: 6 }
+    money: { base: 15, per_100_blocks: 3 }
+
+name: "Word from {place.name}"
+description: "{giver.name} hasn't heard from {place.name}, a {place.type} about {place.distance} blocks {place.direction}, in weeks."
+stages:
+  - description: "Travel to {place.name}"
+    objectives:
+      visit: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+rewards:
+  - { type: XP, amount: "{reward.xp}" }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Not a word from {place.name} in weeks. It's {place.distance} blocks {place.direction} of here. Would you go and see that all is well?"
+  accept: "Thank you. Follow the roads {place.direction}."
+  complete: "So {place.name} still stands. Good."

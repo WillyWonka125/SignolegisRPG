@@ -46,11 +46,22 @@ public final class EditorSchemas {
 		/** world/x/y/z, set to where you stand. */
 		LOCATION,
 		/** Another quest, picked from a menu. */
-		QUEST
+		QUEST,
+		/** One of the field's choices: click to cycle. Changing it clears the type's PLACE field. */
+		CHOICE,
+		/** A generated place (place/id/world/x/z/name), set to the one you stand in. Key "id" (for isSet). */
+		PLACE
 	}
 
-	/** One setting. For LOCATION, key is unused (it covers world, x, y and z). */
-	public record Field(String key, FieldKind kind, String label, boolean required, String help) { }
+	/**
+	 * One setting. For LOCATION, key is unused (it covers world, x, y and z).
+	 * choices: the values a CHOICE field cycles through (empty for other kinds).
+	 */
+	public record Field(String key, FieldKind kind, String label, boolean required, String help, List<String> choices) {
+		public Field(String key, FieldKind kind, String label, boolean required, String help) {
+			this(key, kind, label, required, help, List.of());
+		}
+	}
 
 	/** One type. defaults are put into a new entry of this type. */
 	public record TypeInfo(String type, Material icon, String summary, List<Field> fields, Map<String, Object> defaults) { }
@@ -81,6 +92,15 @@ public final class EditorSchemas {
 		objective("LOCATION", Material.COMPASS, "Go to a place.", Map.of("radius", 3),
 				new Field("", FieldKind.LOCATION, "Location", true, "Click to use where you are standing."),
 				new Field("radius", FieldKind.DOUBLE, "Radius", false, "How close counts, in blocks. Default 3."),
+				DESCRIPTION);
+		objective("ENTER", Material.FILLED_MAP, "Go into a generated place (needs SettlementsWorldGen).", Map.of("place", "settlement"),
+				new Field("place", FieldKind.CHOICE, "Kind of place", true, "What kind of place counts.",
+						List.of("settlement", "dungeon", "volcano", "site", "world_tree", "building")),
+				new Field("id", FieldKind.PLACE, "Which place", false,
+						"Stand in the place and click. Empty = any place of this kind (narrow it down below)."),
+				new Field("subtype", FieldKind.TEXT, "Subtype", false,
+						"Only for 'any place': settlement type (village, town...), site type, dungeon theme or building kind (inn, smithy...)."),
+				new Field("min_tier", FieldKind.INT, "Minimum tier", false, "Only for 'any place': dungeons and volcanoes of this tier or higher."),
 				DESCRIPTION);
 		objective("WAIT", Material.CLOCK, "Wait, counted from the start of the stage.", Map.of("seconds", 60),
 				new Field("seconds", FieldKind.DURATION, "Time", true, "Seconds, or e.g. 30m, 2h, 1d."),

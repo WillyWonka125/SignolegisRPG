@@ -1,0 +1,77 @@
+package io.github.willywonka125.SignolegisRPG.integration.places;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.bukkit.Location;
+import org.bukkit.World;
+
+/**
+ * What SignolegisRPG can ask about generated places (towns, dungeons, volcanoes, countryside sites,
+ * world trees). The rest of the plugin only uses this interface; the one implementation that talks
+ * to SettlementsWorldGen lives in the integration.swg package, and {@link NoPlaces} answers when that
+ * plugin is missing, too old, or switched off.
+ * <p>
+ * All methods are meant for the main server thread. Results for worlds that aren't enabled
+ * ({@link #isActive(World)} false) are always empty.
+ */
+public interface Places {
+
+	/** @return true if place data is available at all (the generator plugin is installed, new enough and enabled). */
+	boolean isAvailable();
+
+	/** @return One line for admins: which generator plugin is used, or why none is. */
+	String describe();
+
+	/** @return true if quests may use generated places in this world (it uses the generator and is enabled in config.yml). */
+	boolean isActive(World world);
+
+	/**
+	 * @return Every place the location is in: the settlement (not cancelled ones), dungeon, volcano cone,
+	 * countryside site and world tree canopy, in that order. Empty if none.
+	 */
+	List<PlaceRef> placesAt(Location loc);
+
+	/**
+	 * The generated building the location is inside (its bounding box), if any; the smallest one if
+	 * several overlap. Slower than {@link #placesAt}: it may read saved building data from disk.
+	 * @return A place of kind {@link PlaceKind#BUILDING}, or empty.
+	 */
+	Optional<PlaceRef> buildingAt(Location loc);
+
+	/**
+	 * Finds a place again by its id, searching near a remembered position (its saved centre).
+	 * @return The place, or empty if it isn't there (e.g. the world was reset).
+	 */
+	Optional<PlaceRef> find(World world, PlaceKind kind, long id, int nearX, int nearZ);
+
+	/**
+	 * Places of one kind whose centre is within the radius (horizontal distance), from the planned layout:
+	 * places nobody has visited yet are included. Cancelled settlements are left out. Not available for
+	 * {@link PlaceKind#BUILDING} (empty), since buildings are only known once generated.
+	 * @return The places, in no particular order.
+	 */
+	List<PlaceRef> near(World world, PlaceKind kind, int x, int z, int radius);
+
+	/**
+	 * @param role Only this role (e.g. "NPC"), or null for every role.
+	 * @return Quest anchors within the radius, nearest first.
+	 */
+	List<AnchorRef> anchorsNear(Location loc, int radius, String role);
+
+	/**
+	 * Quest anchors in a place's generated buildings: every building of a settlement, or the parts of a
+	 * countryside site, volcano or world tree. Grows as more of the place generates.
+	 * @param role Only this role (e.g. "NPC"), or null for every role.
+	 * @return The anchors (empty for dungeons and buildings, or before anything generated).
+	 */
+	List<AnchorRef> anchorsOf(World world, PlaceKind kind, long id, String role);
+
+	/**
+	 * Buildings a settlement is planned to have, known before it generates. Likely, not certain: a
+	 * building can still be skipped on bad ground.
+	 * @return How many of each kind (e.g. INN=1, HOUSE=40), by building kind name. Empty if unknown.
+	 */
+	Map<String, Integer> plannedBuildings(World world, long settlementId);
+}
