@@ -111,14 +111,26 @@ public class QuestAdminCommand {
 				player.sendMessage(ChatColor.RED + "Usage: /sg quest reset <player> [quest id]  (no id = all quests)");
 				return;
 			}
+			String questId = args.length > 3 ? args[3] : null;
+			String what = questId == null ? "all quests" : "'" + questId + "'";
 			Player target = Bukkit.getPlayerExact(args[2]);
-			if (target == null) {
-				player.sendMessage(ChatColor.RED + "Player not online: " + args[2]);
+			if (target != null) {
+				qm.reset(target, questId);
+				player.sendMessage(ChatColor.GREEN + "Reset " + what + " for " + target.getName() + ".");
 				return;
 			}
-			String questId = args.length > 3 ? args[3] : null;
-			qm.reset(target, questId);
-			player.sendMessage(ChatColor.GREEN + "Reset " + (questId == null ? "all quests" : "'" + questId + "'") + " for " + target.getName() + ".");
+			// Offline: only players who have played here before (no lookup on Mojang's servers).
+			for (org.bukkit.OfflinePlayer offline : Bukkit.getOfflinePlayers()) {
+				if (offline.getName() != null && offline.getName().equalsIgnoreCase(args[2])) {
+					if (qm.resetOffline(offline.getUniqueId(), questId)) {
+						player.sendMessage(ChatColor.GREEN + "Reset " + what + " for " + offline.getName() + " (offline).");
+					} else {
+						player.sendMessage(ChatColor.YELLOW + offline.getName() + " has no quest progress.");
+					}
+					return;
+				}
+			}
+			player.sendMessage(ChatColor.RED + "No player named " + args[2] + " has played on this server.");
 		}
 
 		default -> {
@@ -127,7 +139,7 @@ public class QuestAdminCommand {
 			player.sendMessage(ChatColor.AQUA + "/sg quest list" + ChatColor.GREEN + " - List loaded quests.");
 			player.sendMessage(ChatColor.AQUA + "/sg quest here" + ChatColor.GREEN + " - LOCATION objective line for where you stand.");
 			player.sendMessage(ChatColor.AQUA + "/sg quest start <player> <id>" + ChatColor.GREEN + " - Force-start a quest.");
-			player.sendMessage(ChatColor.AQUA + "/sg quest reset <player> [id]" + ChatColor.GREEN + " - Forget a player's quest progress.");
+			player.sendMessage(ChatColor.AQUA + "/sg quest reset <player> [id]" + ChatColor.GREEN + " - Forget a player's quest progress (online or offline).");
 		}
 		}
 	}

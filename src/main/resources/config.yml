@@ -7,6 +7,9 @@ quests:
     bossbar: true
     # Sidebar with every objective of the tracked quest's stage. Never replaces another plugin's scoreboard.
     scoreboard: true
+  # A "!" above quest NPCs that have a quest you can start, and a gray "?" above NPCs whose quest
+  # you're on. Each player only sees their own markers.
+  markers: true
   # Generated quests: made from the templates in quests/templates for NPCs with a pool
   # (/sg npcquest pool <name>). See quests/templates/README.txt.
   generated:

@@ -72,6 +72,25 @@ abstract class EditorMenu implements Menu {
 		inv.setItem(slot, QuestMenuItems.item(material, name, new ArrayList<>(lore)));
 	}
 
+	/** Page buttons, either side of the Add button. */
+	static final int PREV_SLOT = 48;
+	static final int NEXT_SLOT = 50;
+
+	/** Draws Previous/Next page buttons when there are more pages that way. */
+	protected void pageButtons(int page, int perPage, int total) {
+		if (page > 0) {
+			button(PREV_SLOT, Material.ARROW, ChatColor.YELLOW + "Previous page", ChatColor.GRAY + "Page " + page);
+		}
+		if ((page + 1) * perPage < total) {
+			button(NEXT_SLOT, Material.ARROW, ChatColor.YELLOW + "Next page", ChatColor.GRAY + "Page " + (page + 2));
+		}
+	}
+
+	/** @return The page that shows item number index (0-based). */
+	protected static int pageOf(int index, int perPage) {
+		return Math.max(0, index) / perPage;
+	}
+
 	protected void backButton() {
 		button(BACK_SLOT, Material.ARROW, ChatColor.YELLOW + "Back");
 	}

@@ -196,6 +196,38 @@ public class ChestStateFile {
 
 	// -- Whole chests -------------------------------
 
+	/**
+	 * Restarts a chest's refills for every owner: refill counts, refill timers (they start again on the
+	 * next open), pending quest refills and the FIXED schedule. Stored contents are kept. Writes the file.
+	 * @return How many owners (players, groups, shared) had refill state.
+	 */
+	public int resetRefills(String key) {
+		ConfigurationSection chest = state.getConfigurationSection(chestPath(key));
+		if (chest == null) {
+			return 0;
+		}
+		chest.set(PATH_ANCHOR, null);
+		int owners = 0;
+		for (String ownerType : new String[] { PLAYERS, GROUPS, SHARED }) {
+			ConfigurationSection type = chest.getConfigurationSection(ownerType);
+			if (type == null) {
+				continue;
+			}
+			for (String ownerId : type.getKeys(false)) {
+				ConfigurationSection owner = type.getConfigurationSection(ownerId);
+				if (owner == null) {
+					continue;
+				}
+				owners++;
+				owner.set(PATH_REFILLS, null);
+				owner.set(PATH_LAST_REFILL, null);
+				owner.set(PATH_REFILL_PENDING, null);
+			}
+		}
+		save();
+		return owners;
+	}
+
 	/** Removes all saved state for a chest (use when the chest is unregistered) and writes the file. */
 	public void deleteChest(String key) {
 		state.set(chestPath(key), null);

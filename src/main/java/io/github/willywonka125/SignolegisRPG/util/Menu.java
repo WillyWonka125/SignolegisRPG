@@ -13,9 +13,7 @@ public interface Menu extends InventoryHolder {
 	 * @param slot The raw slot clicked.
 	 * @param click The kind of click (left, right, shift...).
 	 */
-	default void handleClick(HumanEntity who, int slot, ClickType click) {
-
-	}
+	void handleClick(HumanEntity who, int slot, ClickType click);
 
 	/**
 	 * Called when a player clicks an item in their own inventory (the bottom half) while this menu is open.

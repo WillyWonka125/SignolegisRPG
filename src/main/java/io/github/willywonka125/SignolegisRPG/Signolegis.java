@@ -1,6 +1,7 @@
 package io.github.willywonka125.SignolegisRPG;
 
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
@@ -26,6 +27,7 @@ import io.github.willywonka125.SignolegisRPG.integration.places.PlacesCommand;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlacesSetup;
 import io.github.willywonka125.SignolegisRPG.quests.QuestAdminCommand;
 import io.github.willywonka125.SignolegisRPG.quests.QuestManager;
+import io.github.willywonka125.SignolegisRPG.quests.QuestMarkers;
 import io.github.willywonka125.SignolegisRPG.quests.QuestNotifier;
 import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
 import io.github.willywonka125.SignolegisRPG.quests.editor.QuestEditor;
@@ -35,17 +37,24 @@ import io.github.willywonka125.SignolegisRPG.util.DataFile;
 import io.github.willywonka125.SignolegisRPG.util.GeneralUtil;
 import io.github.willywonka125.SignolegisRPG.util.QuestNPC;
 
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.StringUtil;
 
-public class Signolegis extends JavaPlugin  {
+import io.github.willywonka125.SignolegisRPG.chests.RegisteredChest;
+import io.github.willywonka125.SignolegisRPG.quests.Quest;
+
+public class Signolegis extends JavaPlugin implements TabCompleter {
 	
 
 	private DataFile df = null;
@@ -74,6 +83,7 @@ public class Signolegis extends JavaPlugin  {
 	private QuestListener questListener = null;
 	private QuestNPCListener questNPCListener = null;
 	private QuestNotifier questNotifier = null;
+	private QuestMarkers questMarkers = null;
 
 	// Theme!
 	ChatColor primaryColor = ChatColor.AQUA;
@@ -134,6 +144,7 @@ public void onEnable() {
 		questListener = new QuestListener(this);
 		questNPCListener = new QuestNPCListener(this);
 		questNotifier = new QuestNotifier(this);
+		questMarkers = new QuestMarkers(this);
 		q = new Quests(this);
 		gu = new GeneralUtil(this);
 		ch = new ChestHandler(this);
@@ -144,6 +155,8 @@ public void onEnable() {
 	
 		//Register Commands
 		getCommand("quests").setExecutor(q);
+		getCommand("quests").setTabCompleter(q);
+		getCommand("signo").setTabCompleter(this);
 		getLogger().info("SignolegisRPG is starting");
 		getServer().getPluginManager().registerEvents(ch, this);
 		getServer().getPluginManager().registerEvents(gu, this);
@@ -154,6 +167,7 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(questListener, this);
 		getServer().getPluginManager().registerEvents(questNPCListener, this);
 		getServer().getPluginManager().registerEvents(questNotifier, this);
+		getServer().getPluginManager().registerEvents(questMarkers, this);
 		getServer().getPluginManager().registerEvents(questEditor, this);
 		getServer().getPluginManager().registerEvents(generatedQuests, this);
 		getServer().getPluginManager().registerEvents(anchorGivers, this);
@@ -168,6 +182,7 @@ public void onEnable() {
 	   // Quest progress for online players (after /reload) + live-objective and autosave tasks
 	   qm.start();
 	   questNotifier.start();
+	   questMarkers.start();
 	   generatedQuests.start();
 	   anchorGivers.start();
 	   new PlaceProgressTracker(this).start();
@@ -184,10 +199,13 @@ public void onEnable() {
 	   }
 	   this.saveConfig(); //I think this makes the plugin unable to accept config changes made while running
 	   df.saveDataFile();
+	   chestInteractionListener.undoAll(); // take-only/put-only chests still open: undo before saving
 	   ch.saveOpenInventories();
 	   if (qm != null) qm.shutdown();
+	   if (questMarkers != null) questMarkers.removeAll();
+	   if (questEditor != null) questEditor.saveDrafts(); // unsaved editor drafts survive the restart
 	   getLogger().info("Config changes made while the server is running will not be accepted.");
-	   getLogger().info("However, you may do /sg reload to bypass this.");
+	   getLogger().info("However, you may do /sg reload to load them while it runs.");
    }
    
    /**
@@ -200,6 +218,9 @@ public void onEnable() {
    public String getArgs(String[] args, int num){ 
 	    StringBuilder sb = new StringBuilder(); //We make a String Builder
 	    for(int i = num; i < args.length; i++) { //We get all the arguments with a for loop
+	        if (args[i].isEmpty()) {
+	            continue; // double spaces give empty args: skip them, so "a  b" and "a b" are the same name
+	        }
 	        sb.append(args[i]).append(" "); //We add the argument and the space
 	    }
 	    return sb.toString().trim(); //We return the message
@@ -214,12 +235,16 @@ public void onEnable() {
 		   primaryColor + "/sg dl,deletelore <name>" + secondaryColor + " - Deletes a registered lore.",
 		   primaryColor + "/sg rc,registerchest <chestname>" + secondaryColor +" - Register the chest you are looking at.",
 		   primaryColor + "/sg dc,deletechest [name]" + secondaryColor + " - Delete (unregister) the chest you are looking at, or chest [name].",
+		   primaryColor + "/sg lc,listchests" + secondaryColor + " - List all registered chests.",
 		   primaryColor + "/sg ce,chesteditor" + secondaryColor + " - Opens the chest edit menu for the chest you're looking at.",
+		   primaryColor + "/sg rr,resetrefills" + secondaryColor + " - Restart the refills (counts, timers, schedule) of the chest you're looking at.",
 		   primaryColor + "/sg q,quest" + secondaryColor + " - Quest admin: edit, reload, list, here, start, reset.",
 		   primaryColor + "/sg nq,npcquest" + secondaryColor + " - Quests offered by the selected NPC: add, remove, pool, list.",
 		   primaryColor + "/sg swg here" + secondaryColor + " - Generated places, quest anchors and planned buildings where you stand.",
 		   primaryColor + "/sg gen" + secondaryColor + " - Generated quests: templates, generate, offers, list, refresh.",
-		   primaryColor + "/sg givers" + secondaryColor + " - Quest givers at generated towns/sites: here, fill, reset, clear, list."
+		   primaryColor + "/sg givers" + secondaryColor + " - Quest givers at generated towns/sites: here, fill, reset, clear, list.",
+		   primaryColor + "/sg fb,feedback <text>" + secondaryColor + " - Write a note to feedback.txt in the plugin folder (with time and position).",
+		   primaryColor + "/sg reload" + secondaryColor + " - Reload config.yml, data.yml (chests, lores), chest_state.yml and the quests."
    };
    
    
@@ -295,7 +320,7 @@ public void onEnable() {
                    return true;
                }
                Block target = player.getTargetBlock(null, 100);
-               player.sendMessage(cr.registerChest(target, player, getArgs(args, 1)));
+               player.sendMessage(cr.registerChest(target, getArgs(args, 1)));
            }
 
            //Utilizes PendingCommand
@@ -318,7 +343,7 @@ public void onEnable() {
         			   return true;
         		   } else {
         			   action = () -> {
-        				   player.sendMessage(cr.deleteChest(name, player));
+        				   player.sendMessage(cr.deleteChest(name));
         			   };
         			   description = "delete chest "+ name + " at " + keys.get(0);
         		   }
@@ -336,7 +361,7 @@ public void onEnable() {
         		   // When we get to this point, we know the chest is registered.
         		   String registeredChestName = cr.getChestName(target);
         		   action = () -> {
-        			   player.sendMessage(cr.deleteChest(target, player));
+        			   player.sendMessage(cr.deleteChest(target));
         		   };
         		   description = "delete chest " + registeredChestName;
         	   }
@@ -370,6 +395,39 @@ public void onEnable() {
     		   player.openInventory(editMenu.getInventory());
            }
            
+           case "resetrefills", "rr" -> {
+        	   Block target = player.getTargetBlock(null, 100);
+        	   String key = cr.findRegisteredKey(target);
+        	   if (key == null) {
+        		   player.sendMessage(ChatColor.RED + "You are not looking at a registered chest.");
+        		   return true;
+        	   }
+        	   int owners = csf.resetRefills(key);
+        	   player.sendMessage(ChatColor.GREEN + "Restarted the refills of '" + cr.getChest(key).getName() + "' for "
+        			   + owners + " owner(s). Stored contents were kept.");
+           }
+
+           case "feedback", "fb" -> {
+        	   String text = getArgs(args, 1);
+        	   if (text.isEmpty()) {
+        		   player.sendMessage(ChatColor.RED + "Usage: /sg feedback <what you noticed>");
+        		   return true;
+        	   }
+        	   org.bukkit.Location loc = player.getLocation();
+        	   String line = java.time.LocalDateTime.now().withNano(0).toString().replace('T', ' ')
+        			   + " | " + player.getName() + " | " + loc.getWorld().getName() + " " + loc.getBlockX() + ", "
+        			   + loc.getBlockY() + ", " + loc.getBlockZ() + " | " + text + System.lineSeparator();
+        	   java.io.File file = new java.io.File(getDataFolder(), "feedback.txt");
+        	   try {
+        		   java.nio.file.Files.writeString(file.toPath(), line, java.nio.charset.StandardCharsets.UTF_8,
+        				   java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        		   player.sendMessage(ChatColor.GREEN + "Feedback saved to feedback.txt.");
+        	   } catch (java.io.IOException ex) {
+        		   getLogger().log(Level.WARNING, "Could not write feedback.txt", ex);
+        		   player.sendMessage(ChatColor.RED + "Could not save the feedback; see the console.");
+        	   }
+           }
+
            case "quest", "q" -> questAdmin.handleQuest(player, args);
 
            case "npcquest", "nq" -> questAdmin.handleNpcQuest(player, args);
@@ -400,9 +458,19 @@ public void onEnable() {
         	   return true;
            }
            
-           case "testcmd" -> {
+           case "reload" -> {
+        	   // Close per-player/per-group chests first (saving them), so nothing open goes stale.
+        	   for (RegisteredChest chest : cr.getChests()) {
+        		   ch.closeVirtual(chest.getKey());
+        	   }
+        	   reloadConfig();
+        	   df.reloadDataFile();
+        	   csf.reload();
         	   cr.loadAll();
-        	   return true;
+        	   player.sendMessage(ChatColor.GREEN + "Reloaded config.yml, data.yml and chest_state.yml ("
+        			   + cr.getChests().size() + " chests).");
+        	   questAdmin.handleQuest(player, new String[] { "quest", "reload" });
+        	   player.sendMessage(ChatColor.GRAY + "The swg settings (swg.enabled, swg.worlds) need a server restart.");
            }
 
            default -> player.sendMessage(help); // Future support for multiple pages
@@ -429,7 +497,65 @@ public void onEnable() {
 	   player.sendMessage(ChatColor.RED + "To confirm, run /sg confirm.");
    }
 
+   // -- Tab completion -----------------------------
+
+   private static final List<String> SUBCOMMANDS = List.of("help", "listlores", "registerlore", "getlore", "deletelore",
+		   "registerchest", "deletechest", "listchests", "chesteditor", "resetrefills", "quest", "npcquest", "swg", "gen",
+		   "givers", "feedback", "reload", "confirm");
+
+   @Override
+   public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
+	   List<String> options = new ArrayList<>();
+	   String sub = args[0].toLowerCase();
+	   if (args.length == 1) {
+		   options.addAll(SUBCOMMANDS);
+	   } else if (args.length == 2) {
+		   switch (sub) {
+		   case "getlore", "gl", "deletelore", "dl" -> options.addAll(loreNames());
+		   case "deletechest", "dc" -> cr.getChests().forEach(c -> options.add(c.getName()));
+		   case "quest", "q" -> options.addAll(List.of("edit", "reload", "list", "here", "start", "reset"));
+		   case "npcquest", "nq" -> options.addAll(List.of("add", "remove", "pool", "list"));
+		   case "swg" -> options.add("here");
+		   case "gen" -> options.addAll(List.of("templates", "generate", "offers", "list", "refresh"));
+		   case "givers" -> options.addAll(List.of("here", "fill", "reset", "clear", "list"));
+		   default -> { }
+		   }
+	   } else if (args.length == 3) {
+		   String action = args[1].toLowerCase();
+		   if ((sub.equals("quest") || sub.equals("q")) && action.equals("edit")
+				   || (sub.equals("npcquest") || sub.equals("nq")) && (action.equals("add") || action.equals("remove"))) {
+			   options.addAll(questIds());
+		   } else if ((sub.equals("quest") || sub.equals("q")) && action.equals("start")) {
+			   getServer().getOnlinePlayers().forEach(p -> options.add(p.getName()));
+		   } else if ((sub.equals("quest") || sub.equals("q")) && action.equals("reset")) {
+			   for (OfflinePlayer p : Bukkit.getOfflinePlayers()) {
+				   if (p.getName() != null) options.add(p.getName());
+			   }
+		   } else if (sub.equals("gen") && action.equals("generate")) {
+			   options.addAll(generatedQuests.getTemplates().keySet());
+		   }
+	   } else if (args.length == 4 && (sub.equals("quest") || sub.equals("q"))
+			   && (args[1].equalsIgnoreCase("start") || args[1].equalsIgnoreCase("reset"))) {
+		   options.addAll(questIds());
+	   }
+	   return StringUtil.copyPartialMatches(args[args.length - 1], options, new ArrayList<>());
+   }
+
+   private List<String> questIds() {
+	   List<String> ids = new ArrayList<>();
+	   for (Quest quest : qr.getQuests()) {
+		   ids.add(quest.getId());
+	   }
+	   return ids;
+   }
+
+   private List<String> loreNames() {
+	   var section = df.getData().getConfigurationSection("lores");
+	   return section == null ? List.of() : new ArrayList<>(section.getKeys(false));
+   }
+
    //Getters!
+   public ChestHandler getChestHandler() { return ch; }
    public QuestEditor getQuestEditor() { return questEditor; }
    public DataFile getDataFile() { return df; }
    public LoreRegister getRegister() { return r; }

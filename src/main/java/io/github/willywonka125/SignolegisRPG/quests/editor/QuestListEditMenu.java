@@ -20,8 +20,6 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 class QuestListEditMenu extends EditorMenu {
 
 	private static final int PER_PAGE = 45;
-	private static final int PREV_SLOT = 48;
-	private static final int NEXT_SLOT = 50;
 
 	private final QuestRegister qr;
 	private final int page;

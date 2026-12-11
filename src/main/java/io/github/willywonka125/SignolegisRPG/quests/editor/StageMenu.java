@@ -12,19 +12,28 @@ import org.bukkit.event.inventory.ClickType;
 import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.EntryKind;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
-/** One stage: its description and objectives. Left-click an objective to edit it, shift + right-click to delete. */
+/**
+ * One stage: its description and objectives (36 per page). Left-click an objective to edit it,
+ * shift + left-click to move it earlier, shift + right-click to delete.
+ */
 class StageMenu extends EditorMenu {
 
 	private static final int DESCRIPTION_SLOT = 4;
 	private static final int FIRST_OBJECTIVE_SLOT = 9;
-	private static final int MAX_OBJECTIVES = 36;
+	private static final int PER_PAGE = 36;
 
 	private final int index;
+	private final int page;
 	private final List<String> ids = new ArrayList<>();
 
 	StageMenu(QuestEditor editor, Player player, int index) {
+		this(editor, player, index, 0);
+	}
+
+	StageMenu(QuestEditor editor, Player player, int index, int page) {
 		super(editor, player, 54, "Stage " + (index + 1) + ": " + editor.getDraft(player).getId());
 		this.index = index;
+		this.page = page;
 	}
 
 	/** @return The stage, or null if it no longer exists. */
@@ -48,18 +57,23 @@ class StageMenu extends EditorMenu {
 		button(DESCRIPTION_SLOT, Material.PAPER, ChatColor.YELLOW + "Stage description", descLore);
 
 		ids.addAll(stage.objectives.keySet());
-		for (int i = 0; i < ids.size() && i < MAX_OBJECTIVES; i++) {
+		for (int n = 0; n < PER_PAGE && page * PER_PAGE + n < ids.size(); n++) {
+			int i = page * PER_PAGE + n;
 			QuestDraft.Entry entry = stage.objectives.get(ids.get(i));
 			List<String> lore = new ArrayList<>();
 			lore.add(ChatColor.DARK_GRAY + "id: " + ids.get(i));
 			lore.addAll(EntryEditMenu.summary(EntryKind.OBJECTIVE, entry, editor.getPlugin().getQuestRegister()));
 			lore.add("");
 			lore.add(ChatColor.DARK_GRAY + "Left-click to edit");
-			lore.add(deleteHint(FIRST_OBJECTIVE_SLOT + i));
-			button(FIRST_OBJECTIVE_SLOT + i, EditorSchemas.info(EntryKind.OBJECTIVE, entry).icon(), ChatColor.GOLD + entry.getType(), lore);
+			if (i > 0) {
+				lore.add(ChatColor.DARK_GRAY + "Shift + left-click to move earlier");
+			}
+			lore.add(deleteHint(FIRST_OBJECTIVE_SLOT + n));
+			button(FIRST_OBJECTIVE_SLOT + n, EditorSchemas.info(EntryKind.OBJECTIVE, entry).icon(), ChatColor.GOLD + entry.getType(), lore);
 		}
 		button(ADD_SLOT, Material.LIME_DYE, ChatColor.GREEN + "Add objective",
 				ChatColor.GRAY + "The stage is done when all", ChatColor.GRAY + "of its objectives are.");
+		pageButtons(page, PER_PAGE, ids.size());
 		backButton();
 	}
 
@@ -70,7 +84,15 @@ class StageMenu extends EditorMenu {
 			return;
 		}
 		if (slot == BACK_SLOT) {
-			new StageListMenu(editor, player).show();
+			new StageListMenu(editor, player, pageOf(index, 45)).show();
+			return;
+		}
+		if (slot == PREV_SLOT && page > 0) {
+			new StageMenu(editor, player, index, page - 1).show();
+			return;
+		}
+		if (slot == NEXT_SLOT && (page + 1) * PER_PAGE < ids.size()) {
+			new StageMenu(editor, player, index, page + 1).show();
 			return;
 		}
 		if (slot == DESCRIPTION_SLOT) {
@@ -81,9 +103,6 @@ class StageMenu extends EditorMenu {
 			return;
 		}
 		if (slot == ADD_SLOT) {
-			if (stage.objectives.size() >= MAX_OBJECTIVES) {
-				return;
-			}
 			new TypePickerMenu(editor, player, EntryKind.OBJECTIVE, entry -> {
 				String id = draft().newObjectiveId(entry.getType());
 				stage.objectives.put(id, entry);
@@ -91,18 +110,37 @@ class StageMenu extends EditorMenu {
 			}, reopen()).show();
 			return;
 		}
-		int i = slot - FIRST_OBJECTIVE_SLOT;
-		if (i < 0 || i >= ids.size()) {
+		int n = slot - FIRST_OBJECTIVE_SLOT;
+		int i = page * PER_PAGE + n;
+		if (n < 0 || n >= PER_PAGE || i >= ids.size()) {
 			return;
 		}
 		String id = ids.get(i);
 		if (click == ClickType.LEFT) {
 			openObjective(id, stage.objectives.get(id));
+		} else if (click == ClickType.SHIFT_LEFT && i > 0) {
+			moveEarlier(stage, i);
+			if (pageOf(i - 1, PER_PAGE) != page) {
+				new StageMenu(editor, player, index, page - 1).show();
+			} else {
+				draw();
+			}
 		} else if (click == ClickType.SHIFT_RIGHT) {
 			if (confirmClick(slot)) {
 				stage.objectives.remove(id);
 			}
 			draw();
+		}
+	}
+
+	/** Swaps objective number i with the one before it (the objectives map keeps its order). */
+	private void moveEarlier(QuestDraft.StageDraft stage, int i) {
+		List<String> order = new ArrayList<>(stage.objectives.keySet());
+		java.util.Collections.swap(order, i, i - 1);
+		java.util.Map<String, QuestDraft.Entry> copy = new java.util.LinkedHashMap<>(stage.objectives);
+		stage.objectives.clear();
+		for (String key : order) {
+			stage.objectives.put(key, copy.get(key));
 		}
 	}
 

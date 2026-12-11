@@ -1,6 +1,6 @@
 name: SignolegisRPG
 main: io.github.willywonka125.SignolegisRPG.Signolegis
-version: 0.3
+version: 0.4
 depend: [Citizens]
 softdepend: [Vault, SettlementsWorldGen]
 api-version: '1.21'

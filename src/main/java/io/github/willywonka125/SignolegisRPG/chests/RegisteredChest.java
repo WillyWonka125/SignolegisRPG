@@ -12,15 +12,22 @@ public class RegisteredChest {
 	private AccessMode accessMode = AccessMode.ANYONE;
 	private Contents contents = Contents.SHARED;
 	private InteractionMode interactionMode = InteractionMode.TAKE_AND_PUT;
-	private RefillTrigger refillTrigger = RefillTrigger.ON_OPEN;
-	private TimerResetMode timerResetMode = TimerResetMode.NEVER;
+	private RefillMode refillMode = RefillMode.ON_OPEN;
+	private TimerResetMode timerResetMode = TimerResetMode.ONCE;
+
+	/** Fail-safe group when access mode is GROUP but none is set. Only safe while no real group is named "admin". */
+	public static final String DEFAULT_GROUP = "admin";
+	/** Fail-safe permission when access mode is PERMISSION but none is set. */
+	public static final String DEFAULT_PERMISSION = "signolegis.admin";
 
 	//Declarations
 	private String name;
 	private final String key;
 	private boolean protection = true;
-	private String groupAccessName = "admin";
-	private String permissionAccessName = "signolegis.admin";
+	/** null = not set in data.yml: the getter falls back to DEFAULT_GROUP. */
+	private String groupAccessName;
+	/** null = not set in data.yml: the getter falls back to DEFAULT_PERMISSION. */
+	private String permissionAccessName;
 	private int refillCount = -1;
 	private int refillTimer = 3600;
 	private String questId;
@@ -77,9 +84,14 @@ public class RegisteredChest {
 
 
 	/**
-	 * @return Name of the group allowed to open the chest. Only used when access mode is GROUP; null if not set.
+	 * @return Name of the group allowed to open the chest (used with access mode GROUP), or DEFAULT_GROUP if not set.
 	 */
 	public String getGroupAccessName() {
+		return groupAccessName != null ? groupAccessName : DEFAULT_GROUP;
+	}
+
+	/** @return The group as set in data.yml, or null if not set (no fail-safe). */
+	public String getGroupAccessSetting() {
 		return groupAccessName;
 	}
 
@@ -93,9 +105,14 @@ public class RegisteredChest {
 
 
 	/**
-	 * @return Permission required to open the chest. Only used when access mode is PERMISSION; null if not set.
+	 * @return Permission required to open the chest (used with access mode PERMISSION), or DEFAULT_PERMISSION if not set.
 	 */
 	public String getPermissionAccessName() {
+		return permissionAccessName != null ? permissionAccessName : DEFAULT_PERMISSION;
+	}
+
+	/** @return The permission as set in data.yml, or null if not set (no fail-safe). */
+	public String getPermissionAccessSetting() {
 		return permissionAccessName;
 	}
 
@@ -207,21 +224,21 @@ public class RegisteredChest {
 	/**
 	 * @return What causes the chest to refill. Default ON_OPEN (original behaviour).
 	 */
-	public RefillTrigger getRefillTrigger() {
-		return refillTrigger;
+	public RefillMode getRefillMode() {
+		return refillMode;
 	}
 
 
 	/**
-	 * @param refillTrigger What causes the chest to refill.
+	 * @param refillMode What causes the chest to refill.
 	 */
-	void setRefillTrigger(RefillTrigger refillTrigger) {
-		this.refillTrigger = refillTrigger;
+	void setRefillMode(RefillMode refillMode) {
+		this.refillMode = refillMode;
 	}
 
 
 	/**
-	 * @return How the refill timer is reset. Only used when the refill trigger is TIMER. Default NEVER.
+	 * @return How the refill timer is reset. Only used when the refill trigger is TIMER. Default ONCE.
 	 */
 	public TimerResetMode getTimerResetMode() {
 		return timerResetMode;

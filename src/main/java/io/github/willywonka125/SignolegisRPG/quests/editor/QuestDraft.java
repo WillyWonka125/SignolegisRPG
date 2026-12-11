@@ -98,6 +98,14 @@ public class QuestDraft {
 		return new QuestDraft(id, YamlConfiguration.loadConfiguration(f), false);
 	}
 
+	/**
+	 * Loads a draft that was kept in quests/drafts/ over a restart.
+	 * @param isNew true if the quest has no file of its own yet.
+	 */
+	public static QuestDraft restore(String id, File f, boolean isNew) {
+		return new QuestDraft(id, YamlConfiguration.loadConfiguration(f), isNew);
+	}
+
 	/** A brand-new quest with one empty stage. */
 	public static QuestDraft blank(String id) {
 		QuestDraft draft = new QuestDraft(id, new YamlConfiguration(), true);

@@ -29,11 +29,15 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  * Left-click to show it in the HUD (boss bar / sidebar); shift + right-click twice to abandon.</li>
  * <li>Then completed quests (enchanted books) with completion count and cooldown.</li>
  * </ul>
+ * 36 quests per page; the arrows in the bottom corners change pages.
  */
 public class QuestLogMenu implements Menu {
 
 	private static final int HEAD_SLOT = 4;
 	private static final int FIRST_QUEST_SLOT = 9;
+	private static final int PER_PAGE = 36; // slots 9-44
+	private static final int PREV_SLOT = 45;
+	private static final int NEXT_SLOT = 53;
 	private static final long ABANDON_CONFIRM_MS = 5000;
 
 	private final Signolegis si;
@@ -42,6 +46,7 @@ public class QuestLogMenu implements Menu {
 	private final Inventory inv;
 	/** Which active quest is in which slot. */
 	private final Map<Integer, String> activeSlots = new HashMap<>();
+	private int page = 0;
 	private String pendingAbandon = null;
 	private long pendingAbandonTime = 0;
 
@@ -72,13 +77,12 @@ public class QuestLogMenu implements Menu {
 		}
 		inv.setItem(HEAD_SLOT, head);
 
-		int slot = FIRST_QUEST_SLOT;
+		// Every quest icon in order (active first), then this page's slice goes into the menu.
+		List<ItemStack> icons = new ArrayList<>();
+		List<String> iconActiveIds = new ArrayList<>(); // null for completed quests
 
 		// Active quests
 		for (ActiveQuest aq : data.getActive().values()) {
-			if (slot >= inv.getSize()) {
-				break;
-			}
 			Quest quest = qr.getQuest(aq.getQuestId());
 			if (quest == null) {
 				continue; // removed from quests.yml; progress is kept in case it comes back
@@ -94,16 +98,12 @@ public class QuestLogMenu implements Menu {
 					&& System.currentTimeMillis() - pendingAbandonTime < ABANDON_CONFIRM_MS;
 			lore.add(confirming ? ChatColor.RED + "" + ChatColor.BOLD + "Shift + right-click again to abandon!"
 					: ChatColor.DARK_GRAY + "Shift + right-click to abandon");
-			inv.setItem(slot, QuestMenuItems.item(Material.WRITABLE_BOOK, ChatColor.GOLD + Text.color(quest.getName()), lore));
-			activeSlots.put(slot, aq.getQuestId());
-			slot++;
+			icons.add(QuestMenuItems.item(Material.WRITABLE_BOOK, ChatColor.GOLD + Text.color(quest.getName()), lore));
+			iconActiveIds.add(aq.getQuestId());
 		}
 
 		// Completed quests
 		for (Map.Entry<String, PlayerQuestData.Completion> e : data.getCompleted().entrySet()) {
-			if (slot >= inv.getSize()) {
-				break;
-			}
 			Quest quest = qr.getQuest(e.getKey());
 			if (quest == null || data.isActive(quest.getId())) {
 				continue;
@@ -117,15 +117,46 @@ public class QuestLogMenu implements Menu {
 				String reason = qm.whyCannotStart(player, quest);
 				lore.add(reason == null ? ChatColor.GREEN + "Available again" : ChatColor.GRAY + reason);
 			}
-			inv.setItem(slot, QuestMenuItems.item(Material.ENCHANTED_BOOK, ChatColor.GREEN + Text.color(quest.getName()), lore));
-			slot++;
+			icons.add(QuestMenuItems.item(Material.ENCHANTED_BOOK, ChatColor.GREEN + Text.color(quest.getName()), lore));
+			iconActiveIds.add(null);
+		}
+
+		int pages = Math.max(1, (icons.size() + PER_PAGE - 1) / PER_PAGE);
+		page = Math.min(page, pages - 1); // e.g. after abandoning the last quest on the last page
+		for (int n = 0; n < PER_PAGE && page * PER_PAGE + n < icons.size(); n++) {
+			int i = page * PER_PAGE + n;
+			inv.setItem(FIRST_QUEST_SLOT + n, icons.get(i));
+			if (iconActiveIds.get(i) != null) {
+				activeSlots.put(FIRST_QUEST_SLOT + n, iconActiveIds.get(i));
+			}
+		}
+		if (page > 0) {
+			inv.setItem(PREV_SLOT, QuestMenuItems.item(Material.ARROW, ChatColor.YELLOW + "Previous page",
+					new ArrayList<>(List.of(ChatColor.GRAY + "Page " + page + " of " + pages))));
+		}
+		if (page < pages - 1) {
+			inv.setItem(NEXT_SLOT, QuestMenuItems.item(Material.ARROW, ChatColor.YELLOW + "Next page",
+					new ArrayList<>(List.of(ChatColor.GRAY + "Page " + (page + 2) + " of " + pages))));
 		}
 	}
 
 	@Override
 	public void handleClick(HumanEntity who, int slot, ClickType click) {
+		if (!who.equals(player)) {
+			return;
+		}
+		if (slot == PREV_SLOT && page > 0) {
+			page--;
+			draw();
+			return;
+		}
+		if (slot == NEXT_SLOT && inv.getItem(NEXT_SLOT) != null) {
+			page++;
+			draw();
+			return;
+		}
 		String questId = activeSlots.get(slot);
-		if (questId == null || !who.equals(player)) {
+		if (questId == null) {
 			return;
 		}
 		if (click == ClickType.LEFT) {

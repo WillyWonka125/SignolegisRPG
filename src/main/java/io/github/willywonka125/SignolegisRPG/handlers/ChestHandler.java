@@ -3,13 +3,15 @@ package io.github.willywonka125.SignolegisRPG.handlers;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.chests.ChestRegister;
 import io.github.willywonka125.SignolegisRPG.chests.Contents;
-import io.github.willywonka125.SignolegisRPG.chests.RefillTrigger;
+import io.github.willywonka125.SignolegisRPG.chests.RefillMode;
 import io.github.willywonka125.SignolegisRPG.chests.RegisteredChest;
 import io.github.willywonka125.SignolegisRPG.chests.VirtualChestHolder;
 import io.github.willywonka125.SignolegisRPG.quests.QuestCompleteEvent;
 import io.github.willywonka125.SignolegisRPG.util.ChestStateFile;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.bukkit.Bukkit;
@@ -36,13 +38,14 @@ import org.bukkit.inventory.ItemStack;
  * <ul>
  * <li>ON_OPEN: every time it's opened.</li>
  * <li>TIMER: once refill.timer seconds have passed. timer_reset_mode FIXED = on a fixed schedule shared by
- * everyone (starts the first time anyone opens it); PLAYER / GROUP = counted from each owner's last refill;
- * NEVER = only one refill, once the timer first runs out.</li>
+ * everyone (starts the first time anyone opens it); ROLLING = counted from each owner's last refill;
+ * ONCE = only one refill, once the timer first runs out.</li>
  * <li>QUEST: on the next open after the owner completes refill.quest (PER_GROUP: a member of the group).</li>
  * <li>NEVER: never.</li>
  * </ul>
  * refill.count limits how many refills each owner gets (-1 = unlimited). The first fill of a per-player /
- * per-group copy (from the template) doesn't count as a refill. Refills are checked when the chest is opened,
+ * per-group copy (from the template) doesn't count as a refill. Per-player / per-group QUEST chests start
+ * empty instead, until the quest is done. Refills are checked when the chest is opened,
  * not on a timer, so nothing runs in the background.
  */
 public class ChestHandler implements Listener {
@@ -153,7 +156,7 @@ public class ChestHandler implements Listener {
 		String questId = e.getQuest().getId();
 		boolean changed = false;
 		for (RegisteredChest chest : cr.getChests()) {
-			if (chest.getRefillTrigger() != RefillTrigger.QUEST || !questId.equals(chest.getQuestId())) {
+			if (chest.getRefillMode() != RefillMode.QUEST || !questId.equals(chest.getQuestId())) {
 				continue;
 			}
 			String key = chest.getKey();
@@ -171,6 +174,22 @@ public class ChestHandler implements Listener {
 		}
 		if (changed) {
 			csf.save();
+		}
+	}
+
+	/**
+	 * Closes every open per-player/per-group copy of this chest (each close saves it). Call before the chest
+	 * is unregistered, moved or switched to SHARED, so nobody keeps editing a copy that's about to go stale.
+	 */
+	public void closeVirtual(String key) {
+		List<HumanEntity> viewers = new ArrayList<>();
+		for (VirtualChestHolder vch : openVirtual.values()) {
+			if (vch.getKey().equals(key)) {
+				viewers.addAll(vch.getInventory().getViewers());
+			}
+		}
+		for (HumanEntity viewer : viewers) {
+			viewer.closeInventory(); // fires the close event, which saves and forgets the copy
 		}
 	}
 
@@ -201,11 +220,15 @@ public class ChestHandler implements Listener {
 			vch = new VirtualChestHolder(key, ownerType, ownerId, size, chest.getName());
 			Map<Integer, ItemStack> contents;
 			if (!csf.hasContents(key, ownerType, ownerId)) {
-				// First time: start from the template. This also starts the refill timer, and gives the
-				// items a quest completion asked for, so that refill isn't given again on the next open.
-				contents = cr.loadChestInventory(key);
-				csf.setLastRefill(key, ownerType, ownerId, System.currentTimeMillis());
-				csf.setRefillPending(key, ownerType, ownerId, false);
+				if (chest.getRefillMode() == RefillMode.QUEST) {
+					// Quest chests start empty: the items come when the quest is done (that counts as a refill).
+					contents = takeRefill(chest, ownerType, ownerId) ? cr.loadChestInventory(key) : new HashMap<>();
+				} else {
+					// First time: start from the template. This also starts the refill timer.
+					contents = cr.loadChestInventory(key);
+					csf.setLastRefill(key, ownerType, ownerId, System.currentTimeMillis());
+					csf.setRefillPending(key, ownerType, ownerId, false);
+				}
 			} else if (takeRefill(chest, ownerType, ownerId)) {
 				contents = cr.loadChestInventory(key);
 			} else {
@@ -226,7 +249,7 @@ public class ChestHandler implements Listener {
 	private boolean takeRefill(RegisteredChest chest, String ownerType, String ownerId) {
 		String key = chest.getKey();
 		long now = System.currentTimeMillis();
-		boolean due = switch (chest.getRefillTrigger()) {
+		boolean due = switch (chest.getRefillMode()) {
 			case ON_OPEN -> true;
 			case TIMER -> timerDue(chest, ownerType, ownerId, now);
 			case QUEST -> csf.isRefillPending(key, ownerType, ownerId);
@@ -240,7 +263,7 @@ public class ChestHandler implements Listener {
 		if (limit >= 0 && refills >= limit) {
 			return false; // out of refills
 		}
-		if (chest.getRefillTrigger() == RefillTrigger.ON_OPEN && limit < 0) {
+		if (chest.getRefillMode() == RefillMode.ON_OPEN && limit < 0) {
 			return true; // unlimited refills on every open: nothing worth writing to the file
 		}
 		csf.setRefills(key, ownerType, ownerId, refills + 1);
@@ -275,11 +298,11 @@ public class ChestHandler implements Listener {
 			}
 			return Math.floorDiv(now - anchor, period) > Math.floorDiv(last - anchor, period);
 		}
-		case NEVER -> {
+		case ONCE -> {
 			return csf.getRefills(key, ownerType, ownerId) == 0 && now - last >= period;
 		}
 		default -> {
-			return now - last >= period; // PLAYER, GROUP: counted from this owner's last refill
+			return now - last >= period; // ROLLING: counted from this owner's last refill
 		}
 		}
 	}

@@ -29,7 +29,9 @@ import net.citizensnpcs.api.npc.NPC;
  * <p>
  * Each admin edits one {@link QuestDraft} at a time. Nothing changes for players until Save, which checks
  * the draft the same way loading does, writes quests/&lt;id&gt;.yml and reloads just that quest.
- * Closing the menu keeps the draft; /sg quest edit &lt;id&gt; picks it up again.
+ * Closing the menu keeps the draft; /sg quest edit &lt;id&gt; picks it up again. Drafts are kept in
+ * quests/drafts/&lt;player uuid&gt;__&lt;quest id&gt;.yml (every 5 minutes, when the admin leaves and on shutdown),
+ * so they survive a restart.
  * <p>
  * Text is typed in chat (a "prompt"): the menu closes, the next chat message is the answer, then the menu reopens.
  */
@@ -50,9 +52,79 @@ public class QuestEditor implements Listener {
 	/** When each player last picked an NPC: one right-click can fire the event twice. */
 	private final Map<UUID, Long> lastPick = new ConcurrentHashMap<>();
 
+	/** How often unsaved drafts are written to quests/drafts/ (ticks): 5 minutes. */
+	private static final long DRAFT_SAVE_TICKS = 5 * 60 * 20L;
+	private static final String DRAFT_SEPARATOR = "__";
+
 	public QuestEditor(Signolegis instance) {
 		si = instance;
 		qr = si.getQuestRegister();
+		loadDrafts();
+		Bukkit.getScheduler().runTaskTimer(si, this::saveDrafts, DRAFT_SAVE_TICKS, DRAFT_SAVE_TICKS);
+	}
+
+	// -- Drafts kept over restarts ------------------
+
+	private File draftFolder() {
+		return new File(qr.getFolder(), "drafts");
+	}
+
+	private File draftFile(UUID uuid, String id) {
+		return new File(draftFolder(), uuid + DRAFT_SEPARATOR + id + ".yml");
+	}
+
+	/** Loads the drafts kept in quests/drafts/ (one per admin). */
+	private void loadDrafts() {
+		File[] files = draftFolder().listFiles((dir, name) -> name.endsWith(".yml") && name.contains(DRAFT_SEPARATOR));
+		if (files == null) {
+			return;
+		}
+		for (File f : files) {
+			String name = f.getName().substring(0, f.getName().length() - ".yml".length());
+			int cut = name.indexOf(DRAFT_SEPARATOR);
+			try {
+				UUID uuid = UUID.fromString(name.substring(0, cut));
+				String id = name.substring(cut + DRAFT_SEPARATOR.length());
+				drafts.put(uuid, QuestDraft.restore(id, f, !qr.getFile(id).exists()));
+			} catch (IllegalArgumentException ex) {
+				si.getLogger().warning("Ignoring quests/drafts/" + f.getName() + ": the name isn't <player uuid>__<quest id>.yml");
+			}
+		}
+		if (!drafts.isEmpty()) {
+			si.getLogger().info("Restored " + drafts.size() + " unsaved quest editor draft(s).");
+		}
+	}
+
+	/** Writes every draft to quests/drafts/, and removes files of drafts that were saved or discarded. */
+	public void saveDrafts() {
+		File folder = draftFolder();
+		File[] old = folder.listFiles((dir, name) -> name.endsWith(".yml") && name.contains(DRAFT_SEPARATOR));
+		java.util.Set<File> keep = new java.util.HashSet<>();
+		for (Map.Entry<UUID, QuestDraft> e : drafts.entrySet()) {
+			saveDraft(e.getKey(), e.getValue());
+			keep.add(draftFile(e.getKey(), e.getValue().getId()));
+		}
+		if (old != null) {
+			for (File f : old) {
+				if (!keep.contains(f)) {
+					f.delete();
+				}
+			}
+		}
+	}
+
+	private void saveDraft(UUID uuid, QuestDraft draft) {
+		try {
+			draftFolder().mkdirs();
+			draft.save(draftFile(uuid, draft.getId()));
+		} catch (IOException ex) {
+			si.getLogger().log(Level.WARNING, "Could not keep the quest editor draft of " + uuid, ex);
+		}
+	}
+
+	/** Removes a player's kept draft file (after Save or Discard). */
+	private void forgetDraft(UUID uuid, QuestDraft draft) {
+		draftFile(uuid, draft.getId()).delete();
 	}
 
 	public Signolegis getPlugin() {
@@ -103,6 +175,7 @@ public class QuestEditor implements Listener {
 	private void start(Player player, QuestDraft draft) {
 		QuestDraft old = drafts.put(player.getUniqueId(), draft);
 		if (old != null && !old.getId().equals(draft.getId())) {
+			forgetDraft(player.getUniqueId(), old);
 			player.sendMessage(ChatColor.YELLOW + "Your unsaved changes to '" + old.getId() + "' were dropped.");
 		}
 		warnOtherEditors(player, draft.getId());
@@ -173,6 +246,7 @@ public class QuestEditor implements Listener {
 		qr.checkNpcs();
 		si.getQuestManager().validateAll(); // players mid-quest: fix stages/progress that no longer exist
 		drafts.remove(player.getUniqueId());
+		forgetDraft(player.getUniqueId(), draft);
 		player.sendMessage(ChatColor.GREEN + "Saved quest '" + id + "'. It is live now.");
 		return true;
 	}
@@ -181,6 +255,7 @@ public class QuestEditor implements Listener {
 	public void discard(Player player) {
 		QuestDraft draft = drafts.remove(player.getUniqueId());
 		if (draft != null) {
+			forgetDraft(player.getUniqueId(), draft);
 			player.sendMessage(ChatColor.YELLOW + "Discarded your changes to '" + draft.getId() + "'.");
 		}
 	}
@@ -297,9 +372,13 @@ public class QuestEditor implements Listener {
 		pick.reopen().run();
 	}
 
-	/** Prompts end when the player leaves; the draft stays until the server stops. */
+	/** Prompts end when the player leaves; the draft stays (and is written to quests/drafts/). */
 	@EventHandler
 	public void onQuit(PlayerQuitEvent e) {
+		QuestDraft draft = drafts.get(e.getPlayer().getUniqueId());
+		if (draft != null) {
+			saveDraft(e.getPlayer().getUniqueId(), draft);
+		}
 		prompts.remove(e.getPlayer().getUniqueId());
 		npcPicks.remove(e.getPlayer().getUniqueId());
 		lastPick.remove(e.getPlayer().getUniqueId());

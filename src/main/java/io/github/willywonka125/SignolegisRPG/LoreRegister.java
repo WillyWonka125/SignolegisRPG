@@ -26,7 +26,10 @@ public class LoreRegister {
 
 
 	public void registerLore(String name, ItemStack book, Player sender) {
-		if (isLoreRegistered(name)) {
+		if (name.contains(".")) {
+			// data.yml uses "." to separate sections: "Vol. 1" would be stored as "Vol" with a " 1" inside it.
+			sender.sendMessage(ChatColor.RED + "Lore names can't contain a period (.).");
+		} else if (isLoreRegistered(name)) {
 			sender.sendMessage(ChatColor.RED + "That lore name has already been registered!");
 		} else {
 			df.getData().set("lores." + name, book);

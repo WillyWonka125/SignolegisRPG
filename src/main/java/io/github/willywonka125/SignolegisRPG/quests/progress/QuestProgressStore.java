@@ -157,6 +157,11 @@ public class QuestProgressStore {
 		}
 	}
 
+	/** @return true if this player has a saved progress file. */
+	public boolean hasFile(UUID uuid) {
+		return loaded.containsKey(uuid) || file(uuid).exists();
+	}
+
 	/** Saves the player and forgets them (call when they quit). */
 	public void unload(UUID uuid) {
 		save(uuid);

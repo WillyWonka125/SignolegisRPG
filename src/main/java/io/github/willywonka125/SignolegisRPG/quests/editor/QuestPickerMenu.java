@@ -17,8 +17,6 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 class QuestPickerMenu extends EditorMenu {
 
 	private static final int PER_PAGE = 45;
-	private static final int PREV_SLOT = 48;
-	private static final int NEXT_SLOT = 50;
 
 	private final Consumer<String> onPick;
 	private final Runnable back;

@@ -1,10 +1,15 @@
 package io.github.willywonka125.SignolegisRPG;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
+import org.bukkit.util.StringUtil;
 
 import io.github.willywonka125.SignolegisRPG.quests.Quest;
 import io.github.willywonka125.SignolegisRPG.quests.QuestLogMenu;
@@ -22,7 +27,7 @@ import net.md_5.bungee.api.chat.TextComponent;
  * <li>/quests track &lt;id&gt; | hud | notify - HUD and message settings</li>
  * </ul>
  */
-public class Quests implements CommandExecutor {
+public class Quests implements CommandExecutor, TabCompleter {
 
 	private final Signolegis si;
 
@@ -121,6 +126,19 @@ public class Quests implements CommandExecutor {
 		default -> player.sendMessage(help());
 		}
 		return true;
+	}
+
+	/** Subcommands, then the ids of the player's active quests for track/abandon. */
+	@Override
+	public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
+		List<String> options = new ArrayList<>();
+		if (args.length == 1) {
+			options.addAll(List.of("track", "hud", "notify", "abandon"));
+		} else if (args.length == 2 && sender instanceof Player player
+				&& (args[0].equalsIgnoreCase("track") || args[0].equalsIgnoreCase("abandon"))) {
+			options.addAll(si.getQuestManager().getData(player).getActive().keySet());
+		}
+		return StringUtil.copyPartialMatches(args[args.length - 1], options, new ArrayList<>());
 	}
 
 }

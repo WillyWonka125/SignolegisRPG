@@ -13,13 +13,20 @@ import org.bukkit.event.inventory.ClickType;
 
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
-/** A quest's stages, in order. Left-click = edit, shift + left-click = move earlier, shift + right-click = delete. */
+/** A quest's stages, in order, 45 per page. Left-click = edit, shift + left-click = move earlier, shift + right-click = delete. */
 class StageListMenu extends EditorMenu {
 
-	private static final int MAX_STAGES = 45;
+	private static final int PER_PAGE = 45;
+
+	private final int page;
 
 	StageListMenu(QuestEditor editor, Player player) {
+		this(editor, player, 0);
+	}
+
+	StageListMenu(QuestEditor editor, Player player, int page) {
 		super(editor, player, 54, "Stages: " + editor.getDraft(player).getId());
+		this.page = page;
 	}
 
 	@Override
@@ -29,7 +36,8 @@ class StageListMenu extends EditorMenu {
 			return;
 		}
 		inv.clear();
-		for (int i = 0; i < d.stages.size() && i < MAX_STAGES; i++) {
+		for (int slot = 0; slot < PER_PAGE && page * PER_PAGE + slot < d.stages.size(); slot++) {
+			int i = page * PER_PAGE + slot;
 			QuestDraft.StageDraft stage = d.stages.get(i);
 			List<String> lore = new ArrayList<>(wrapped(Text.color(stage.description)));
 			lore.add("");
@@ -44,11 +52,12 @@ class StageListMenu extends EditorMenu {
 			if (i > 0) {
 				lore.add(ChatColor.DARK_GRAY + "Shift + left-click to move earlier");
 			}
-			lore.add(deleteHint(i));
-			button(i, Material.BOOK, ChatColor.GOLD + "Stage " + (i + 1), lore);
-			inv.getItem(i).setAmount(Math.min(i + 1, 64));
+			lore.add(deleteHint(slot));
+			button(slot, Material.BOOK, ChatColor.GOLD + "Stage " + (i + 1), lore);
+			inv.getItem(slot).setAmount(Math.min(i + 1, 64));
 		}
 		button(ADD_SLOT, Material.LIME_DYE, ChatColor.GREEN + "Add stage");
+		pageButtons(page, PER_PAGE, d.stages.size());
 		button(BACK_SLOT, Material.ARROW, ChatColor.YELLOW + "Back");
 	}
 
@@ -62,30 +71,40 @@ class StageListMenu extends EditorMenu {
 			new QuestEditMenu(editor, player).show();
 			return;
 		}
+		if (slot == PREV_SLOT && page > 0) {
+			new StageListMenu(editor, player, page - 1).show();
+			return;
+		}
+		if (slot == NEXT_SLOT && (page + 1) * PER_PAGE < d.stages.size()) {
+			new StageListMenu(editor, player, page + 1).show();
+			return;
+		}
 		if (slot == ADD_SLOT) {
-			if (d.stages.size() >= MAX_STAGES) {
-				return;
-			}
 			QuestDraft.StageDraft stage = new QuestDraft.StageDraft();
 			stage.description = "Stage " + (d.stages.size() + 1);
 			d.stages.add(stage);
 			new StageMenu(editor, player, d.stages.size() - 1).show();
 			return;
 		}
-		if (slot >= d.stages.size()) {
+		int i = page * PER_PAGE + slot;
+		if (slot >= PER_PAGE || i >= d.stages.size()) {
 			return;
 		}
 		switch (click) {
-		case LEFT -> new StageMenu(editor, player, slot).show();
+		case LEFT -> new StageMenu(editor, player, i).show();
 		case SHIFT_LEFT -> {
-			if (slot > 0) {
-				Collections.swap(d.stages, slot, slot - 1);
-				draw();
+			if (i > 0) {
+				Collections.swap(d.stages, i, i - 1);
+				if (pageOf(i - 1, PER_PAGE) != page) {
+					new StageListMenu(editor, player, page - 1).show(); // moved onto the previous page
+				} else {
+					draw();
+				}
 			}
 		}
 		case SHIFT_RIGHT -> {
 			if (confirmClick(slot)) {
-				d.stages.remove(slot);
+				d.stages.remove(i);
 			}
 			draw();
 		}

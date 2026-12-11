@@ -17,16 +17,22 @@ public class GeneralUtil implements Listener {
 
 	@EventHandler
 	public void onPlayerChat(AsyncPlayerChatEvent e) {
-		if (e.getMessage().contains("staff")) {
+		// Case-insensitive, so "Staff" and "STAFF" are caught too.
+		if (e.getMessage().toLowerCase().contains("staff")) {
 			if (!e.getPlayer().hasPermission("signolegis.bypassfilter")) {
 				e.setCancelled(true);
 				e.getPlayer().sendMessage(ChatColor.RED + "Asking for staff gets you nowhere.");
 			}
-		} if (e.getMessage().contains("MineChat")) {
-			if (e.getPlayer().hasPermission("signolegis.bypassfilter")) {
-				e.setMessage("I'm using a chat app. Hate me.");
-			}
 		}
+		/*
+		 * Kept for posterity: the original MineChat joke, from the plugin's first version.
+		 *
+		 * if (e.getMessage().contains("MineChat")) {
+		 * 	if (e.getPlayer().hasPermission("signolegis.bypassfilter")) {
+		 * 		e.setMessage("I'm using a chat app. Hate me.");
+		 * 	}
+		 * }
+		 */
 	}
 	
 	

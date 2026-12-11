@@ -27,6 +27,7 @@ import io.github.willywonka125.SignolegisRPG.chests.RegisteredChest;
 /**
  * Protects registered chests from players, explosions, withers and hoppers,
  * and keeps registrations correct when an unprotected chest is destroyed.
+ * An unprotected registered chest drops nothing when destroyed.
  */
 public class ChestProtectionListener implements Listener {
 
@@ -66,6 +67,7 @@ public class ChestProtectionListener implements Listener {
 		// 1. Single chest: unregister it.
 		if (survivingKey == null) {
 			cr.deleteChestByKey(key);
+			clearContents(e.getBlock());
 			e.getPlayer().sendMessage(ChatColor.GREEN + "Destroyed a registered chest.");
 			return;
 		}
@@ -87,7 +89,8 @@ public class ChestProtectionListener implements Listener {
 			e.getPlayer().sendMessage(ChatColor.YELLOW + "Registered chest '" + chest.getName() + "' moved to the remaining half.");
 		}
 
-		// 4. The other half was broken: the registered half survives, nothing to do.
+		// 4. The other half was broken: the registered half survives, nothing else to do.
+		clearContents(e.getBlock());
 	}
 
 	// -- Explosions ---------------------------------
@@ -198,6 +201,7 @@ public class ChestProtectionListener implements Listener {
 		// 1. Single chest, or both halves destroyed at once: unregister it.
 		if (survivingKey == null || alsoDestroyed.contains(survivingKey)) {
 			cr.deleteChestByKey(key);
+			clearContents(block);
 			return true;
 		}
 
@@ -207,11 +211,22 @@ public class ChestProtectionListener implements Listener {
 		}
 
 		// 3. The registered half was destroyed: move the registration to the surviving half.
-		if (brokenKey.equals(key)) {
-			return cr.moveChest(key, survivingKey);
+		if (brokenKey.equals(key) && !cr.moveChest(key, survivingKey)) {
+			return false;
 		}
 
-		// 4. The other half was destroyed: the registered half survives, nothing to do.
+		// 3 and 4: this half goes, without its items.
+		clearContents(block);
 		return true;
+	}
+
+	/**
+	 * Empties the destroyed half of a registered chest, so breaking an unprotected chest drops nothing
+	 * (otherwise its refilled template could be farmed by breaking and replacing it).
+	 */
+	private void clearContents(Block block) {
+		if (block.getState() instanceof Chest c) {
+			c.getBlockInventory().clear();
+		}
 	}
 }

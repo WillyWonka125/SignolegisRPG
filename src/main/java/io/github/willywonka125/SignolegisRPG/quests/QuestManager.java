@@ -470,6 +470,24 @@ public class QuestManager {
 		hud.update(player);
 	}
 
+	/**
+	 * Like reset, for a player who is offline: loads their file, resets, saves and forgets it again.
+	 * @return false if the player has no quest progress file.
+	 */
+	public boolean resetOffline(java.util.UUID uuid, String questId) {
+		if (!store.hasFile(uuid)) {
+			return false;
+		}
+		PlayerQuestData data = store.get(uuid);
+		if (questId == null) {
+			data.resetAll();
+		} else {
+			data.reset(questId);
+		}
+		store.unload(uuid);
+		return true;
+	}
+
 	// -- Messages -----------------------------------
 
 	/** Lists the current stage and its objectives in chat. */

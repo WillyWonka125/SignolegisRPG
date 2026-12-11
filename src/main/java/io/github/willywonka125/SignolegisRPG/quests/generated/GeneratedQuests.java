@@ -386,6 +386,16 @@ public class GeneratedQuests implements Listener {
 		return current.ids().stream().map(qr::getQuest).filter(Objects::nonNull).toList();
 	}
 
+	/**
+	 * The giver's current offers without making new ones (for quest markers, which must not generate quests
+	 * just because a player walked past).
+	 * @return The offered quests, or null if the giver has no offers since the last refresh.
+	 */
+	public List<Quest> existingOffers(String giverKey) {
+		Offers current = givers.get(giverKey);
+		return current == null ? null : current.ids().stream().map(qr::getQuest).filter(Objects::nonNull).toList();
+	}
+
 	/** Picks templates from the giver's pool (weighted, different ones first) and generates up to offers_per_giver quests. */
 	private Offers makeOffers(Giver giver) {
 		List<String> problems = new ArrayList<>();
