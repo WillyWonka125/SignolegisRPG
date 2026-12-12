@@ -9,6 +9,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.EntityType;
 
 import io.github.willywonka125.SignolegisRPG.quests.Objective;
+import io.github.willywonka125.SignolegisRPG.quests.QuestWorth;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /**
@@ -113,9 +114,9 @@ public class KillObjective implements Objective {
 		return description;
 	}
 
-	/** 1 + 1 per 5 mobs. */
+	/** By how tough the mob is: 10 zombies ~3.5, one ender dragon ~25 (see QuestWorth). */
 	@Override
 	public double complexity() {
-		return 1 + amount / 5.0;
+		return QuestWorth.killPoints(entity, amount);
 	}
 }

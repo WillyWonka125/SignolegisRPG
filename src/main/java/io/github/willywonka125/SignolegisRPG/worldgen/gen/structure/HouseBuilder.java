@@ -4,6 +4,7 @@ import io.github.willywonka125.SignolegisRPG.worldgen.api.AnchorRole;
 import io.github.willywonka125.SignolegisRPG.worldgen.gen.Blocks;
 import io.github.willywonka125.SignolegisRPG.worldgen.gen.Palette;
 import io.github.willywonka125.SignolegisRPG.worldgen.gen.Plot;
+import io.github.willywonka125.SignolegisRPG.worldgen.plan.BuildingNames;
 import java.util.SplittableRandom;
 import org.bukkit.Axis;
 import org.bukkit.Material;
@@ -28,7 +29,8 @@ public final class HouseBuilder {
 
     public enum Roof { GABLE, HIP, FLAT }
 
-    public enum Kind { HOME, INN, LIBRARY, SHOP, APARTMENT, WAREHOUSE, CHURCH }
+    public enum Kind { HOME, INN, LIBRARY, SHOP, APARTMENT, WAREHOUSE, CHURCH, BAKERY, APOTHECARY, GUARDHOUSE, MANOR,
+        FISHERY, WORKSHOP }
 
     /**
      * @param jetty      upper storeys overhang the front by one block
@@ -119,7 +121,9 @@ public final class HouseBuilder {
         int w = s.w(), d = s.d(), fh = s.floorHeight(), top = s.topY();
         int doorU = w / 2;
         boolean church = s.kind() == Kind.CHURCH;
-        boolean stoneAll = church || s.kind() == Kind.WAREHOUSE || !pal.timber;
+        // Stone-built: churches, storehouses, guardhouses and manors (stone corners, like a church).
+        boolean grand = church || s.kind() == Kind.MANOR || s.kind() == Kind.GUARDHOUSE;
+        boolean stoneAll = grand || s.kind() == Kind.WAREHOUSE || !pal.timber;
         boolean jetty = s.hasJetty();
         BlockData floor = Blocks.of(church ? Material.COBBLESTONE : pal.floor);
 
@@ -139,7 +143,7 @@ public final class HouseBuilder {
                     if (!edgeU && !edgeV) continue;
                     BlockData bd;
                     if (edgeU && edgeV) {
-                        bd = stoneAll || stoneRow ? Blocks.of(church ? pal.stoneBlock : pal.stone(r)) : post;
+                        bd = stoneAll || stoneRow ? Blocks.of(grand ? pal.stoneBlock : pal.stone(r)) : post;
                     } else if (stoneRow) {
                         bd = Blocks.of(pal.stone(r));
                     } else if (beamRow) {
@@ -209,7 +213,74 @@ public final class HouseBuilder {
             case SHOP -> shop(p, s, pal, r, jetty);
             case APARTMENT -> apartment(p, s, pal, r);
             case WAREHOUSE -> warehouse(p, s, r);
+            case BAKERY -> bakery(p, s, pal, r);
+            case APOTHECARY -> apothecary(p, s, pal, r);
+            case GUARDHOUSE -> guardhouse(p, s, pal, r);
+            case MANOR -> manor(p, s, pal, r);
+            case FISHERY -> fishery(p, s, pal, r);
+            case WORKSHOP -> workshop(p, s, pal, r);
             default -> home(p, s, pal, r);
+        }
+    }
+
+    // ---------------------------------------------------------------- signs and house features
+
+    /**
+     * A wall hanging sign with the building's name, beside the door at the top of the ground floor,
+     * readable from along the street.
+     */
+    public static void signboard(Plot p, Spec s, Palette pal, String[] lines) {
+        int u = s.w() / 2 + 1;
+        if (u >= s.w()) return;
+        Material m = Material.matchMaterial(pal.wood + "_WALL_HANGING_SIGN");
+        if (m == null) m = Material.OAK_WALL_HANGING_SIGN;
+        p.sign(u, 3, -1, Blocks.facing(m, p.f.right()), lines);
+    }
+
+    /** Make a home recognisable from the street (see BuildingNames.feature). */
+    public static void feature(Plot p, Spec s, Palette pal, BuildingNames.Feature f, SplittableRandom r) {
+        if (f == null || p.b.ruined()) return;
+        int w = s.w(), doorU = w / 2;
+        switch (f.type()) {
+            case DOOR -> {
+                Material door = Material.matchMaterial(BuildingNames.doorWood(f.colour()) + "_DOOR");
+                if (door == null) return;
+                p.set(doorU, 1, 0, Blocks.door(door, p.f.back(), false));
+                p.set(doorU, 2, 0, Blocks.door(door, p.f.back(), true));
+            }
+            case BANNER -> {
+                Material banner = Material.matchMaterial(f.colour().toUpperCase(java.util.Locale.ROOT) + "_WALL_BANNER");
+                if (banner == null || doorU < 2) return;
+                p.set(doorU - 1, 2, -1, Material.AIR); // a shutter there would hide it
+                p.set(doorU - 1, 3, -1, Blocks.facing(banner, p.f.front()));
+            }
+            case FLOWER_BOXES -> {
+                Material[] flowers = {Material.POPPY, Material.DANDELION, Material.CORNFLOWER, Material.ALLIUM,
+                        Material.AZURE_BLUET, Material.OXEYE_DAISY, Material.RED_TULIP, Material.PINK_TULIP};
+                Material flower = flowers[r.nextInt(flowers.length)];
+                for (int u = 2; u < w - 1; u += 3) {
+                    if (u == doorU) continue;
+                    p.set(u, 1, -1, Material.ROOTED_DIRT);
+                    p.set(u, 2, -1, flower);
+                }
+            }
+            case IVY -> {
+                BlockData vine = Blocks.connected(Material.VINE, p.f.back());
+                int top = s.topY();
+                for (int u = 0; u < w; u++) {
+                    if (Math.abs(u - doorU) <= 1 || r.nextDouble() < 0.3) continue;
+                    int h = top - r.nextInt(Math.max(1, top / 2));
+                    for (int y = 1; y <= h; y++) p.set(u, y, -1, vine);
+                }
+            }
+            case LANTERNS -> {
+                for (int u : new int[]{doorU - 1, doorU + 1}) {
+                    if (u < 0 || u >= w) continue;
+                    p.set(u, 1, -1, pal.fence);
+                    p.set(u, 2, -1, Blocks.lantern(false));
+                }
+            }
+            case CHIMNEY -> { } // built with the house (Spec.chimney)
         }
     }
 
@@ -510,6 +581,189 @@ public final class HouseBuilder {
         }
         for (int v = 2; v < d - 1; v += 3) p.set(doorU, s.topY() - 1, v, Blocks.lantern(true));
         p.anchor(AnchorRole.HIDING_SPOT, doorU, 1, d - 2, "behind the crates");
+    }
+
+    /** Bakehouse: ovens along the back, a counter with bread, flour sacks and a woodpile. */
+    private static void bakery(Plot p, Spec s, Palette pal, SplittableRandom r) {
+        int w = s.w(), d = s.d(), fh = s.floorHeight();
+        ladder(p, s);
+        BlockFace front = p.f.front();
+        for (int u = 1; u < w - 1; u++) {
+            if (u == w - 2 && s.floors() > 1) continue;
+            p.set(u, 1, d - 2, u % 2 == 1 ? Blocks.facing(Material.SMOKER, front) : Blocks.facing(Material.FURNACE, front));
+            p.set(u, 2, d - 2, Material.BRICKS);
+        }
+        for (int u = 1; u < w - 2; u++) p.set(u, 1, d - 4, Blocks.stairs(pal.stairs, front, true));
+        p.set(1, 1, 1, Blocks.log(Material.HAY_BLOCK, Axis.Y)); // flour sacks
+        p.set(1, 2, 1, Blocks.log(Material.HAY_BLOCK, Axis.Y));
+        p.set(w - 2, 1, 1, Material.BARREL);
+        p.set(2, 1, 1, Blocks.facing(Material.CHEST, p.f.back()));
+        p.loot(2, 1, 1, LootTables.VILLAGE_PLAINS_HOUSE);
+        p.set(w / 2, fh - 1, d / 2, Blocks.lantern(true));
+        for (int i = 1; i < s.floors(); i++) {
+            int y = i * fh + 1;
+            bed(p, pal, 1, y, d - 3);
+            p.set(w / 2, (i + 1) * fh - 1, d / 2, Blocks.lantern(true));
+        }
+        p.anchor(AnchorRole.NPC, w / 2, 1, d - 3, "baker");
+        if (s.villager() && !p.b.ruined()) p.spawn(w / 2, 1, d - 3, EntityType.VILLAGER);
+    }
+
+    /** Herbalist's shop: brewing stands, a cauldron, shelves of jars and potted herbs. */
+    private static void apothecary(Plot p, Spec s, Palette pal, SplittableRandom r) {
+        int w = s.w(), d = s.d(), fh = s.floorHeight();
+        ladder(p, s);
+        Material[] herbs = {Material.POTTED_FERN, Material.POTTED_RED_MUSHROOM, Material.POTTED_BROWN_MUSHROOM,
+                Material.POTTED_ALLIUM, Material.POTTED_BLUE_ORCHID, Material.POTTED_AZURE_BLUET, Material.POTTED_LILY_OF_THE_VALLEY};
+        for (int u = 1; u < w - 1; u++) {
+            if (u == w - 2 && s.floors() > 1) continue;
+            p.set(u, 1, d - 2, u % 2 == 0 ? Material.CHISELED_BOOKSHELF : Material.BARREL);
+            p.set(u, 2, d - 2, herbs[r.nextInt(herbs.length)]);
+        }
+        for (int u = 1; u < w - 2; u++) p.set(u, 1, d - 4, Blocks.stairs(pal.stairs, p.f.front(), true));
+        p.set(1, 2, d - 4, Material.BREWING_STAND);
+        if (w > 5) p.set(3, 2, d - 4, Material.BREWING_STAND);
+        p.set(w - 2, 1, 1, Material.WATER_CAULDRON);
+        p.set(1, 1, 1, Blocks.facing(Material.CHEST, p.f.back()));
+        p.loot(1, 1, 1, LootTables.VILLAGE_TEMPLE);
+        p.set(w / 2, fh - 1, d / 2, Blocks.lantern(true));
+        for (int i = 1; i < s.floors(); i++) {
+            int y = i * fh + 1;
+            bed(p, pal, 1, y, d - 3);
+            p.set(w / 2, (i + 1) * fh - 1, d / 2, Blocks.lantern(true));
+        }
+        p.anchor(AnchorRole.NPC, w / 2, 1, d - 3, "apothecary");
+        if (s.villager() && !p.b.ruined()) p.spawn(w / 2, 1, d - 3, EntityType.VILLAGER);
+    }
+
+    /** Town watch: guard room with a weapon rack below, bunks above. */
+    private static void guardhouse(Plot p, Spec s, Palette pal, SplittableRandom r) {
+        int w = s.w(), d = s.d(), fh = s.floorHeight();
+        ladder(p, s);
+        BlockFace front = p.f.front();
+        p.set(1, 1, d - 2, Material.GRINDSTONE);
+        p.set(2, 1, d - 2, Blocks.facing(Material.CHEST, front));
+        p.loot(2, 1, d - 2, LootTables.VILLAGE_WEAPONSMITH);
+        p.set(3, 1, d - 2, Material.SMITHING_TABLE);
+        p.set(1, 2, d - 2, Blocks.facing(Material.STONE_BUTTON, front)); // pegs for the rack
+        // Table with stools
+        p.set(w / 2, 1, d / 2, pal.fence);
+        p.set(w / 2, 2, d / 2, Material.valueOf(pal.wood + "_PRESSURE_PLATE"));
+        p.set(w / 2 - 1, 1, d / 2, Blocks.stairs(pal.stairs, p.f.right(), false));
+        p.set(w / 2 + 1, 1, d / 2, Blocks.stairs(pal.stairs, p.f.left(), false));
+        p.set(w / 2, fh - 1, d / 2, Blocks.lantern(true));
+        if (s.floors() == 1) {
+            bed(p, pal, 1, 1, 2); // a single room: two cots by the door
+        }
+        for (int i = 1; i < s.floors(); i++) { // bunk rooms upstairs
+            int y = i * fh + 1;
+            for (int u = 1; u < w - 2; u += 2) bed(p, pal, u, y, d - 3);
+            p.set(w - 2, y, 1, Material.BARREL);
+            p.set(w / 2, (i + 1) * fh - 1, d / 2, Blocks.lantern(true));
+        }
+        p.anchor(AnchorRole.NPC, w / 2, 1, 2, "watch captain");
+        p.anchor(AnchorRole.QUEST_GIVER, w / 2 + 1, 1, 2, "guardhouse");
+        if (s.villager() && !p.b.ruined()) p.spawn(w / 2, 1, 2, EntityType.VILLAGER);
+    }
+
+    /** The town's grandest house: dining hall, study, bedrooms upstairs. */
+    private static void manor(Plot p, Spec s, Palette pal, SplittableRandom r) {
+        int w = s.w(), d = s.d(), fh = s.floorHeight();
+        ladder(p, s);
+        BlockFace front = p.f.front(), back = p.f.back();
+        Axis vAxis = p.f.uIsX() ? Axis.Z : Axis.X;
+        // Entrance hall runner and a long dining table
+        for (int v = 1; v < d - 1; v++) p.set(w / 2, 1, v, Material.RED_CARPET);
+        int tu = w / 2 - 3;
+        if (tu >= 2) {
+            for (int v = 2; v <= d - 3; v++) {
+                p.set(tu, 1, v, Blocks.log(Material.STRIPPED_DARK_OAK_LOG, vAxis));
+                p.set(tu - 1, 1, v, Blocks.stairs(pal.stairs, p.f.right(), false));
+                if (tu + 1 != w / 2) p.set(tu + 1, 1, v, Blocks.stairs(pal.stairs, p.f.left(), false));
+            }
+        }
+        // Study on the other side
+        int su = w / 2 + 2;
+        for (int u = su; u < w - 1; u++) {
+            if (u == w - 2 && s.floors() > 1) continue;
+            p.set(u, 1, d - 2, Material.BOOKSHELF);
+            p.set(u, 2, d - 2, Material.BOOKSHELF);
+        }
+        p.set(Math.min(w - 3, su + 1), 1, d / 2, Blocks.facing(Material.LECTERN, front));
+        p.set(w - 2, 1, 1, Blocks.facing(Material.CHEST, back));
+        p.loot(w - 2, 1, 1, LootTables.STRONGHOLD_CORRIDOR);
+        // Fireplace on the back wall
+        p.set(w / 2, 1, d - 2, Material.CAMPFIRE);
+        p.set(w / 2 - 1, 1, d - 2, Material.BRICKS);
+        p.set(w / 2 + 1, 1, d - 2, Material.BRICKS);
+        p.set(w / 2, 2, d - 2, Material.BRICKS);
+        for (int v = 2; v < d - 1; v += 3) p.set(w / 2, fh - 1, v, Blocks.lantern(true));
+        // Bedrooms
+        for (int i = 1; i < s.floors(); i++) {
+            int y = i * fh + 1;
+            bed(p, pal, 1, y, d - 3);
+            if (w >= 10) bed(p, pal, 4, y, d - 3);
+            p.set(w - 3, y, d - 2, Blocks.facing(Material.CHEST, front));
+            p.loot(w - 3, y, d - 2, lootFor(pal));
+            p.set(1, y, 1, Material.BOOKSHELF);
+            p.set(w / 2, (i + 1) * fh - 1, d / 2, Blocks.lantern(true));
+        }
+        p.anchor(AnchorRole.NPC, tu > 0 ? tu : w / 2, 1, d - 2, "master");
+        p.anchor(AnchorRole.NPC, w / 2 + 1, 1, 2, "servant");
+        p.anchor(AnchorRole.QUEST_GIVER, w / 2, 1, d / 2, "manor hall");
+        p.anchor(AnchorRole.HIDING_SPOT, w - 2, 1, d - 3, "study");
+        if (s.villager() && !p.b.ruined()) {
+            p.spawn(w / 2, 1, 2, EntityType.VILLAGER);
+            p.spawn(w / 2 + 1, 1, d - 3, EntityType.VILLAGER);
+        }
+    }
+
+    /** Fisherman's hut: barrels of fish, nets, a smoker. */
+    private static void fishery(Plot p, Spec s, Palette pal, SplittableRandom r) {
+        int w = s.w(), d = s.d(), fh = s.floorHeight();
+        p.set(1, 1, d - 2, Material.BARREL);
+        p.set(2, 1, d - 2, Material.BARREL);
+        p.set(1, 2, d - 2, Material.BARREL);
+        p.set(w - 2, 1, d - 2, Blocks.facing(Material.SMOKER, p.f.front()));
+        p.set(w - 2, 1, 1, Blocks.facing(Material.CHEST, p.f.back()));
+        p.loot(w - 2, 1, 1, LootTables.VILLAGE_FISHER);
+        p.set(1, 1, 1, Material.DRIED_KELP_BLOCK);
+        p.set(w / 2, fh - 1, d / 2, Blocks.lantern(true));
+        p.set(w - 2, 2, d - 2, Blocks.of(Material.COBWEB)); // old nets
+        p.anchor(AnchorRole.NPC, w / 2, 1, d - 2, "fisherman");
+        if (s.villager() && !p.b.ruined()) p.spawn(w / 2, 1, d / 2, EntityType.VILLAGER);
+    }
+
+    /** House over a workshop: a trade's work blocks downstairs, family upstairs. */
+    private static void workshop(Plot p, Spec s, Palette pal, SplittableRandom r) {
+        int w = s.w(), d = s.d(), fh = s.floorHeight();
+        ladder(p, s);
+        Material[][] trades = {
+                {Material.LOOM, Material.WHITE_WOOL, Material.BARREL},                 // weaver
+                {Material.FLETCHING_TABLE, Material.TARGET, Material.BARREL},          // fletcher
+                {Material.STONECUTTER, Material.STONE_BRICKS, Material.SMOOTH_STONE},   // mason
+                {Material.CARTOGRAPHY_TABLE, Material.LECTERN, Material.BOOKSHELF},      // map maker
+                {Material.COMPOSTER, Material.BARREL, Material.HAY_BLOCK},              // cooper
+        };
+        Material[] t = trades[r.nextInt(trades.length)];
+        for (int u = 1; u < w - 1; u++) {
+            if (u == w - 2 && s.floors() > 1) continue;
+            p.set(u, 1, d - 2, t[u % t.length]);
+        }
+        p.set(1, 1, 1, Material.CRAFTING_TABLE);
+        p.set(w - 2, 1, 1, Blocks.facing(Material.CHEST, p.f.back()));
+        p.loot(w - 2, 1, 1, lootFor(pal));
+        // Goods outside the door
+        p.set(0, 1, -1, t[0] == Material.STONECUTTER ? Material.COBBLESTONE : Material.BARREL);
+        p.set(w / 2, fh - 1, d / 2, Blocks.lantern(true));
+        for (int i = 1; i < s.floors(); i++) {
+            int y = i * fh + 1;
+            bed(p, pal, 1, y, d - 3);
+            p.set(w - 2, y, d - 2, Material.BARREL);
+            p.set(w / 2, (i + 1) * fh - 1, d / 2, Blocks.lantern(true));
+        }
+        p.anchor(AnchorRole.NPC, w / 2, 1, d - 3, "craftsman");
+        if (s.villager() && !p.b.ruined()) p.spawn(w / 2, 1, d / 2, EntityType.VILLAGER);
     }
 
     static LootTables lootFor(Palette pal) {

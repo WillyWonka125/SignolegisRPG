@@ -31,7 +31,8 @@ import net.citizensnpcs.api.npc.NPC;
 /**
  * Right-clicking a Citizens NPC:
  * <ol>
- * <li>TALK / DELIVER objectives for this NPC progress first. If one did, that's all the click does.</li>
+ * <li>A conversation with this NPC (on a TALK / DELIVER objective) starts or continues; that's all the click does.</li>
+ * <li>Otherwise TALK / DELIVER objectives for this NPC progress. If one did, that's all the click does.</li>
  * <li>Otherwise, if the NPC is a quest giver (QuestNPC trait): its quests, plus today's generated offers if
  * it has a pool (and generated quests the player took from it). With one quest, it's offered in chat (with
  * a clickable [Accept]); with several, a menu opens.</li>
@@ -70,7 +71,10 @@ public class QuestNPCListener implements Listener {
 		NPC npc = e.getNPC();
 		int npcId = npc.getId();
 
-		// 1. Objectives that target this NPC.
+		// 1. Objectives that target this NPC: a conversation first (it counts the objective when it ends).
+		if (qm.getConversations().onClick(player, npc)) {
+			return;
+		}
 		boolean progressed = qm.addProgress(player, TalkObjective.class, o -> o.getNpcId() == npcId ? 1 : 0);
 		List<DeliverObjective> missing = new ArrayList<>();
 		progressed |= qm.addProgress(player, DeliverObjective.class, o -> {
@@ -137,7 +141,9 @@ public class QuestNPCListener implements Listener {
 		int npcId = npc.getId();
 		ActiveQuest active = qm.getData(player).getActive(quest.getId());
 		if (active != null) {
-			if (quest.getDialogue("in_progress") != null) {
+			if (qm.sendStageDialogue(player, quest, active, "in_progress")) {
+				// the stage's own line
+			} else if (quest.getDialogue("in_progress") != null) {
 				qm.sendDialogue(player, quest, npcId, "in_progress");
 			} else {
 				player.sendMessage(ChatColor.GOLD + "[" + npc.getName() + "] " + ChatColor.WHITE + "How is it going?");

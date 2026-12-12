@@ -80,6 +80,6 @@ public class FindObjective implements Objective {
 
 	@Override
 	public double complexity() {
-		return 3;
+		return 2;
 	}
 }

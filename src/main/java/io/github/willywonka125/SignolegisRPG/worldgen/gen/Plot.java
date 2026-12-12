@@ -57,6 +57,10 @@ public final class Plot {
         b.loot(f.x(u, v), y0 + y, f.z(u, v), t);
     }
 
+    public void sign(int u, int y, int v, BlockData d, String[] lines) {
+        b.sign(f.x(u, v), y0 + y, f.z(u, v), d, lines);
+    }
+
     public void spawn(int u, int y, int v, EntityType t) {
         b.spawn(f.x(u, v), y0 + y, f.z(u, v), t);
     }

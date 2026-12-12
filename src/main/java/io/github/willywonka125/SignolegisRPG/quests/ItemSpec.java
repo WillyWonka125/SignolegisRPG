@@ -97,6 +97,16 @@ public final class ItemSpec {
 		return new ItemSpec(material, amount, name, lore);
 	}
 
+	/** @return The item's material (for quest items, what it looks like). */
+	public Material getMaterial() {
+		return material;
+	}
+
+	/** @return true if this is a quest item (quest_item: key), not an ordinary item. */
+	public boolean isQuestItem() {
+		return questTag != null;
+	}
+
 	public int getAmount() {
 		return amount;
 	}

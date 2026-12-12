@@ -11,6 +11,9 @@ import io.github.willywonka125.SignolegisRPG.worldgen.gen.structure.HouseBuilder
 import io.github.willywonka125.SignolegisRPG.worldgen.gen.structure.HouseBuilder.Kind;
 import io.github.willywonka125.SignolegisRPG.worldgen.gen.structure.HouseBuilder.Roof;
 import io.github.willywonka125.SignolegisRPG.worldgen.gen.structure.HouseBuilder.Spec;
+import io.github.willywonka125.SignolegisRPG.worldgen.gen.structure.Landmarks;
+import io.github.willywonka125.SignolegisRPG.worldgen.plan.BuildingNames;
+import io.github.willywonka125.SignolegisRPG.worldgen.plan.Docks;
 import io.github.willywonka125.SignolegisRPG.worldgen.gen.structure.TowerBuilder;
 import io.github.willywonka125.SignolegisRPG.worldgen.gen.structure.Workshops;
 import io.github.willywonka125.SignolegisRPG.worldgen.plan.Hash;
@@ -38,16 +41,30 @@ public final class SettlementRenderer {
     private SettlementRenderer() {}
 
     /** A building whose site has been prepared but not yet built. */
-    private record Pending(Frame frame, int floorY, PoiKind kind, int height, boolean owner, Runnable build) {}
+    private record Pending(Frame frame, int floorY, PoiKind kind, int height, boolean owner, String name, String feature,
+                           Runnable build) {
+        Pending(Frame frame, int floorY, PoiKind kind, int height, boolean owner, Runnable build) {
+            this(frame, floorY, kind, height, owner, null, "", build);
+        }
+    }
 
     /** Build a structure while recording it (bounds, entrance, anchors, chests) as a point of interest. */
     static void recorded(ChunkCtx ctx, PoiKind kind, Frame f, int floorY, int height, Runnable build) {
+        recorded(ctx, kind, f, floorY, height, null, "", build);
+    }
+
+    /**
+     * @param name    the POI's name; null = an inn name for inns, else the current site name
+     * @param feature what makes the building recognisable ("red door"), or ""
+     */
+    static void recorded(ChunkCtx ctx, PoiKind kind, Frame f, int floorY, int height, String name, String feature,
+                         Runnable build) {
         int ax = f.x(0, 0), az = f.z(0, 0), bx = f.x(f.w - 1, f.d - 1), bz = f.z(f.w - 1, f.d - 1);
         BlockPos min = new BlockPos(ctx.baseX + Math.min(ax, bx), floorY, ctx.baseZ + Math.min(az, bz));
         BlockPos max = new BlockPos(ctx.baseX + Math.max(ax, bx), floorY + height, ctx.baseZ + Math.max(az, bz));
         BlockPos entrance = new BlockPos(ctx.baseX + f.x(f.w / 2, -1), floorY + 1, ctx.baseZ + f.z(f.w / 2, -1));
-        String name = kind == PoiKind.INN ? Names.inn(ctx.rec.peekId()) : ctx.rec.siteName;
-        ctx.rec.begin(kind, ctx.rec.settlementId, 0, name, min, max, entrance, floorY);
+        if (name == null) name = kind == PoiKind.INN ? Names.inn(ctx.rec.peekId()) : ctx.rec.siteName;
+        ctx.rec.begin(kind, ctx.rec.settlementId, 0, name, feature, min, max, entrance, floorY);
         build.run();
         ctx.rec.end();
     }
@@ -55,6 +72,11 @@ public final class SettlementRenderer {
     private static void recordedIf(ChunkCtx ctx, boolean owner, PoiKind kind, Frame f, int floorY, int height, Runnable build) {
         if (owner) recorded(ctx, kind, f, floorY, height, build);
         else build.run();
+    }
+
+    private static void recordedIf(ChunkCtx ctx, Pending pd) {
+        if (pd.owner()) recorded(ctx, pd.kind(), pd.frame(), pd.floorY(), pd.height(), pd.name(), pd.feature(), pd.build());
+        else pd.build().run();
     }
 
     private static BlockFace face(int facing) {
@@ -71,7 +93,14 @@ public final class SettlementRenderer {
      * @param climate the settlement's climate from its survey (null: use the local biome)
      */
     public static void render(ChunkCtx ctx, Settlement s, SettlementPlanner p, SettlementField field, Palette.Climate climate) {
+        render(ctx, s, p, field, climate, null);
+    }
+
+    /** @param water the survey's water samples ({x, z} pairs), deciding which dock sites become docks */
+    public static void render(ChunkCtx ctx, Settlement s, SettlementPlanner p, SettlementField field, Palette.Climate climate,
+                              int[] water) {
         SettlementLayout layout = p.layout(s);
+        java.util.Set<Long> docks = Docks.active(layout, water);
         ctx.rec.settlementId = s.id();
         ctx.rec.settlementType = s.type().name();
         SettlementType type = s.type();
@@ -85,8 +114,8 @@ public final class SettlementRenderer {
         // 1. Lots: prepare every site first, then build, so no site's clearing cuts into a neighbour.
         List<Pending> pending = new ArrayList<>();
         List<int[]> doorVillagers = new ArrayList<>();
-        for (Lot lot : layout.lotsTouching(ctx.cx, ctx.cz)) lot(ctx, b, s, lot, field, clim, pending, doorVillagers);
-        for (Pending pd : pending) recordedIf(ctx, pd.owner(), pd.kind(), pd.frame(), pd.floorY(), pd.height(), pd.build());
+        for (Lot lot : layout.lotsTouching(ctx.cx, ctx.cz)) lot(ctx, b, s, lot, field, clim, pending, doorVillagers, docks);
+        for (Pending pd : pending) recordedIf(ctx, pd);
 
         // 1b. Trees, bushes and flowers on the open land
         if (ctx.cfg.greeneryEnabled) Greenery.render(ctx, layout, field, clim);
@@ -132,7 +161,14 @@ public final class SettlementRenderer {
     /** The point-of-interest kind a planned lot is recorded as. */
     public static PoiKind poiKind(SettlementLayout.Prog prog) {
         return switch (prog) {
-            case HOUSE, ROW, TOWNHOUSE -> PoiKind.HOUSE;
+            case HOUSE, ROW, TOWNHOUSE, COTTAGE, HALF_TIMBERED, WORKSHOP_HOUSE -> PoiKind.HOUSE;
+            case MANOR -> PoiKind.MANOR;
+            case CATHEDRAL -> PoiKind.CATHEDRAL;
+            case BAKERY -> PoiKind.BAKERY;
+            case STABLE -> PoiKind.STABLE;
+            case GUARDHOUSE -> PoiKind.GUARDHOUSE;
+            case APOTHECARY -> PoiKind.APOTHECARY;
+            case DOCK -> PoiKind.DOCK;
             case APARTMENT -> PoiKind.APARTMENT;
             case SHOP -> PoiKind.SHOP;
             case INN -> PoiKind.INN;
@@ -149,8 +185,15 @@ public final class SettlementRenderer {
         };
     }
 
+    /** The lot as built: dock sites away from water ({@code docks} lists those near it) become storehouses. */
+    public static Lot built(Lot lot, java.util.Set<Long> docks) {
+        if (lot.prog() != SettlementLayout.Prog.DOCK || docks.contains(lot.id())) return lot;
+        return new Lot(lot.id(), SettlementLayout.Prog.WAREHOUSE, lot.x0(), lot.z0(), lot.x1(), lot.z1(), lot.facing(),
+                lot.terraced(), lot.distFrac());
+    }
+
     private static void lot(ChunkCtx ctx, Build b, Settlement s, Lot lot, SettlementField field, Palette.Climate clim,
-                            List<Pending> pending, List<int[]> doorVillagers) {
+                            List<Pending> pending, List<int[]> doorVillagers, java.util.Set<Long> docks) {
         Style style = s.type().style();
         Frame f = Frame.of(lot.x0() - ctx.baseX, lot.z0() - ctx.baseZ, lot.x1() - ctx.baseX, lot.z1() - ctx.baseZ,
                 face(lot.facing()));
@@ -164,20 +207,61 @@ public final class SettlementRenderer {
         int si = io.github.willywonka125.SignolegisRPG.worldgen.config.GenConfig.styleIndex(style);
         boolean vil = !b.ruined() && r.nextDouble() < ctx.cfg.homeVillagerChance[si];
         int w = lot.w(), d = lot.d();
-        PoiKind kind = poiKind(lot.prog());
+        Lot built = built(lot, docks);
+        SettlementLayout.Prog prog = built.prog();
+        PoiKind kind = poiKind(prog);
+        String name = BuildingNames.name(built);
+        BuildingNames.Feature feature = BuildingNames.feature(built);
+        String featureText = feature == null ? "" : feature.text();
+        String[] signLines = BuildingNames.hasSign(prog) && !name.isEmpty() ? BuildingNames.signLines(name) : null;
 
-        switch (lot.prog()) {
-            case HOUSE, ROW, TOWNHOUSE, APARTMENT, SHOP, INN, LIBRARY, WAREHOUSE, CHURCH -> {
-                Spec spec = spec(lot, style, pal, vil, r);
+        switch (prog) {
+            case HOUSE, ROW, TOWNHOUSE, APARTMENT, SHOP, INN, LIBRARY, WAREHOUSE, CHURCH, COTTAGE, HALF_TIMBERED,
+                    WORKSHOP_HOUSE, MANOR, BAKERY, GUARDHOUSE, APOTHECARY -> {
+                Spec spec = spec(built, style, pal, vil, r, feature);
                 Plot.prepare(b, f, fy, 0, 0, w - 1, d - 1, spec.margin(), spec.height() + 1, pal.foundation);
                 clearDoorstep(b, f, fy);
-                pending.add(new Pending(f, fy, kind, spec.height(), owner, () -> HouseBuilder.build(new Plot(b, f, fy), spec, pal, r)));
+                SplittableRandom fr = new SplittableRandom(Hash.of(lot.id(), 0xFEA8L));
+                pending.add(new Pending(f, fy, kind, spec.height(), owner, name, featureText, () -> {
+                    Plot pl = new Plot(b, f, fy);
+                    HouseBuilder.build(pl, spec, pal, r);
+                    HouseBuilder.feature(pl, spec, pal, feature, fr);
+                    if (signLines != null) HouseBuilder.signboard(pl, spec, pal, signLines);
+                }));
                 // Separate random stream: doesn't disturb the building's own randomness.
                 long h = Hash.of(lot.id(), 0xD00EL);
                 if (vil && Hash.unit(h) < ctx.cfg.doorVillagerChance[si]) {
                     doorVillagers.add(new int[]{door[0] - ctx.baseX, fy + 1, door[1] - ctx.baseZ,
                             Hash.unit(Hash.mix(h)) < ctx.cfg.childVillagerChance ? 1 : 0});
                 }
+            }
+            case CATHEDRAL -> {
+                int h = Landmarks.cathedralHeight();
+                Plot.prepare(b, f, fy, 0, 0, w - 1, d - 1, 1, h + 1, pal.foundation);
+                clearDoorstep(b, f, fy);
+                pending.add(new Pending(f, fy, kind, h, owner, name, "", () -> Landmarks.cathedral(new Plot(b, f, fy), w, d, pal,
+                        !b.ruined(), r)));
+            }
+            case STABLE -> {
+                int h = Landmarks.stableHeight(w, d);
+                Plot.prepare(b, f, fy, 0, 0, w - 1, d - 1, 1, h, pal.foundation);
+                clearDoorstep(b, f, fy);
+                pending.add(new Pending(f, fy, kind, h, owner, name, "", () -> {
+                    Plot pl = new Plot(b, f, fy);
+                    Landmarks.stable(pl, w, d, pal, !b.ruined(), r);
+                    if (signLines != null) HouseBuilder.signboard(pl, Spec.of(Kind.HOME, w, d, 1, 4, Roof.GABLE, false), pal, signLines);
+                }));
+            }
+            case DOCK -> {
+                int h = Landmarks.dockHeight();
+                Plot.prepare(b, f, fy, 0, 0, w - 1, d - 1, 1, h, pal.foundation);
+                clearDoorstep(b, f, fy);
+                pending.add(new Pending(f, fy, kind, h, owner, name, "", () -> {
+                    Plot pl = new Plot(b, f, fy);
+                    Landmarks.dock(pl, w, d, pal, vil, r);
+                    if (signLines != null) HouseBuilder.signboard(pl, Spec.of(Kind.FISHERY, w, Landmarks.DOCK_HUT, 1, 4, Roof.GABLE, false),
+                            pal, signLines);
+                }));
             }
             case FIELD -> {
                 Plot.prepare(b, f, fy, 0, 0, w - 1, d - 1, 0, 6, Material.DIRT);
@@ -194,13 +278,17 @@ public final class SettlementRenderer {
             case MARKET -> {
                 int h = Workshops.MARKET_TOP + Workshops.steepRise(Math.min(w, d)) + 2;
                 Plot.prepare(b, f, fy, 0, 0, w - 1, d - 1, 1, h, pal.foundation);
-                pending.add(new Pending(f, fy, kind, h, owner, () -> Workshops.marketHall(new Plot(b, f, fy), w, d, pal, vil, r)));
+                pending.add(new Pending(f, fy, kind, h, owner, name, "", () -> Workshops.marketHall(new Plot(b, f, fy), w, d, pal, vil, r)));
             }
             case BLACKSMITH -> {
                 int h = 4 + Workshops.steepRise(Math.min(w, d)) + 4;
                 Plot.prepare(b, f, fy, 0, 0, w - 1, d - 1, 1, h, pal.foundation);
                 clearDoorstep(b, f, fy);
-                pending.add(new Pending(f, fy, kind, h, owner, () -> Workshops.blacksmith(new Plot(b, f, fy), w, d, pal, vil, r)));
+                pending.add(new Pending(f, fy, kind, h, owner, name, "", () -> {
+                    Plot pl = new Plot(b, f, fy);
+                    Workshops.blacksmith(pl, w, d, pal, vil, r);
+                    if (signLines != null) HouseBuilder.signboard(pl, Spec.of(Kind.HOME, w, d, 1, 4, Roof.GABLE, false), pal, signLines);
+                }));
             }
             case BARN -> {
                 int h = 5 + Workshops.steepRise(w) + 2;
@@ -219,13 +307,26 @@ public final class SettlementRenderer {
     }
 
     /** Building spec for a lot. At most three storeys. */
-    private static Spec spec(Lot lot, Style style, Palette pal, boolean vil, SplittableRandom r) {
+    private static Spec spec(Lot lot, Style style, Palette pal, boolean vil, SplittableRandom r, BuildingNames.Feature feature) {
         int w = lot.w(), d = lot.d();
         Roof pitched = r.nextDouble() < 0.2 ? Roof.HIP : Roof.GABLE;
         Roof roof = pal.preferFlatRoof ? Roof.FLAT : pitched;
         boolean town = style != Style.VILLAGE;
         double chimney = style == Style.CITY ? 0.3 : style == Style.TOWN ? 0.4 : 0.5;
         boolean ch = roof != Roof.FLAT && r.nextDouble() < chimney, sh = r.nextDouble() < 0.6;
+        boolean featureChimney = feature != null && feature.type() == BuildingNames.FeatureType.CHIMNEY;
+        if (featureChimney) {
+            if (roof == Roof.FLAT) roof = Roof.HIP; // a chimney needs a roof to rise from
+        } else if (feature != null) {
+            ch = false; // keep "the house with the smoking chimney" unambiguous
+        }
+        Spec spec = baseSpec(lot, style, pal, vil, r, roof, town, ch, sh);
+        return featureChimney ? spec.withDecor(true, spec.shutters()) : spec;
+    }
+
+    private static Spec baseSpec(Lot lot, Style style, Palette pal, boolean vil, SplittableRandom r, Roof roof, boolean town,
+                                 boolean ch, boolean sh) {
+        int w = lot.w(), d = lot.d();
         return switch (lot.prog()) {
             case HOUSE -> Spec.home(w, d, style == Style.VILLAGE ? (r.nextDouble() < 0.2 ? 2 : 1) : (r.nextDouble() < 0.6 ? 2 : 1),
                     roof, vil).withDecor(ch, sh).withJetty(town && r.nextDouble() < 0.5).withGableFront(town && r.nextDouble() < 0.3);
@@ -242,6 +343,21 @@ public final class SettlementRenderer {
             case LIBRARY -> Spec.of(Kind.LIBRARY, w, d, 1 + (r.nextBoolean() ? 1 : 0), 4, roof, vil).withDecor(ch, sh);
             case WAREHOUSE -> Spec.of(Kind.WAREHOUSE, w, d, 1, 6, pal.preferFlatRoof ? Roof.FLAT : Roof.GABLE, false);
             case CHURCH -> Spec.of(Kind.CHURCH, w, d, 1, style == Style.VILLAGE ? 5 : 7, Roof.GABLE, false).withGableFront(true);
+            // Low one-storey cottage under a steep roof, chimney and shutters
+            case COTTAGE -> Spec.home(w, d, 1, pal.preferFlatRoof ? Roof.FLAT : Roof.GABLE, vil)
+                    .withDecor(ch || r.nextDouble() < 0.5, true);
+            // Showy timber-framed house: jettied storeys, gable to the street
+            case HALF_TIMBERED -> Spec.home(w, d, 2 + (r.nextDouble() < 0.4 ? 1 : 0), pal.preferFlatRoof ? Roof.FLAT : Roof.GABLE, vil)
+                    .withJetty(true).withGableFront(true).withSideEaves(!lot.terraced()).withDecor(ch, true);
+            case WORKSHOP_HOUSE -> Spec.of(Kind.WORKSHOP, w, d, 2, 4, roof, vil).withJetty(town && r.nextDouble() < 0.4)
+                    .withDecor(ch, sh);
+            case MANOR -> Spec.of(Kind.MANOR, w, d, style == Style.TOWN ? 2 : 2 + (r.nextDouble() < 0.5 ? 1 : 0), 5,
+                    pal.preferFlatRoof ? Roof.FLAT : Roof.HIP, vil).withDecor(ch, true);
+            case BAKERY -> Spec.of(Kind.BAKERY, w, d, 1 + (r.nextBoolean() ? 1 : 0), 4, roof, vil)
+                    .withJetty(town && r.nextDouble() < 0.4).withDecor(roof != Roof.FLAT, sh);
+            case APOTHECARY -> Spec.of(Kind.APOTHECARY, w, d, 1 + (r.nextBoolean() ? 1 : 0), 4, roof, vil)
+                    .withGableFront(r.nextDouble() < 0.5).withDecor(ch, sh);
+            case GUARDHOUSE -> Spec.of(Kind.GUARDHOUSE, w, d, 2, 4, pal.preferFlatRoof ? Roof.FLAT : Roof.HIP, vil);
             default -> Spec.home(w, d, 1, roof, vil);
         };
     }
@@ -342,15 +458,16 @@ public final class SettlementRenderer {
         Frame f = Frame.of(c.x0() - x0, c.z0() - z0, c.x1() - x0, c.z1() - z0, face(c.gateFacing()));
         Palette pal = new Palette(clim, Style.CITY, new SplittableRandom(Hash.of(c.x0(), c.z0(), 0xCA57L)));
         Plot.prepare(b, f, fy, 0, 0, s - 1, s - 1, 5, CastleBuilder.KEEP_TOP + 7, Material.STONE_BRICKS);
-        int[] door = CastleBuilder.keepDoor(s);
+        boolean palace = c.palace();
+        int[] door = CastleBuilder.keepDoor(s, palace);
         int dwx = x0 + f.x(door[0], door[1]), dwz = z0 + f.z(door[0], door[1]);
         boolean owner = dwx >> 4 == ctx.cx && dwz >> 4 == ctx.cz;
         boolean vil = ctx.cfg.villagerChance > 0;
         SplittableRandom r = new SplittableRandom(Hash.of(c.x0(), c.z0(), 0xC457L));
-        Runnable build = () -> CastleBuilder.build(new Plot(b, f, fy), s, pal, vil, r);
+        Runnable build = () -> CastleBuilder.build(new Plot(b, f, fy), s, pal, vil, palace, r);
         if (owner) {
             int ax = f.x(0, 0), az = f.z(0, 0), bx = f.x(s - 1, s - 1), bz = f.z(s - 1, s - 1);
-            ctx.rec.begin(PoiKind.CASTLE, ctx.rec.settlementId, 0, "Castle",
+            ctx.rec.begin(palace ? PoiKind.PALACE : PoiKind.CASTLE, ctx.rec.settlementId, 0, palace ? "The Royal Palace" : "Castle",
                     new BlockPos(x0 + Math.min(ax, bx) - 4, fy, z0 + Math.min(az, bz) - 4),
                     new BlockPos(x0 + Math.max(ax, bx) + 4, fy + CastleBuilder.KEEP_TOP + 5, z0 + Math.max(az, bz) + 4),
                     new BlockPos(x0 + f.x(s / 2, -1), fy + 1, z0 + f.z(s / 2, -1)), fy);

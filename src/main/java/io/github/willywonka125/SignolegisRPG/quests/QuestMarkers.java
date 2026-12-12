@@ -39,7 +39,8 @@ import net.citizensnpcs.api.npc.NPC;
  * </ul>
  * Each marker is a text display above the NPC, shown only to its player and never saved with the world.
  * It follows the NPC by teleporting (smoothed) rather than riding it: Spigot won't teleport an entity that
- * has passengers, which would stop Citizens moving the NPC. Updated twice a second for NPCs within 32 blocks.
+ * has passengers, which would stop Citizens moving the NPC. Which markers to show is checked twice a second for
+ * NPCs within 32 blocks; existing markers move with their NPC every tick (so they keep up with wandering NPCs).
  * config.yml: quests.markers.
  */
 public class QuestMarkers implements Listener {
@@ -61,6 +62,7 @@ public class QuestMarkers implements Listener {
 
 	public void start() {
 		Bukkit.getScheduler().runTaskTimer(si, this::update, PERIOD_TICKS, PERIOD_TICKS);
+		Bukkit.getScheduler().runTaskTimer(si, this::follow, 1L, 1L);
 	}
 
 	@EventHandler
@@ -127,6 +129,24 @@ public class QuestMarkers implements Listener {
 		}
 	}
 
+	/** Moves every marker to its NPC (cheap: no quest checks). */
+	private void follow() {
+		for (Map<Integer, TextDisplay> mine : markers.values()) {
+			for (Map.Entry<Integer, TextDisplay> e : mine.entrySet()) {
+				TextDisplay marker = e.getValue();
+				NPC npc = CitizensAPI.getNPCRegistry().getById(e.getKey());
+				if (npc == null || !npc.isSpawned() || npc.getEntity() == null || !marker.isValid()
+						|| marker.getWorld() != npc.getEntity().getWorld()) {
+					continue; // update() sorts it out
+				}
+				Location at = markerLocation(npc.getEntity());
+				if (marker.getLocation().distanceSquared(at) > 0.0004) {
+					marker.teleport(at);
+				}
+			}
+		}
+	}
+
 	/** What a quest giver has for a player. */
 	public enum GiverState { AVAILABLE, IN_PROGRESS }
 
@@ -186,7 +206,7 @@ public class QuestMarkers implements Listener {
 			d.setDefaultBackground(false);
 			d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
 			d.setShadowed(true);
-			d.setTeleportDuration((int) PERIOD_TICKS); // glide to the next spot instead of jumping
+			d.setTeleportDuration(2); // glide between the per-tick moves instead of jumping
 			d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
 					new Vector3f(1.6f, 1.6f, 1.6f), new AxisAngle4f()));
 		});

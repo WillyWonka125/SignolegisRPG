@@ -45,7 +45,7 @@ public interface Objective {
 	}
 
 	/**
-	 * How much work this objective is, in points (a boss is 8, talking to someone 0.5). The quest's points
+	 * How much work this objective is, in points (a husk boss ~8, ten zombies ~3.5, talking 0.25; see QuestWorth). The quest's points
 	 * set XP for size "auto" and the strength of GEAR rewards. Default 1.
 	 */
 	default double complexity() {

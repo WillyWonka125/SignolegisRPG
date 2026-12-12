@@ -277,6 +277,7 @@ public final class PoiStore {
         if (p.dungeonId() != 0) s.set("dungeon", p.dungeonId());
         if (p.siteId() != 0) s.set("site", p.siteId());
         if (!p.name().isEmpty()) s.set("name", p.name());
+        if (!p.feature().isEmpty()) s.set("feature", p.feature());
         s.set("min", pos(p.min()));
         s.set("max", pos(p.max()));
         s.set("entrance", pos(p.entrance()));
@@ -304,6 +305,7 @@ public final class PoiStore {
             chests.add(new LootChestInfo(pos(parts[0]), parts.length > 1 ? parts[1] : "", id, dungeon));
         }
         return new PoiInfo(id, kind, worldId, settlement, dungeon, s.getLong("site", 0), s.getString("name", ""),
+                s.getString("feature", ""),
                 pos(s.getString("min")), pos(s.getString("max")),
                 pos(s.getString("entrance")), s.getInt("floor"), List.copyOf(anchors), List.copyOf(chests));
     }

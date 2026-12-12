@@ -27,7 +27,8 @@ class BundledTemplatesTest {
 
 	/** Giver jobs (pools) of the quest givers placed at generated towns and sites, plus default. */
 	static final Set<String> POOLS = Set.of("default", "innkeeper", "priest", "blacksmith", "merchant", "librarian", "steward",
-			"guard", "watchman", "wizard", "farmer", "miller", "herder", "woodcutter", "miner", "gravedigger", "elder");
+			"guard", "watchman", "wizard", "farmer", "miller", "herder", "woodcutter", "miner", "gravedigger", "elder", "baker",
+			"apothecary", "watch_captain", "stablehand", "fisherman", "bishop", "chancellor", "master", "servant");
 	static final Set<String> OBJECTIVES = Set.of("KILL", "COLLECT", "DELIVER", "TALK", "LOCATION", "WAIT", "LEVEL", "ENTER",
 			"BOSS", "FIND");
 	static final Set<String> REWARDS = Set.of("XP", "ITEMS", "COMMAND", "MONEY", "GEAR");
@@ -37,7 +38,7 @@ class BundledTemplatesTest {
 	static final Set<String> SIZES = Set.of("quick", "standard", "long", "story", "auto");
 	/** template.target.subtype values per place kind (lower case; the server ignores case). */
 	static final Map<String, Set<String>> SUBTYPES = Map.of(
-			"settlement", Set.of("hamlet", "village", "town", "city", "ruins"),
+			"settlement", Set.of("hamlet", "village", "town", "city", "capitol", "ruins"),
 			"dungeon", Set.of("crypt", "deep"),
 			"site", Set.of("inn", "farmstead", "windmill", "cottage", "wizard_tower", "shrine", "lookout", "stone_circle",
 					"graveyard", "mine", "bandit_camp", "ruin"));
@@ -113,6 +114,7 @@ class BundledTemplatesTest {
 				values.put("place." + k, 1);
 			}
 		}
+		t.buildings().forEach(bs -> bs.putExample(values, "example"));
 		Object body = Placeholders.apply(t.body(), values);
 		Set<String> left = Placeholders.leftovers(body);
 		if (!left.isEmpty()) {
@@ -154,6 +156,17 @@ class BundledTemplatesTest {
 				continue;
 			}
 			for (Map.Entry<?, ?> e : objs.entrySet()) {
+				if (e.getValue() instanceof Map<?, ?> obj && obj.get("conversation") != null) {
+					String type = String.valueOf(obj.get("type"));
+					if (!type.equals("TALK") && !type.equals("DELIVER")) {
+						problems.add(where + "objective " + e.getKey() + ": only TALK and DELIVER can have a conversation");
+					}
+					try {
+						io.github.willywonka125.SignolegisRPG.quests.Conversation.parse(obj.get("conversation"));
+					} catch (IllegalArgumentException ex) {
+						problems.add(where + "objective " + e.getKey() + ": " + ex.getMessage());
+					}
+				}
 				if (!String.valueOf(e.getKey()).matches("[a-z0-9_]+")) {
 					problems.add(where + "objective id '" + e.getKey() + "' may only use a-z, 0-9 and _");
 				}

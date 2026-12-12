@@ -10,9 +10,11 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -354,9 +356,16 @@ public class QuestRegister {
 			logger.warning("Quest (" + id + "): has no stages.");
 			return null;
 		}
+		Set<String> stageIds = new HashSet<>();
 		for (int i = 0; i < stageMaps.size(); i++) {
 			String where = id + ", stage " + (i + 1);
 			ConfigurationSection stageSection = toSection(stageMaps.get(i));
+			String stageId = stageSection.getString("id");
+			if (stageId != null && (!ID_PATTERN.matcher(stageId).matches() || !stageIds.add(stageId))) {
+				logger.warning("Quest (" + where + "): stage id '" + stageId + "' must be a-z, 0-9, _ and not used by another stage.");
+				return null;
+			}
+			Map<String, Conversation> conversations = new LinkedHashMap<>();
 			ConfigurationSection objSection = stageSection.getConfigurationSection("objectives");
 			if (objSection == null || objSection.getKeys(false).isEmpty()) {
 				logger.warning("Quest (" + where + "): has no objectives.");
@@ -378,8 +387,33 @@ public class QuestRegister {
 					return null;
 				}
 				stageObjectives.put(objId, o);
+				if (os != null && os.isSet("conversation")) {
+					if (!(o instanceof TalkObjective) && !(o instanceof DeliverObjective)) {
+						logger.warning("Quest (" + where + ", " + objId + "): only TALK and DELIVER objectives can have a conversation.");
+						return null;
+					}
+					try {
+						conversations.put(objId, Conversation.parse(os.get("conversation")));
+					} catch (IllegalArgumentException ex) {
+						logger.warning("Quest (" + where + ", " + objId + "): " + ex.getMessage());
+						return null;
+					}
+				}
 			}
-			stages.add(new Stage(stageSection.getString("description", "Stage " + (i + 1)), stageObjectives));
+			Map<String, String> stageDialogue = new HashMap<>();
+			ConfigurationSection sd = stageSection.getConfigurationSection("dialogue");
+			if (sd != null) {
+				for (String key : Stage.DIALOGUE_KEYS) {
+					if (sd.isString(key)) {
+						stageDialogue.put(key, sd.getString(key));
+					}
+				}
+			}
+			stages.add(new Stage(stageId, stageSection.getString("description", "Stage " + (i + 1)), stageObjectives,
+					stageSection.getString("next"), stageSection.getBoolean("end", false), stageDialogue, conversations));
+		}
+		if (!checkBranches(id, stages)) {
+			return null;
 		}
 
 		// Complexity: the objectives' work plus travel (generated quests set travel = blocks from the giver).
@@ -393,6 +427,10 @@ public class QuestRegister {
 			complexity = s.getDouble("complexity");
 		}
 
+		// Gear rewards: boss quests always give good gear; others roll for it. The giver's job sets what it is.
+		boolean hasBoss = stages.stream().anyMatch(st -> st.getObjectives().values().stream()
+				.anyMatch(o -> o instanceof BossObjective));
+
 		// Rewards: a broken one is skipped on its own.
 		List<Reward> questRewards = new ArrayList<>();
 		List<Map<?, ?>> rewardMaps = s.getMapList("rewards");
@@ -400,7 +438,20 @@ public class QuestRegister {
 			ConfigurationSection rewardSection = toSection(rewardMaps.get(i));
 			rewardSection.set("quest_level", level); // XP and gear rewards scale with the quest's level
 			rewardSection.set("quest_complexity", complexity);
+			rewardSection.set("quest_boss", hasBoss);
+			if (s.isString("giver_job") && !rewardSection.isSet("job")) {
+				rewardSection.set("giver_job", s.getString("giver_job"));
+			}
 			Reward r = rewards.create(rewardSection, id + ", reward " + (i + 1));
+			if (r != null && rewardSection.isSet("if")) {
+				try {
+					FlagTest test = FlagTest.parse(rewardSection.getString("if"));
+					r = test == null ? r : new ConditionalReward(r, test);
+				} catch (IllegalArgumentException ex) {
+					logger.warning("Quest (" + id + ", reward " + (i + 1) + "): " + ex.getMessage());
+					r = null;
+				}
+			}
 			if (r != null) {
 				questRewards.add(r);
 			}
@@ -420,6 +471,88 @@ public class QuestRegister {
 				s.getBoolean("hidden", false), s.getBoolean("announce", true), s.getBoolean("announce_repeat", false));
 		quest.setExtras(level, complexity, questItems);
 		return quest;
+	}
+
+	/**
+	 * Checks goto / next targets (a missing one skips the quest) and warns about stages that can't be reached
+	 * or that can't lead to the quest's end (a loop with no way out).
+	 * @return false if the quest must be skipped.
+	 */
+	private boolean checkBranches(String id, List<Stage> stages) {
+		Map<String, Integer> index = new HashMap<>();
+		for (int i = 0; i < stages.size(); i++) {
+			if (stages.get(i).getId() != null) {
+				index.put(stages.get(i).getId(), i);
+			}
+		}
+		int end = stages.size(); // a node for "quest complete"
+		List<Set<Integer>> edges = new ArrayList<>();
+		for (int i = 0; i < stages.size(); i++) {
+			Stage st = stages.get(i);
+			String where = "Quest (" + id + ", stage " + (i + 1) + "): ";
+			Set<Integer> to = new HashSet<>();
+			if (st.getNext() != null) {
+				if (!index.containsKey(st.getNext())) {
+					logger.warning(where + "next: '" + st.getNext() + "' isn't the id of a stage.");
+					return false;
+				}
+				if (st.isEnd()) {
+					logger.warning(where + "has both next and end; next is used.");
+				}
+				to.add(index.get(st.getNext()));
+			} else {
+				to.add(st.isEnd() ? end : i + 1);
+			}
+			for (Conversation c : st.getConversations().values()) {
+				for (Conversation.Choice choice : c.getChoices()) {
+					if (choice.gotoStage() != null) {
+						if (!index.containsKey(choice.gotoStage())) {
+							logger.warning(where + "choice '" + choice.text() + "' goes to '" + choice.gotoStage()
+									+ "', which isn't the id of a stage.");
+							return false;
+						}
+						to.add(index.get(choice.gotoStage()));
+					}
+				}
+			}
+			edges.add(to);
+		}
+		// Reachable from the first stage.
+		boolean[] reached = new boolean[end + 1];
+		java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>(List.of(0));
+		reached[0] = true;
+		while (!queue.isEmpty()) {
+			int n = queue.poll();
+			if (n == end) {
+				continue;
+			}
+			for (int t : edges.get(n)) {
+				if (!reached[t]) {
+					reached[t] = true;
+					queue.add(t);
+				}
+			}
+		}
+		// Can reach the end: repeat until nothing changes.
+		boolean[] canEnd = new boolean[end + 1];
+		canEnd[end] = true;
+		for (boolean changed = true; changed; ) {
+			changed = false;
+			for (int i = 0; i < stages.size(); i++) {
+				if (!canEnd[i] && edges.get(i).stream().anyMatch(t -> canEnd[t])) {
+					canEnd[i] = changed = true;
+				}
+			}
+		}
+		for (int i = 0; i < stages.size(); i++) {
+			String where = "Quest (" + id + ", stage " + (i + 1) + "): ";
+			if (!reached[i]) {
+				logger.warning(where + "can never be reached (no stage before it moves on to it, and none goes to it).");
+			} else if (!canEnd[i]) {
+				logger.warning(where + "can't lead to the end of the quest (a loop with no way out).");
+			}
+		}
+		return true;
 	}
 
 	private static Map<String, Object> toPlainMap(ConfigurationSection section) {
@@ -456,6 +589,14 @@ public class QuestRegister {
 					if (npcId >= 0 && Npcs.get(npcId) == null) {
 						logger.warning("Quest (" + quest.getId() + ", stage " + (i + 1) + ", " + e.getKey()
 								+ "): there is no NPC with id " + npcId + " (use /npc select, then /npc id).");
+					}
+				}
+				for (Map.Entry<String, Conversation> e : quest.getStages().get(i).getConversations().entrySet()) {
+					for (int speaker : e.getValue().getSpeakerNpcs()) {
+						if (Npcs.get(speaker) == null) {
+							logger.warning("Quest (" + quest.getId() + ", stage " + (i + 1) + ", " + e.getKey()
+									+ "): conversation speaker " + speaker + " isn't an NPC id.");
+						}
 					}
 				}
 			}

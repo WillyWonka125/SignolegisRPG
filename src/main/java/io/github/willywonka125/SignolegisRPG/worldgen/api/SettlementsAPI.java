@@ -67,7 +67,9 @@ public interface SettlementsAPI {
 
     /**
      * Makes sure a settlement's terrain survey has run (so its base height is known and it won't
-     * turn out cancelled later), generating a few chunks if needed. Completes on the main thread.
+     * turn out cancelled later), generating a few chunks if needed. Never blocks: the chunks
+     * generate off the main thread, so this can take a few seconds. Completes on the main thread,
+     * or fails with a {@link java.util.concurrent.TimeoutException} if the chunks take over 30 s.
      */
     CompletableFuture<SettlementInfo> ensureSurveyed(World world, long settlementId);
 

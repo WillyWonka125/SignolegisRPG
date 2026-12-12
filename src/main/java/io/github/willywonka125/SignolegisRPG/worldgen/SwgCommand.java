@@ -11,8 +11,11 @@ import io.github.willywonka125.SignolegisRPG.worldgen.plan.Settlement;
 import io.github.willywonka125.SignolegisRPG.worldgen.plan.SettlementPlanner;
 import io.github.willywonka125.SignolegisRPG.worldgen.survey.HeightStore;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -24,9 +27,90 @@ import org.bukkit.entity.Player;
 /** /swg reload | locate [type] | tp [type] | here */
 final class SwgCommand implements TabExecutor {
     private final WorldGen plugin;
+    /** Players with a teleport search in progress (waiting on chunks to generate). */
+    private final Set<UUID> searching = new HashSet<>();
 
     SwgCommand(WorldGen plugin) {
         this.plugin = plugin;
+    }
+
+    // ------------------------------------------------------------------ non-blocking searches
+    //
+    // Teleport commands never generate chunks on the main thread: each chunk they need goes
+    // through ChunkLoader, and the next step runs in its callback. Every search ends in exactly
+    // one arrive() or fail(), or is dropped quietly if the player leaves the world meanwhile.
+
+    /**
+     * Run a search for a player, one at a time each. "Searching..." only shows if the search is
+     * still going after its first step (nothing was loaded yet).
+     */
+    private void search(Player p, String what, Runnable flow) {
+        if (!searching.add(p.getUniqueId())) {
+            Chat.send(p, ChatColor.YELLOW + "Still searching from your last command. One moment.");
+            return;
+        }
+        try {
+            flow.run();
+        } catch (RuntimeException e) {
+            fail(p, ChatColor.RED + "Search failed. See the console.");
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "Search for " + what + " failed", e);
+            return;
+        }
+        if (searching.contains(p.getUniqueId())) Chat.info(p, "Searching for " + what + "...");
+    }
+
+    /** Load a chunk off the main thread, then run {@code then} (if the player is still around). */
+    private void loadThen(Player p, World w, int cx, int cz, Runnable then) {
+        ChunkLoader.load(plugin.owner(), w, cx, cz, ok -> {
+            if (!stillHere(p, w)) {
+                searching.remove(p.getUniqueId());
+                return;
+            }
+            if (!ok) {
+                fail(p, ChatColor.YELLOW + "Timed out waiting for terrain to generate. Try again in a moment.");
+                return;
+            }
+            step(p, then);
+        });
+    }
+
+    /** Survey a settlement off the main thread, then hand its height to {@code then}. */
+    private void surveyThen(Player p, World w, Settlement s, java.util.function.IntConsumer then) {
+        plugin.surveys().surveyAsync(w, s, h -> {
+            if (!stillHere(p, w)) {
+                searching.remove(p.getUniqueId());
+                return;
+            }
+            if (h == HeightStore.UNKNOWN) {
+                fail(p, ChatColor.YELLOW + "Timed out waiting for terrain to generate. Try again in a moment.");
+                return;
+            }
+            step(p, () -> then.accept(h));
+        });
+    }
+
+    private void step(Player p, Runnable r) {
+        try {
+            r.run();
+        } catch (RuntimeException e) {
+            fail(p, ChatColor.RED + "Search failed. See the console.");
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "Teleport search failed", e);
+        }
+    }
+
+    private boolean stillHere(Player p, World w) {
+        return p.isOnline() && p.getWorld().equals(w);
+    }
+
+    private void arrive(Player p, Location target, String message) {
+        searching.remove(p.getUniqueId());
+        p.teleport(target);
+        Chat.send(p, message);
+    }
+
+    private void fail(Player p, String message) {
+        searching.remove(p.getUniqueId());
+        Chat.send(p, message);
     }
 
     @Override
@@ -54,7 +138,7 @@ final class SwgCommand implements TabExecutor {
                     }
                     return true;
                 }
-                if (plugin.genConfig().types.stream().anyMatch(t -> t.name().equalsIgnoreCase(type))) {
+                if (knownType(type)) {
                     return onCommand(sender, command, label, new String[]{"tp", type});
                 }
                 if (!GenConfig.COUNTRYSIDE_TYPES.contains(type)) {
@@ -124,10 +208,11 @@ final class SwgCommand implements TabExecutor {
                 var di = d.get();
                 Location target = di.entranceRoom().toLocation(world);
                 target.setYaw(loc.getYaw());
-                player.teleport(target);
-                Chat.send(sender, ChatColor.GREEN + "Teleported into " + di.name() + ChatColor.GRAY + " (tier " + di.tier()
-                        + ", " + di.rooms().size() + " rooms, boss room at " + di.bossSpawn().x() + " " + di.bossSpawn().y()
-                        + " " + di.bossSpawn().z() + ")");
+                search(player, "the nearest dungeon", () -> loadThen(player, world,
+                        target.getBlockX() >> 4, target.getBlockZ() >> 4, () -> arrive(player, target,
+                                ChatColor.GREEN + "Teleported into " + di.name() + ChatColor.GRAY + " (tier " + di.tier()
+                                + ", " + di.rooms().size() + " rooms, boss room at " + di.bossSpawn().x() + " "
+                                + di.bossSpawn().y() + " " + di.bossSpawn().z() + ")")));
                 return true;
             }
             case "volcano" -> {
@@ -147,11 +232,12 @@ final class SwgCommand implements TabExecutor {
                 boolean below = args.length > 1 && args[1].equalsIgnoreCase("chamber");
                 Location target = (below ? vi.bossSpawn() : vi.shrine()).toLocation(world);
                 target.setYaw(loc.getYaw());
-                player.teleport(target);
                 int dist = (int) vi.distance(loc.getX(), loc.getZ());
-                Chat.send(sender, ChatColor.GOLD + "Teleported to " + vi.name() + (below ? " (magma chamber)" : " (rim shrine)")
+                String msg = ChatColor.GOLD + "Teleported to " + vi.name() + (below ? " (magma chamber)" : " (rim shrine)")
                         + ChatColor.GRAY + " - tier " + vi.tier() + ", " + vi.tubeEntrances().size() + " lava tubes, "
-                        + dist + " blocks from where you were. Use /swg volcano chamber to go below.");
+                        + dist + " blocks from where you were. Use /swg volcano chamber to go below.";
+                search(player, "the nearest volcano", () -> loadThen(player, world,
+                        target.getBlockX() >> 4, target.getBlockZ() >> 4, () -> arrive(player, target, msg)));
                 return true;
             }
             case "here" -> {
@@ -171,7 +257,7 @@ final class SwgCommand implements TabExecutor {
                 SettlementPlanner planner = plugin.planner(world.getSeed());
                 Location loc = player.getLocation();
                 String type = args.length > 1 ? args[1] : null;
-                if (type != null && plugin.genConfig().types.stream().noneMatch(t -> t.name().equalsIgnoreCase(type))) {
+                if (type != null && !knownType(type)) {
                     Chat.send(sender, ChatColor.RED + "Unknown type '" + type + "'. Types: " + typeNames());
                     return true;
                 }
@@ -181,26 +267,17 @@ final class SwgCommand implements TabExecutor {
                 java.util.Set<Long> skipped = new java.util.HashSet<>();
                 java.util.function.Predicate<Settlement> ok = c -> !skipped.contains(c.id())
                         && (!flatten || store.height(c.id()) != HeightStore.CANCELLED);
-                Settlement s = planner.nearest(loc.getBlockX(), loc.getBlockZ(), type, 64, ok);
-                if (sub.equals("tp") && flatten) {
-                    // Survey candidates until one turns out buildable.
-                    for (int attempt = 0; s != null && attempt < 8; attempt++) {
-                        if (plugin.surveys().surveyNow(world, s) != HeightStore.CANCELLED) break;
-                        skipped.add(s.id());
-                        s = planner.nearest(loc.getBlockX(), loc.getBlockZ(), type, 64, ok);
-                    }
-                    if (s != null && store.height(s.id()) == HeightStore.CANCELLED) s = null;
-                }
-                if (s == null) {
-                    Chat.send(sender, ChatColor.YELLOW + "No " + (type == null ? "settlement" : type) + " found nearby.");
+                String what = type == null ? "settlement" : type;
+                if (sub.equals("tp")) {
+                    search(player, "the nearest " + what, () -> tpNextSettlement(player, world, loc, type, ok, skipped, 0));
                     return true;
                 }
-                if (sub.equals("tp")) {
-                    teleportTo(player, s);
-                    Chat.send(sender, ChatColor.GREEN + "Teleported to " + describe(s, null));
-                } else {
-                    Chat.send(sender, ChatColor.GREEN + "Nearest: " + describe(s, loc) + status(world, s));
+                Settlement s = planner.nearest(loc.getBlockX(), loc.getBlockZ(), type, 64, ok);
+                if (s == null) {
+                    Chat.send(sender, ChatColor.YELLOW + "No " + what + " found nearby.");
+                    return true;
                 }
+                Chat.send(sender, ChatColor.GREEN + "Nearest: " + describe(world, s, loc) + status(world, s));
                 return true;
             }
             default -> {
@@ -252,13 +329,39 @@ final class SwgCommand implements TabExecutor {
         new HereReport(plugin, sender, at).send();
     }
 
-    private void teleportTo(Player player, Settlement s) {
-        World world = player.getWorld();
-        Location loc = player.getLocation();
+    /**
+     * /swg tp: survey candidates nearest-first (up to 8) until one turns out buildable, then go
+     * there. {@code skipped} collects the ones that didn't.
+     */
+    private void tpNextSettlement(Player player, World world, Location from, String type,
+                                  java.util.function.Predicate<Settlement> ok, Set<Long> skipped, int attempt) {
+        Settlement s = attempt < 8
+                ? plugin.planner(world.getSeed()).nearest(from.getBlockX(), from.getBlockZ(), type, 64, ok) : null;
+        if (s == null) {
+            fail(player, ChatColor.YELLOW + "No " + (type == null ? "settlement" : type) + " found nearby.");
+            return;
+        }
+        if (!plugin.genConfig().flatten) {
+            teleportTo(player, world, from, s, ChatColor.GREEN + "Teleported to " + describe(world, s, null));
+            return;
+        }
+        surveyThen(player, world, s, h -> {
+            if (h == HeightStore.CANCELLED) {
+                skipped.add(s.id());
+                tpNextSettlement(player, world, from, type, ok, skipped, attempt + 1);
+            } else {
+                teleportTo(player, world, from, s, ChatColor.GREEN + "Teleported to " + describe(world, s, null));
+            }
+        });
+    }
+
+    /** Load the plaza chunk off the main thread, then stand on top of it. */
+    private void teleportTo(Player player, World world, Location from, Settlement s, String message) {
         int x = s.centerBlockX(), z = s.centerBlockZ();
-        // Loads/generates the plaza chunk, then stand on top.
-        int y = world.getHighestBlockYAt(x, z) + 1;
-        player.teleport(new Location(world, x + 0.5, y, z + 0.5, loc.getYaw(), loc.getPitch()));
+        loadThen(player, world, x >> 4, z >> 4, () -> {
+            int y = world.getHighestBlockYAt(x, z) + 1;
+            arrive(player, new Location(world, x + 0.5, y, z + 0.5, from.getYaw(), from.getPitch()), message);
+        });
     }
 
     private List<String> allFindTypes() {
@@ -266,7 +369,7 @@ final class SwgCommand implements TabExecutor {
         out.add("dungeon");
         out.add("volcano");
         out.add("world_tree");
-        for (SettlementType t : plugin.genConfig().types) out.add(t.name());
+        out.addAll(settlementTypeNames());
         return out;
     }
 
@@ -283,51 +386,63 @@ final class SwgCommand implements TabExecutor {
             Chat.send(player, ChatColor.YELLOW + "No world tree found within 60000 blocks.");
             return;
         }
-        world.getChunkAt(t.x() >> 4, t.z() >> 4); // generates the trunk (and records its point of interest)
-        List<PoiInfo> pois = plugin.pois(world).forSite(t.id());
-        Location target;
-        if (!pois.isEmpty()) {
-            target = pois.get(0).entrance().toLocation(world);
-        } else {
+        int dist = (int) Math.hypot(t.x() - loc.getX(), t.z() - loc.getZ());
+        java.util.function.Consumer<Location> go = target -> {
+            // Face the doorway.
+            target.setYaw((float) Math.toDegrees(Math.atan2(-(t.x() + 0.5 - target.getX()), t.z() + 0.5 - target.getZ())));
+            arrive(player, target, ChatColor.GREEN + "Teleported to " + t.name() + ChatColor.GRAY + " (world tree, "
+                    + (t.topY() - (int) target.getY()) + " blocks tall, " + dist + " blocks from where you were)");
+        };
+        // Generating the trunk chunk records the tree's point of interest (its doorway).
+        search(player, "the nearest world tree", () -> loadThen(player, world, t.x() >> 4, t.z() >> 4, () -> {
+            List<PoiInfo> pois = plugin.pois(world).forSite(t.id());
+            if (!pois.isEmpty()) {
+                Location target = pois.get(0).entrance().toLocation(world);
+                loadThen(player, world, target.getBlockX() >> 4, target.getBlockZ() >> 4, () -> go.accept(target));
+                return;
+            }
             int ex = (int) Math.floor(t.x() + 0.5 + Math.cos(t.facing()) * (t.radius() + 8));
             int ez = (int) Math.floor(t.z() + 0.5 + Math.sin(t.facing()) * (t.radius() + 8));
-            target = new Location(world, ex + 0.5, world.getHighestBlockYAt(ex, ez) + 1, ez + 0.5);
-        }
-        // Face the doorway.
-        target.setYaw((float) Math.toDegrees(Math.atan2(-(t.x() + 0.5 - target.getX()), t.z() + 0.5 - target.getZ())));
-        player.teleport(target);
-        int dist = (int) Math.hypot(t.x() - loc.getX(), t.z() - loc.getZ());
-        Chat.send(player, ChatColor.GREEN + "Teleported to " + t.name() + ChatColor.GRAY + " (world tree, "
-                + (t.topY() - (int) target.getY()) + " blocks tall, " + dist + " blocks from where you were)");
+            loadThen(player, world, ex >> 4, ez >> 4,
+                    () -> go.accept(new Location(world, ex + 0.5, world.getHighestBlockYAt(ex, ez) + 1, ez + 0.5)));
+        }));
     }
 
     /** Teleport to the nearest countryside site of a type, skipping sites that couldn't be built. */
     private void findCountryside(Player player, String type) {
         World world = player.getWorld();
         Location loc = player.getLocation();
-        CountrysidePlanner cp = plugin.countryside(world.getSeed());
-        java.util.Set<Long> failed = new java.util.HashSet<>();
         int maxBlocks = type.equals("wizard_tower") ? 60000 : 20000;
-        for (int attempt = 0; attempt < 10; attempt++) {
-            CountrysidePlanner.Site s = cp.nearest(loc.getBlockX(), loc.getBlockZ(), type, maxBlocks,
-                    c -> !failed.contains(c.id()));
-            if (s == null) break;
-            world.getChunkAt(s.cx(), s.cz()); // generates and populates it if needed
+        search(player, "the nearest " + type, () -> findNextCountryside(player, world, loc, type, maxBlocks, new HashSet<>(), 0));
+    }
+
+    /**
+     * Try sites nearest-first (up to 10): generate each one's chunk off the main thread and skip
+     * it if no point of interest got recorded (ground unsuitable, or generated by an older version).
+     */
+    private void findNextCountryside(Player player, World world, Location from, String type, int maxBlocks,
+                                     Set<Long> failed, int attempt) {
+        CountrysidePlanner.Site s = attempt < 10 ? plugin.countryside(world.getSeed()).nearest(
+                from.getBlockX(), from.getBlockZ(), type, maxBlocks, c -> !failed.contains(c.id())) : null;
+        if (s == null) {
+            fail(player, ChatColor.YELLOW + "No " + type + " found within " + maxBlocks + " blocks.");
+            return;
+        }
+        loadThen(player, world, s.cx(), s.cz(), () -> {
             List<PoiInfo> pois = plugin.pois(world).forSite(s.id());
-            if (pois.isEmpty()) { // ground unsuitable, or generated before this plugin version
+            if (pois.isEmpty()) {
                 failed.add(s.id());
-                continue;
+                findNextCountryside(player, world, from, type, maxBlocks, failed, attempt + 1);
+                return;
             }
             PoiInfo main = pois.stream().filter(p -> p.kind() != PoiKind.FARM_FIELD).findFirst().orElse(pois.get(0));
             Location target = main.entrance().toLocation(world);
-            target.setYaw(loc.getYaw());
-            player.teleport(target);
-            int dist = (int) Math.hypot(s.centerX() - loc.getX(), s.centerZ() - loc.getZ());
-            Chat.send(player, ChatColor.GREEN + "Teleported to " + s.name() + ChatColor.GRAY + " (" + type + ", "
-                    + dist + " blocks from where you were)");
-            return;
-        }
-        Chat.send(player, ChatColor.YELLOW + "No " + type + " found within " + maxBlocks + " blocks.");
+            target.setYaw(from.getYaw());
+            int dist = (int) Math.hypot(s.centerX() - from.getX(), s.centerZ() - from.getZ());
+            loadThen(player, world, target.getBlockX() >> 4, target.getBlockZ() >> 4, () -> arrive(player, target,
+                    ChatColor.GREEN + "Teleported to " + s.name() + ChatColor.GRAY + " (" + type + ", "
+                    + dist + " blocks from where you were)"));
+        });
     }
 
     /** /swg randomtp <type|any> <distance> [tolerance] */
@@ -341,7 +456,7 @@ final class SwgCommand implements TabExecutor {
             return;
         }
         String type = args[1].toLowerCase(Locale.ROOT);
-        if (!type.equals("any") && plugin.genConfig().types.stream().noneMatch(t -> t.name().equalsIgnoreCase(type))) {
+        if (!type.equals("any") && !knownType(type)) {
             Chat.send(sender, ChatColor.RED + "Unknown settlement type '" + type + "'. Types: " + typeNames() + ", any");
             return;
         }
@@ -359,35 +474,66 @@ final class SwgCommand implements TabExecutor {
         boolean flatten = plugin.genConfig().flatten;
         int R = plugin.genConfig().regionSize * 16;
         int outer = dist + tol, inner = Math.max(0, dist - tol);
+        // Sample random points in the ring rather than walking every region in it: at large
+        // distances the ring holds millions of regions, and each one looked up stays cached
+        // (that ran the server out of memory). A few hundred lookups, whatever the distance.
+        java.util.Random rnd = new java.util.Random();
         List<Settlement> cands = new ArrayList<>();
-        for (int rx = Math.floorDiv(-outer, R) - 1; rx <= Math.floorDiv(outer, R) + 1; rx++) {
-            for (int rz = Math.floorDiv(-outer, R) - 1; rz <= Math.floorDiv(outer, R) + 1; rz++) {
-                double rc = Math.hypot(rx * R + R / 2.0, rz * R + R / 2.0);
-                if (rc > outer + R || rc < inner - R) continue; // region can't hold a match
-                Settlement s = planner.settlementInRegion(rx, rz);
-                if (s == null || (!type.equals("any") && !s.type().name().equalsIgnoreCase(type))) continue;
+        Set<Long> seen = new HashSet<>();
+        double in2 = (double) inner * inner, out2 = (double) outer * outer;
+        if (type.equals("capitol")) { // only sixteen of them: check each
+            for (var c : planner.capitols().all()) {
+                Settlement s = planner.settlementInRegion(c.regionX(), c.regionZ());
+                if (s == null) continue;
                 double d = Math.hypot(s.centerBlockX(), s.centerBlockZ());
-                if (d < inner || d > outer) continue;
-                if (flatten && store.height(s.id()) == HeightStore.CANCELLED) continue;
+                if (d < inner || d > outer || (flatten && store.height(s.id()) == HeightStore.CANCELLED)) continue;
                 cands.add(s);
             }
+            java.util.Collections.shuffle(cands, rnd);
         }
-        java.util.Collections.shuffle(cands, new java.util.Random());
-        for (int i = 0; i < Math.min(8, cands.size()); i++) {
-            Settlement s = cands.get(i);
-            if (flatten && plugin.surveys().surveyNow(world, s) == HeightStore.CANCELLED) continue;
-            teleportTo(player, s);
-            int d = (int) Math.hypot(s.centerBlockX(), s.centerBlockZ());
-            Chat.send(sender, ChatColor.GREEN + "Teleported to " + describe(s, null) + ChatColor.GRAY + " - " + d
-                    + " blocks from 0,0 (" + cands.size() + " candidates between " + inner + " and " + outer + ")");
-            return;
+        for (int tries = 0; tries < 400 && cands.size() < 8 && !type.equals("capitol"); tries++) {
+            double ang = rnd.nextDouble() * 2 * Math.PI;
+            double r = Math.sqrt(in2 + rnd.nextDouble() * (out2 - in2)); // even spread over the ring's area
+            int bx = (int) Math.round(Math.cos(ang) * r), bz = (int) Math.round(Math.sin(ang) * r);
+            Settlement s = planner.settlementInRegion(Math.floorDiv(bx, R), Math.floorDiv(bz, R));
+            if (s == null || !seen.add(s.id())) continue;
+            if (!type.equals("any") && !s.type().name().equalsIgnoreCase(type)) continue;
+            double d = Math.hypot(s.centerBlockX(), s.centerBlockZ());
+            if (d < inner || d > outer) continue;
+            if (flatten && store.height(s.id()) == HeightStore.CANCELLED) continue;
+            cands.add(s);
         }
-        Chat.send(sender, ChatColor.YELLOW + "No " + (type.equals("any") ? "settlement" : type) + " found between "
-                + inner + " and " + outer + " blocks from 0,0. Try a larger tolerance.");
+        String what = type.equals("any") ? "settlement" : type;
+        String range = inner + " and " + outer;
+        Location from = player.getLocation();
+        search(player, "a " + what + " between " + range + " blocks from 0,0",
+                () -> randomTpNext(player, world, from, cands, 0, what, range));
     }
 
-    private String describe(Settlement s, Location from) {
-        String txt = io.github.willywonka125.SignolegisRPG.worldgen.plan.Names.settlement(s.id(), s.type().style(), s.type().ruined())
+    /** /swg randomtp: try shuffled candidates in turn (up to 8), skipping ones the survey cancels. */
+    private void randomTpNext(Player player, World world, Location from, List<Settlement> cands, int i,
+                              String what, String range) {
+        if (i >= Math.min(8, cands.size())) {
+            fail(player, ChatColor.YELLOW + "No " + what + " found between " + range
+                    + " blocks from 0,0. Try a larger tolerance.");
+            return;
+        }
+        Settlement s = cands.get(i);
+        int d = (int) Math.hypot(s.centerBlockX(), s.centerBlockZ());
+        String msg = ChatColor.GREEN + "Teleported to " + describe(world, s, null) + ChatColor.GRAY + " - " + d
+                + " blocks from 0,0 (picked at random between " + range + ")";
+        if (!plugin.genConfig().flatten) {
+            teleportTo(player, world, from, s, msg);
+            return;
+        }
+        surveyThen(player, world, s, h -> {
+            if (h == HeightStore.CANCELLED) randomTpNext(player, world, from, cands, i + 1, what, range);
+            else teleportTo(player, world, from, s, msg);
+        });
+    }
+
+    private String describe(World world, Settlement s, Location from) {
+        String txt = plugin.planner(world.getSeed()).name(s)
                 + ", a " + s.type().name() + " (radius " + s.radius() + " chunks) centred at "
                 + s.centerBlockX() + ", " + s.centerBlockZ();
         if (from != null) {
@@ -406,7 +552,19 @@ final class SwgCommand implements TabExecutor {
     }
 
     private String typeNames() {
-        return String.join(", ", plugin.genConfig().types.stream().map(SettlementType::name).toList());
+        return String.join(", ", settlementTypeNames());
+    }
+
+    /** Settlement type names, capitol included when capitols are on. */
+    private List<String> settlementTypeNames() {
+        List<String> out = new ArrayList<>();
+        for (SettlementType t : plugin.genConfig().types) out.add(t.name());
+        if (plugin.genConfig().capitolsEnabled) out.add("capitol");
+        return out;
+    }
+
+    private boolean knownType(String type) {
+        return settlementTypeNames().stream().anyMatch(n -> n.equalsIgnoreCase(type));
     }
 
     @Override
@@ -421,7 +579,7 @@ final class SwgCommand implements TabExecutor {
             String a0 = args[0].toLowerCase(Locale.ROOT), pre = args[1].toLowerCase(Locale.ROOT);
             List<String> opts = new ArrayList<>();
             if (a0.equals("locate") || a0.equals("tp") || a0.equals("randomtp")) {
-                for (SettlementType t : plugin.genConfig().types) opts.add(t.name());
+                opts.addAll(settlementTypeNames());
                 if (a0.equals("randomtp")) opts.add("any");
             } else if (a0.equals("find")) {
                 opts.addAll(allFindTypes());

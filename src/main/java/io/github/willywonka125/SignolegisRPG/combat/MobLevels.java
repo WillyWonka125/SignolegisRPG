@@ -85,6 +85,12 @@ public class MobLevels implements Listener {
 			Map.entry(EntityType.ELDER_GUARDIAN, new Kind(10, 6.0)),
 			Map.entry(EntityType.WARDEN, new Kind(20, 10.0)));
 
+	/** @return The mob type's strength (x XP; 1 = a zombie), or null for types without a kind (animals, bosses). */
+	public static Double typeStrength(EntityType type) {
+		Kind k = KINDS.get(type);
+		return k == null ? null : k.strength();
+	}
+
 	private final Signolegis si;
 	private final Progression progression;
 	private final NamespacedKey levelKey;
@@ -92,6 +98,12 @@ public class MobLevels implements Listener {
 	private final NamespacedKey damageKey;
 	private final NamespacedKey defenseKey;
 	private final NamespacedKey strengthKey;
+	private final NamespacedKey tagKey;
+	private final NamespacedKey versionKey;
+	private final NamespacedKey labelKey;
+	/** Bumped when apply() changes in a way old mobs should be re-rolled for. */
+	private static final int VERSION = 3; // 3: label on a text display (hidden by blocks), not the custom name
+	private final Map<EntityType, double[]> vanillaStats = new java.util.EnumMap<>(EntityType.class);
 	private final Random random = new Random();
 
 	public MobLevels(Signolegis instance, Progression progression) {
@@ -102,6 +114,9 @@ public class MobLevels implements Listener {
 		damageKey = new NamespacedKey(instance, "mob_damage");
 		defenseKey = new NamespacedKey(instance, "mob_defense");
 		strengthKey = new NamespacedKey(instance, "mob_strength");
+		tagKey = new NamespacedKey(instance, "mob_tag");
+		versionKey = new NamespacedKey(instance, "mob_version");
+		labelKey = new NamespacedKey(instance, "mob_label");
 	}
 
 	private FileConfiguration config() {
@@ -245,16 +260,17 @@ public class MobLevels implements Listener {
 		double defense = c.getDouble("combat.mobs.defense_per_level", 1.0) * level * (mod != null ? mod.defense : 1);
 		double strength = KINDS.getOrDefault(le.getType(), new Kind(0, 1)).strength() * (mod != null ? mod.strength : 1);
 
+		// From the mob type's own vanilla values (not the attribute's generic default, which is 0.7 speed / 20 health
+		// for every mob), so applying twice gives the same result.
+		double[] vanilla = vanilla(le);
 		AttributeInstance hp = le.getAttribute(Attribute.MAX_HEALTH);
 		if (hp != null) {
-			hp.setBaseValue(Math.min(1_000_000, hp.getDefaultValue() * hpScale));
+			hp.setBaseValue(Math.min(1_000_000, vanilla[0] * hpScale));
 			le.setHealth(hp.getValue());
 		}
-		if (mod != null && mod.speed != 1) {
-			AttributeInstance sp = le.getAttribute(Attribute.MOVEMENT_SPEED);
-			if (sp != null) {
-				sp.setBaseValue(sp.getDefaultValue() * mod.speed);
-			}
+		AttributeInstance sp = le.getAttribute(Attribute.MOVEMENT_SPEED);
+		if (sp != null && vanilla[1] > 0) {
+			sp.setBaseValue(vanilla[1] * (mod != null ? mod.speed : 1));
 		}
 		if (mod == MobModifier.GIANT || mod == MobModifier.ANCIENT) {
 			AttributeInstance scale = le.getAttribute(Attribute.SCALE);
@@ -276,10 +292,182 @@ public class MobLevels implements Listener {
 		pdc.set(damageKey, PersistentDataType.DOUBLE, dmgScale);
 		pdc.set(defenseKey, PersistentDataType.DOUBLE, defense);
 		pdc.set(strengthKey, PersistentDataType.DOUBLE, strength);
+		pdc.set(versionKey, PersistentDataType.INTEGER, VERSION);
 		if (name) {
-			le.setCustomName(ChatColor.DARK_GRAY + "[" + ChatColor.WHITE + level + ChatColor.DARK_GRAY + "] "
+			pdc.set(tagKey, PersistentDataType.STRING, ChatColor.DARK_GRAY + "[" + ChatColor.WHITE + level + ChatColor.DARK_GRAY + "] "
 					+ (mod != null ? ChatColor.GOLD + mod.label() + " " : "") + ChatColor.RED + Text.pretty(le.getType().name()));
-			le.setCustomNameVisible(true);
+			// Next tick: during a spawn event the mob isn't in the world yet, so nothing can ride it.
+			org.bukkit.Bukkit.getScheduler().runTask(si, () -> updateName(le));
+		}
+	}
+
+	/** @return {max health, movement speed} a fresh mob of this type has (cached per type). */
+	private double[] vanilla(LivingEntity le) {
+		return vanillaStats.computeIfAbsent(le.getType(), type -> {
+			double[] out = { 20, 0 };
+			try {
+				Entity fresh = le.getWorld().createEntity(le.getLocation(), type.getEntityClass());
+				if (fresh instanceof LivingEntity f) {
+					AttributeInstance hp = f.getAttribute(Attribute.MAX_HEALTH);
+					AttributeInstance sp = f.getAttribute(Attribute.MOVEMENT_SPEED);
+					out[0] = hp != null ? hp.getBaseValue() : 20;
+					out[1] = sp != null ? sp.getBaseValue() : 0;
+				}
+			} catch (RuntimeException ex) {
+				si.getLogger().warning("Couldn't read vanilla stats of " + type + ": " + ex);
+			}
+			return out;
+		});
+	}
+
+	// -- Name and health bar ------------------------
+
+	/**
+	 * Shows "[12] Brutal Husk ▮▮▮▮▮▮▮▮▮▮" (with the mob's current health) above the mob. Only for mobs named by
+	 * {@link #apply}. The label is a text display riding the mob, not its custom name: name tags are drawn through
+	 * walls (so mobs in caves would show), text displays are hidden by blocks.
+	 */
+	public void updateName(LivingEntity le) {
+		String tag = le.getPersistentDataContainer().get(tagKey, PersistentDataType.STRING);
+		if (tag == null || le.isDead() || !le.isValid()) {
+			return;
+		}
+		String text = tag;
+		if (config().getBoolean("combat.mobs.health_bar", true)) {
+			AttributeInstance hp = le.getAttribute(Attribute.MAX_HEALTH);
+			double max = hp != null ? hp.getValue() : Math.max(1, le.getHealth());
+			double f = Math.max(0, Math.min(1, le.getHealth() / max));
+			int segments = 10;
+			int filled = (int) Math.ceil(f * segments);
+			ChatColor color = f > 0.5 ? ChatColor.GREEN : f > 0.25 ? ChatColor.YELLOW : ChatColor.RED;
+			text = tag + " " + color + "▮".repeat(filled) + ChatColor.DARK_GRAY + "▮".repeat(segments - filled);
+		}
+		org.bukkit.entity.TextDisplay label = labelOf(le);
+		if (label == null) {
+			label = le.getWorld().spawn(le.getLocation(), org.bukkit.entity.TextDisplay.class, d -> {
+				d.setPersistent(false); // made again when the mob's chunk loads
+				d.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+				d.setSeeThrough(false);
+				d.setShadowed(true);
+				d.setViewRange(0.5f); // ~32 blocks
+				d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15)); // readable in dark caves
+				d.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(0, 0.35f, 0),
+						new org.joml.Quaternionf(), new org.joml.Vector3f(1, 1, 1), new org.joml.Quaternionf()));
+				d.getPersistentDataContainer().set(labelKey, PersistentDataType.BYTE, (byte) 1);
+			});
+			le.addPassenger(label);
+		}
+		label.setText(text);
+		// Old versions used the custom name, which shows through walls.
+		if (le.isCustomNameVisible() && le.getCustomName() != null && le.getCustomName().startsWith(ChatColor.DARK_GRAY + "[")) {
+			le.setCustomNameVisible(false);
+			le.setCustomName(null);
+		}
+	}
+
+	private org.bukkit.entity.TextDisplay labelOf(LivingEntity le) {
+		for (Entity p : le.getPassengers()) {
+			if (p instanceof org.bukkit.entity.TextDisplay d && isLabel(d)) {
+				return d;
+			}
+		}
+		return null;
+	}
+
+	/** Teleports a mob that may carry a label (Spigot won't teleport an entity with passengers). */
+	public void teleport(LivingEntity le, Location to) {
+		org.bukkit.entity.TextDisplay label = labelOf(le);
+		if (label != null) {
+			le.removePassenger(label);
+			label.remove(); // the dismount would remove it anyway; a new one is made below
+		}
+		le.teleport(to);
+		updateName(le);
+	}
+
+	private boolean isLabel(Entity e) {
+		return e.getPersistentDataContainer().has(labelKey, PersistentDataType.BYTE);
+	}
+
+	/**
+	 * Death messages name the mob as its label does: "Steve was slain by [5] Sluggish Zombie" (the label isn't the
+	 * mob's custom name, so vanilla would just say "Zombie").
+	 */
+	@EventHandler(priority = EventPriority.HIGH)
+	public void onPlayerDeath(org.bukkit.event.entity.PlayerDeathEvent e) {
+		String message = e.getDeathMessage();
+		if (message == null || !(e.getEntity().getLastDamageCause() instanceof org.bukkit.event.entity.EntityDamageByEntityEvent hit)) {
+			return;
+		}
+		Entity killer = hit.getDamager() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Entity s ? s : hit.getDamager();
+		String tag = killer.getPersistentDataContainer().get(tagKey, PersistentDataType.STRING);
+		if (tag == null || killer.getCustomName() != null) {
+			return;
+		}
+		String plain = killer.getName(); // e.g. "Zombie"
+		int at = message.indexOf(plain, Math.min(message.length(), e.getEntity().getName().length())); // after the victim's name, before any weapon name
+		if (at >= 0) {
+			e.setDeathMessage(message.substring(0, at) + tag + ChatColor.RESET + message.substring(at + plain.length()));
+		}
+	}
+
+	/** Labels whose mob is gone (despawned, died, dismounted) are removed. */
+	@EventHandler
+	public void onDismount(org.bukkit.event.entity.EntityDismountEvent e) {
+		if (isLabel(e.getEntity())) {
+			Entity label = e.getEntity();
+			org.bukkit.Bukkit.getScheduler().runTask(si, () -> {
+				if (label.isValid() && label.getVehicle() == null) {
+					label.remove();
+				}
+			});
+		}
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onMobDeath(org.bukkit.event.entity.EntityDeathEvent e) {
+		for (Entity p : e.getEntity().getPassengers()) {
+			if (isLabel(p)) {
+				p.remove();
+			}
+		}
+	}
+
+	/** Every 10 s: removes stray labels (their mob vanished without a dismount). */
+	public void start() {
+		org.bukkit.Bukkit.getScheduler().runTaskTimer(si, () -> {
+			for (World w : org.bukkit.Bukkit.getWorlds()) {
+				for (org.bukkit.entity.TextDisplay d : w.getEntitiesByClass(org.bukkit.entity.TextDisplay.class)) {
+					if (isLabel(d) && (d.getVehicle() == null || d.getVehicle().isDead())) {
+						d.remove();
+					}
+				}
+			}
+		}, 200L, 200L);
+	}
+
+	/** Removes every label (plugin disable; they'd be orphaned). */
+	public void stop() {
+		for (World w : org.bukkit.Bukkit.getWorlds()) {
+			for (org.bukkit.entity.TextDisplay d : w.getEntitiesByClass(org.bukkit.entity.TextDisplay.class)) {
+				if (isLabel(d)) {
+					d.remove();
+				}
+			}
+		}
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onHurt(org.bukkit.event.entity.EntityDamageEvent e) {
+		if (e.getEntity() instanceof LivingEntity le && le.getPersistentDataContainer().has(tagKey, PersistentDataType.STRING)) {
+			org.bukkit.Bukkit.getScheduler().runTask(si, () -> updateName(le)); // health changes after the event
+		}
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onHeal(org.bukkit.event.entity.EntityRegainHealthEvent e) {
+		if (e.getEntity() instanceof LivingEntity le && le.getPersistentDataContainer().has(tagKey, PersistentDataType.STRING)) {
+			org.bukkit.Bukkit.getScheduler().runTask(si, () -> updateName(le));
 		}
 	}
 
@@ -302,8 +490,16 @@ public class MobLevels implements Listener {
 			return;
 		}
 		for (Entity en : e.getEntities()) {
-			if (en instanceof LivingEntity le && levelled(le) && levelOf(le) == 0 && !le.isCustomNameVisible()) {
+			if (!(en instanceof LivingEntity le) || !levelled(le)) {
+				continue;
+			}
+			if (levelOf(le) == 0 && !le.isCustomNameVisible()) {
 				applyNatural(le);
+			} else if (levelOf(le) > 0 && !le.getPersistentDataContainer().has(versionKey, PersistentDataType.INTEGER)
+					&& le.getCustomName() != null && le.getCustomName().startsWith(ChatColor.DARK_GRAY + "[")) {
+				applyNatural(le); // levelled by an older version (wrong speed/health): roll again
+			} else {
+				org.bukkit.Bukkit.getScheduler().runTask(si, () -> updateName(le)); // labels aren't saved: put it back (and moves version 2 names to a label)
 			}
 		}
 	}

@@ -97,7 +97,7 @@ final class ApiImpl implements SettlementsAPI, ChunkCtx.LootHook {
             }
         }
         SettlementStyle style = SettlementStyle.valueOf(s.type().style().name());
-        return new SettlementInfo(s.id(), Names.settlement(s.id(), s.type().style(), s.type().ruined()), s.type().name(),
+        return new SettlementInfo(s.id(), planner(w).name(s), s.type().name(),
                 style, s.type().ruined(), w.getUID(), s.centerBlockX(), s.centerBlockZ(), r,
                 (s.centerCX() - r) * 16, (s.centerCZ() - r) * 16, (s.centerCX() + r) * 16 + 15, (s.centerCZ() + r) * 16 + 15,
                 state, base);
@@ -225,8 +225,18 @@ final class ApiImpl implements SettlementsAPI, ChunkCtx.LootHook {
                 }
                 int[] reg = settlementRegions.get(id);
                 Settlement s = planner(w).settlementInRegion(reg[0], reg[1]);
-                if (plugin.genConfig().flatten) plugin.surveys().surveyNow(w, s);
-                f.complete(info(w, s));
+                if (!plugin.genConfig().flatten) {
+                    f.complete(info(w, s));
+                    return;
+                }
+                plugin.surveys().surveyAsync(w, s, h -> {
+                    if (h == io.github.willywonka125.SignolegisRPG.worldgen.survey.HeightStore.UNKNOWN) {
+                        f.completeExceptionally(new java.util.concurrent.TimeoutException(
+                                "Survey of settlement " + id + " timed out waiting for chunks to generate"));
+                    } else {
+                        f.complete(info(w, s));
+                    }
+                });
             } catch (RuntimeException e) {
                 f.completeExceptionally(e);
             }
@@ -564,11 +574,21 @@ final class ApiImpl implements SettlementsAPI, ChunkCtx.LootHook {
         io.github.willywonka125.SignolegisRPG.worldgen.plan.SettlementLayout layout = planner(w).layout(s);
         List<PlannedBuilding> out = new ArrayList<>();
         if (layout.plaza != null) out.add(new PlannedBuilding(PoiKind.PLAZA, layout.plaza.x(), layout.plaza.z()));
-        if (layout.castle != null) out.add(new PlannedBuilding(PoiKind.CASTLE, layout.castle.centerX(), layout.castle.centerZ()));
+        if (layout.castle != null) {
+            boolean palace = layout.castle.palace();
+            out.add(new PlannedBuilding(palace ? PoiKind.PALACE : PoiKind.CASTLE, layout.castle.centerX(), layout.castle.centerZ(),
+                    palace ? "The Royal Palace" : "Castle", ""));
+        }
+        java.util.Set<Long> docks = io.github.willywonka125.SignolegisRPG.worldgen.plan.Docks.active(layout,
+                plugin.store(w).water(s.id()));
         for (var g : layout.gates) out.add(new PlannedBuilding(PoiKind.GATEHOUSE, (int) Math.floor(g.x()), (int) Math.floor(g.z())));
         for (var lot : layout.lots) {
             int[] door = lot.doorstep();
-            out.add(new PlannedBuilding(io.github.willywonka125.SignolegisRPG.worldgen.gen.SettlementRenderer.poiKind(lot.prog()), door[0], door[1]));
+            var built = io.github.willywonka125.SignolegisRPG.worldgen.gen.SettlementRenderer.built(lot, docks);
+            PoiKind kind = io.github.willywonka125.SignolegisRPG.worldgen.gen.SettlementRenderer.poiKind(built.prog());
+            var feature = io.github.willywonka125.SignolegisRPG.worldgen.plan.BuildingNames.feature(built);
+            out.add(new PlannedBuilding(kind, door[0], door[1],
+                    io.github.willywonka125.SignolegisRPG.worldgen.plan.BuildingNames.name(built), feature == null ? "" : feature.text()));
         }
         return out;
     }

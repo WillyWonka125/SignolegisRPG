@@ -64,7 +64,7 @@ public class LevelCommand {
 		case "zone" -> {
 			Zone zone = progression.zoneAt(player.getLocation());
 			double distance = Math.hypot(player.getLocation().getX(), player.getLocation().getZ());
-			Chat.send(player, ChatColor.AQUA + zone.label() + ChatColor.GRAY + " - " + Levels.format(Math.round(distance))
+			Chat.send(player, ChatColor.AQUA + zone.label() + ChatColor.GRAY + " - " + Levels.formatFull(Math.round(distance))
 					+ " blocks from 0,0, quests around level " + zone.questLevel() + ".");
 		}
 		default -> {

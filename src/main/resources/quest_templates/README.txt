@@ -8,11 +8,16 @@
 #
 # Quest givers created at generated towns and sites (config.yml: swg.givers) have two pools:
 # their job (innkeeper, priest, blacksmith, merchant, librarian, steward, guard, watchman, wizard,
-# farmer, miller, herder, woodcutter, miner, gravedigger, elder; spaces become _) and default.
+# farmer, miller, herder, woodcutter, miner, gravedigger, elder, baker, apothecary, watch_captain, stablehand,
+# fisherman, bishop, chancellor, master, servant; spaces become _) and default.
 # So pools: [innkeeper] makes a template only innkeepers offer; [default] is offered by everyone.
 #
 # A template is an ordinary quest (name, description, stages, rewards, dialogue; see
-# quests/README.txt) with {placeholders}, plus a template: section:
+# quests/README.txt) with {placeholders}, plus a template: section. Stage dialogue (start, in_progress,
+# complete), conversations with choices on TALK / DELIVER objectives, stage ids with goto / next / end,
+# and if: on rewards all work in templates too (see blacksmith_coal_for_forge.yml and
+# blacksmith_bandit_shipment.yml). Placeholders work inside conversation lines.
+#
 #
 # template:
 #   creator: Human            # who wrote it: Human (default) or Claude. config.yml quests.generated.creators
@@ -40,12 +45,33 @@
 #   {place.name} {place.id} {place.world} {place.x} {place.z} {place.kind} {place.type} ("town", "wizard tower") {place.tier}
 #   {place.distance} (blocks, rounded) {place.direction} (north, north-east, ...)   - needs a target
 #   {reward.<name>} for each reward amount
+#   {<building>.name} .desc .feature .kind .x .z .world   - for each entry of template.buildings (below)
 #   {zone.level} the suggested quest level of the zone the target (or giver) is in
 #   {boss.name} a random boss name ("Morvath the Hollow")   {relic.name} a random relic name ("Ember Chalice")
 #   {place.boss_x} {place.boss_y} {place.boss_z}  the boss dais of a dungeon or volcano, else the place's middle
 #                                                (y "surface")                                - needs a target
 #   {place.hide_x} {place.hide_y} {place.hide_z}  a hiding spot (on a loot chest, or a building's hiding spot),
 #                                                else near the place's middle (y "surface")    - needs a target
+#
+# Named buildings, so quest text can point at places players can pick out by eye:
+#   buildings:                # under template:
+#     tavern: { kind: inn }   # in the target settlement, or without a target the town the giver is in
+#     spot: { kind: [manor, castle, inn] }   # the first of these the settlement has
+#     home: { kind: home, in: giver }        # in: giver or target
+#   The name (a-z) is the placeholder's first part. Kinds: home (any home), house, apartment, inn, bakery,
+#   apothecary, shop, library, blacksmith, warehouse, market_hall, church, cathedral, manor, castle, palace,
+#   stable, guardhouse, dock, barn, tower, gatehouse, plaza. A settlement without them isn't picked as
+#   target; a giver whose town lacks them doesn't offer the quest (so give lists of kinds where you can).
+#   manor is only in towns and cities; cathedral and palace only in a capitol.
+#     {tavern.name}  "The Gilded Goose", "Chateau Ashby", "Ashby house"
+#     {home.desc}    mid-sentence: "the house with the red door" (or "the Ashby house, with the red door" when
+#                    other homes look the same); for other buildings the same as .name
+#     {home.feature} "red door", "blue banner", "flower boxes", "ivy-covered walls", "smoking chimney",
+#                    "lanterns by the door" ("" for non-homes)
+#   Send players to the door with a LOCATION objective (no y):
+#     { type: LOCATION, world: "{tavern.world}", x: "{tavern.x}", z: "{tavern.z}", radius: 4,
+#       description: "Go to {tavern.name}" }
+#   Buildings come from the town's plan, so on bad ground one can be missing once it generates.
 #
 # Deep quests: bosses, hidden items, quest items and gear (see priest_deep_ember_chalice.yml and
 # librarian_deep_lost_ledger.yml):
@@ -59,7 +85,10 @@
 #                             # with a spot, the quest spawns these mobs when the player comes near (radius,
 #                             # default 24) and only they count; without one, kills anywhere count
 #   { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: relic } ] }
-#   { type: GEAR, slot: weapon }   # reward: weapon, armor, tool or any; level = quest level, stronger for harder quests
+#   { type: GEAR, slot: weapon }   # reward: weapon, armor, tool or any; level = quest level, stronger for harder quests.
+#                                  # What it is suits the giver's job (farmers give hoes). Quests with a BOSS always
+#                                  # give good gear; others roll for it (config.yml gear_rewards), so GEAR is fine on
+#                                  # shallow templates too. Optional name: "&6{giver.name}'s Old Hoe" (always used).
 #   { type: XP, size: auto }       # XP from how much work the quest is (its complexity)
 # Templates without a BOSS or FIND are "shallow": offered less often, and less again far from 0,0
 # (config.yml quests.generated.shallow_weight).

@@ -23,6 +23,8 @@ import io.github.willywonka125.SignolegisRPG.Signolegis;
  *     stage: 0
  *     stage_started: &lt;millis&gt;
  *     progress: { &lt;objective id&gt;: 4 }
+ *     flags: { path: fight }     # set by dialogue choices
+ *     goto: &lt;stage id&gt;          # picked by a choice, used when the stage is done
  * completed:
  *   &lt;quest id&gt;: { count: 1, last: &lt;millis&gt; }
  * templates:            # generated quests completed, by template
@@ -75,6 +77,13 @@ public class QuestProgressStore {
 						aq.setProgress(objectiveId, progress.getInt(objectiveId));
 					}
 				}
+				ConfigurationSection flags = s.getConfigurationSection("flags");
+				if (flags != null) {
+					for (String key : flags.getKeys(false)) {
+						aq.setFlag(key, flags.getString(key));
+					}
+				}
+				aq.setPendingGoto(s.getString("goto"));
 				data.addActive(aq);
 			}
 		}
@@ -133,6 +142,10 @@ public class QuestProgressStore {
 			for (Map.Entry<String, Integer> p : aq.getAllProgress().entrySet()) {
 				yml.set(base + ".progress." + p.getKey(), p.getValue());
 			}
+			for (Map.Entry<String, String> f : aq.getFlags().entrySet()) {
+				yml.set(base + ".flags." + f.getKey(), f.getValue());
+			}
+			yml.set(base + ".goto", aq.getPendingGoto());
 		}
 		for (Map.Entry<String, PlayerQuestData.Completion> c : data.getCompleted().entrySet()) {
 			yml.set("completed." + c.getKey() + ".count", c.getValue().count());

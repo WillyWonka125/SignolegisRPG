@@ -16,8 +16,10 @@ import io.github.willywonka125.SignolegisRPG.quests.Reward;
  * <pre>{ type: XP, size: standard }   # quick, standard, long or story: progression.quest_xp points
  * { type: XP, size: auto }       # points = the quest's complexity
  * { type: XP, amount: 500 }        # a fixed amount</pre>
- * XP = quest_xp.base x quest level ^ quest_xp.exponent x points; not tied to the player's level. A story
- * boost is applied when it's given. The quest's level reaches this reward as "quest_level".
+ * XP = quest_xp.base x level ^ quest_xp.exponent x points, where level is the quest's level or the player's,
+ * whichever is lower, and at most one of the player's levels' worth (except size: story). So a low-level player
+ * in a high zone gets rewards for their own level. A story boost is applied when it's given. The quest's level
+ * reaches this reward as "quest_level".
  */
 public class XpReward implements Reward {
 
@@ -50,22 +52,37 @@ public class XpReward implements Reward {
 		}
 	}
 
-	/** @return XP before the player's story boost. */
-	private long baseXp() {
+	/** @return XP before the player's story boost, at this level. */
+	private long baseXp(int level) {
 		Progression p = si.getProgression();
 		if ("auto".equals(size)) {
-			return p.complexityXp(questLevel, complexity);
+			return p.complexityXp(level, complexity);
 		}
-		return size != null ? p.questXp(questLevel, size) : amount;
+		return size != null ? p.questXp(level, size) : amount;
+	}
+
+	/** @return XP for this player: at the lower of the quest's and the player's level, at most one of their levels. */
+	long xpFor(int playerLevel) {
+		int level = Math.max(1, Math.min(questLevel, playerLevel));
+		long xp = baseXp(level);
+		if (!"story".equals(size)) {
+			xp = Math.min(xp, si.getProgression().xpToNext(Math.max(1, playerLevel)));
+		}
+		return Math.max(1, xp);
 	}
 
 	@Override
 	public void give(Player player) {
-		si.getLevels().giveXp(player, baseXp());
+		si.getLevels().giveXp(player, xpFor(si.getLevels().getLevel(player)));
 	}
 
 	@Override
 	public String getDescription() {
-		return Levels.format(baseXp()) + " XP";
+		return Levels.format(baseXp(questLevel)) + " XP";
+	}
+
+	@Override
+	public String getDescription(Player player) {
+		return Levels.format(xpFor(si.getLevels().getLevel(player))) + " XP";
 	}
 }

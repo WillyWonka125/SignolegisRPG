@@ -87,6 +87,16 @@ public final class WorldGen implements Listener {
     }
 
     /** The plugin that owns tasks, listeners and chunk tickets. */
+    /** Zone ring starts from the main config's progression.zones (places the capitols). */
+    private double[] zoneStarts() {
+        java.util.List<Double> out = new java.util.ArrayList<>();
+        for (java.util.Map<?, ?> m : owner.getConfig().getMapList("progression.zones")) {
+            if (m.get("from") instanceof Number n) out.add(n.doubleValue());
+        }
+        java.util.Collections.sort(out);
+        return out.stream().mapToDouble(Double::doubleValue).toArray();
+    }
+
     public Plugin owner() {
         return owner;
     }
@@ -132,6 +142,7 @@ public final class WorldGen implements Listener {
         getServer().getPluginManager().registerEvents(surveys, owner);
         getServer().getPluginManager().registerEvents(this, owner);
         getServer().getScheduler().runTaskTimer(owner, surveys, 1L, 1L);
+        getLogger().info("Command teleports load chunks via " + ChunkLoader.mode() + ".");
         markers = new MarkerExport(this);
         getServer().getPluginManager().registerEvents(markers, owner);
         markers.start();
@@ -195,7 +206,7 @@ public final class WorldGen implements Listener {
             }
         }
         try {
-            genConfig = GenConfig.load(getConfig(), getLogger());
+            genConfig = GenConfig.load(getConfig(), getLogger(), zoneStarts());
         } catch (RuntimeException e) {
             getLogger().log(Level.SEVERE, "Invalid " + CONFIG_FILE + ", keeping previous settings", e);
             if (genConfig == null) {

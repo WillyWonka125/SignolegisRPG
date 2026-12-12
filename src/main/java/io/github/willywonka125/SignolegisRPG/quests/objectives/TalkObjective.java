@@ -40,6 +40,6 @@ public class TalkObjective implements Objective {
 
 	@Override
 	public double complexity() {
-		return 0.5;
+		return 0.25;
 	}
 }

@@ -40,13 +40,33 @@ public final class SettlementPlanner {
 
     private final VolcanoPlanner volcanoes;
     private final WorldTreePlanner worldTrees;
+    private final CapitolPlanner capitols;
 
     public SettlementPlanner(long worldSeed, GenConfig cfg) {
         this.seed = Hash.mix(worldSeed ^ cfg.layoutSalt * 0x9E3779B97F4A7C15L);
         this.cfg = cfg;
-        this.volcanoes = new VolcanoPlanner(worldSeed, cfg);
+        this.capitols = new CapitolPlanner(seed, cfg);
+        this.volcanoes = new VolcanoPlanner(worldSeed, cfg, (rx, rz) -> capitols.at(rx, rz) != null);
         this.worldTrees = new WorldTreePlanner(worldSeed, cfg, (rx, rz) ->
-                Hash.unit(Hash.of(seed, rx, rz, SALT_SETTLE)) >= cfg.settlementChance && volcanoes.inRegion(rx, rz) == null);
+                Hash.unit(Hash.of(seed, rx, rz, SALT_SETTLE)) >= cfg.settlementChance && volcanoes.inRegion(rx, rz) == null
+                        && capitols.at(rx, rz) == null);
+    }
+
+    /** The capitols (one per direction in each middle zone ring). */
+    public CapitolPlanner capitols() {
+        return capitols;
+    }
+
+    /** The capitol a settlement is, or null. */
+    public CapitolPlanner.Capitol capitolOf(Settlement s) {
+        return s.type() == cfg.capitolType ? capitols.at(s.regionX(), s.regionZ()) : null;
+    }
+
+    /** Display name: "Ashford", "Ruins of Coldmere", "Aldmere, Capitol of the Second Zone". */
+    public String name(Settlement s) {
+        String base = Names.settlement(s.id(), s.type().style(), s.type().ruined());
+        CapitolPlanner.Capitol c = capitolOf(s);
+        return c == null ? base : CapitolPlanner.title(base, c.zone());
     }
 
     public GenConfig config() {
@@ -74,6 +94,7 @@ public final class SettlementPlanner {
     }
 
     private Settlement plan(int rx, int rz) {
+        if (capitols.at(rx, rz) != null) return planCapitol(rx, rz);
         if (Hash.unit(Hash.of(seed, rx, rz, SALT_SETTLE)) >= cfg.settlementChance) return null;
         if (volcanoes.inRegion(rx, rz) != null) return null;
         if (worldTrees.inRegion(rx, rz) != null) return null;
@@ -91,6 +112,20 @@ public final class SettlementPlanner {
         long id = Hash.of(seed, rx, rz);
         double[] edge = new double[8];
         for (int i = 0; i < 8; i++) edge[i] = 0.78 + 0.32 * Hash.unit(Hash.of(id, i, SALT_EDGE));
+        return new Settlement(id, rx, rz, ccx, ccz, r, type, edge);
+    }
+
+    private Settlement planCapitol(int rx, int rz) {
+        SettlementType type = cfg.capitolType;
+        int r = Hash.range(Hash.of(seed, rx, rz, SALT_RADIUS), type.minRadius(), type.maxRadius());
+        int lo = cfg.edgeMargin + r + 1;
+        int hi = Math.max(lo, cfg.regionSize - 1 - cfg.edgeMargin - r - 1);
+        int ccx = rx * cfg.regionSize + Hash.range(Hash.of(seed, rx, rz, SALT_CX), lo, hi);
+        int ccz = rz * cfg.regionSize + Hash.range(Hash.of(seed, rx, rz, SALT_CZ), lo, hi);
+        long id = Hash.of(seed, rx, rz);
+        double[] edge = new double[8];
+        // Rounder than ordinary settlements: a planned capital inside its walls.
+        for (int i = 0; i < 8; i++) edge[i] = 0.9 + 0.12 * Hash.unit(Hash.of(id, i, SALT_EDGE));
         return new Settlement(id, rx, rz, ccx, ccz, r, type, edge);
     }
 
@@ -272,6 +307,20 @@ public final class SettlementPlanner {
     /** Nearest settlement centre accepted by {@code accept}. */
     public Settlement nearest(int blockX, int blockZ, String typeName, int maxRings,
                               java.util.function.Predicate<Settlement> accept) {
+        if ("capitol".equalsIgnoreCase(typeName)) { // few and far apart: check them all
+            Settlement best = null;
+            double bestD = Double.MAX_VALUE;
+            for (CapitolPlanner.Capitol c : capitols.all()) {
+                Settlement s = settlementInRegion(c.regionX(), c.regionZ());
+                if (s == null || !accept.test(s)) continue;
+                double d = Math.hypot(s.centerBlockX() - blockX, s.centerBlockZ() - blockZ);
+                if (d < bestD) {
+                    bestD = d;
+                    best = s;
+                }
+            }
+            return best;
+        }
         int crx = Math.floorDiv(Math.floorDiv(blockX, 16), cfg.regionSize);
         int crz = Math.floorDiv(Math.floorDiv(blockZ, 16), cfg.regionSize);
         Settlement best = null;

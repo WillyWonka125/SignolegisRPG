@@ -32,16 +32,33 @@ public final class CastleBuilder {
     }
 
     public static int keepSize(int s) {
-        return s >= 37 ? 13 : 11;
+        return keepSize(s, false);
+    }
+
+    /** A palace's keep is broader: a hall of state rather than a fortress tower. */
+    public static int keepSize(int s, boolean palace) {
+        return palace ? 19 : s >= 37 ? 13 : 11;
     }
 
     /** Castle-frame position of the keep door (front centre of the keep). */
     public static int[] keepDoor(int s) {
-        int k = keepSize(s);
+        return keepDoor(s, false);
+    }
+
+    public static int[] keepDoor(int s, boolean palace) {
+        int k = keepSize(s, palace);
         return new int[]{s / 2, (s - k) / 2 + 2};
     }
 
     public static void build(Plot p, int s, Palette pal, boolean villagers, SplittableRandom r) {
+        build(p, s, pal, villagers, false, r);
+    }
+
+    /**
+     * @param palace a capitol's palace: wider keep in pale stone with gilded trim, a throne room
+     *               with purple hangings, and formal gardens in the courtyard
+     */
+    public static void build(Plot p, int s, Palette pal, boolean villagers, boolean palace, SplittableRandom r) {
         int c = s / 2;
         BlockData air = Blocks.of(Material.AIR);
         // Courtyard
@@ -83,8 +100,8 @@ public final class CastleBuilder {
         for (int u = c - 2; u <= c + 1; u++)
             for (int v = 0; v <= 2; v++) for (int y = 1; y <= 4; y++) p.set(u, y, v, air);
 
-        keep(p, s, pal, r);
-        courtyard(p, s, pal, villagers, r);
+        keep(p, s, pal, palace, r);
+        courtyard(p, s, pal, villagers, palace, r);
 
         p.anchor(AnchorRole.NPC, c + 2, 1, 3, "gate guard");
         p.anchor(AnchorRole.NPC, c - 3, 1, 3, "gate guard");
@@ -109,17 +126,25 @@ public final class CastleBuilder {
         p.set(tu, top - 1, tv, Blocks.lantern(true));
     }
 
-    private static void keep(Plot p, int s, Palette pal, SplittableRandom r) {
-        int k = keepSize(s), c = s / 2;
+    private static Material keepStone(boolean palace, Palette pal, SplittableRandom r) {
+        if (!palace) return pal.stone(r);
+        double x = r.nextDouble();
+        return x < 0.55 ? Material.SMOOTH_QUARTZ : x < 0.85 ? Material.QUARTZ_BRICKS : Material.CALCITE;
+    }
+
+    private static void keep(Plot p, int s, Palette pal, boolean palace, SplittableRandom r) {
+        int k = keepSize(s, palace), c = s / 2;
         int u0 = c - k / 2, u1 = u0 + k - 1, v0 = (s - k) / 2 + 2, v1 = v0 + k - 1;
-        BlockData trim = Blocks.of(Material.CHISELED_STONE_BRICKS);
+        BlockData trim = Blocks.of(palace ? Material.CHISELED_QUARTZ_BLOCK : Material.CHISELED_STONE_BRICKS);
+        Material carpet = palace ? Material.PURPLE_CARPET : Material.RED_CARPET;
+        Material hanging = palace ? Material.PURPLE_WALL_BANNER : Material.RED_WALL_BANNER;
         for (int y = 1; y <= KEEP_TOP; y++) {
             boolean floorLine = y % 5 == 0;
             for (int u = u0; u <= u1; u++) {
                 for (int v = v0; v <= v1; v++) {
                     boolean edge = u == u0 || u == u1 || v == v0 || v == v1;
                     if (edge) {
-                        p.set(u, y, v, floorLine ? trim : Blocks.of(pal.stone(r)));
+                        p.set(u, y, v, floorLine ? trim : Blocks.of(keepStone(palace, pal, r)));
                     } else if (floorLine) {
                         p.set(u, y, v, y == KEEP_TOP ? Material.STONE_BRICKS : Material.DARK_OAK_PLANKS);
                     } else {
@@ -135,15 +160,15 @@ public final class CastleBuilder {
                 boolean edge = u == u0 || u == u1 || v == v0 || v == v1;
                 boolean corner = (u - u0 <= 1 || u1 - u <= 1) && (v - v0 <= 1 || v1 - v <= 1);
                 if (corner) {
-                    for (int y = KEEP_TOP + 1; y <= KEEP_TOP + 3; y++) p.set(u, y, v, pal.stone(r));
-                    if ((u + v) % 2 == 0) p.set(u, KEEP_TOP + 4, v, pal.stone(r));
+                    for (int y = KEEP_TOP + 1; y <= KEEP_TOP + 3; y++) p.set(u, y, v, keepStone(palace, pal, r));
+                    if ((u + v) % 2 == 0) p.set(u, KEEP_TOP + 4, v, palace ? Material.GOLD_BLOCK : pal.stone(r));
                 } else if (edge && (u + v) % 2 == 0) {
-                    p.set(u, KEEP_TOP + 1, v, pal.stone(r));
+                    p.set(u, KEEP_TOP + 1, v, keepStone(palace, pal, r));
                 }
             }
         }
         for (int y = KEEP_TOP + 1; y <= KEEP_TOP + 4; y++) p.set(c, y, v0 + k / 2, Material.SPRUCE_FENCE);
-        p.set(c, KEEP_TOP + 5, v0 + k / 2, Material.RED_BANNER);
+        p.set(c, KEEP_TOP + 5, v0 + k / 2, palace ? Material.PURPLE_BANNER : Material.RED_BANNER);
         // Windows
         BlockData paneFB = Blocks.connected(Material.GLASS_PANE, p.f.left(), p.f.right());
         BlockData paneLR = Blocks.connected(Material.GLASS_PANE, p.f.front(), p.f.back());
@@ -167,13 +192,23 @@ public final class CastleBuilder {
         for (int y = 1; y <= KEEP_TOP; y++) p.set(u0 + 1, y, v1 - 1, Blocks.facing(Material.LADDER, p.f.front()));
 
         // Great hall: red runner, throne on a dais, banners, long tables, chandeliers
-        for (int v = v0 + 1; v <= v1 - 4; v++) p.set(c, 1, v, Material.RED_CARPET);
+        for (int v = v0 + 1; v <= v1 - 4; v++) p.set(c, 1, v, carpet);
         for (int u = c - 1; u <= c + 1; u++)
             for (int v = v1 - 3; v <= v1 - 1; v++) p.set(u, 1, v, Material.POLISHED_ANDESITE);
         p.set(c, 2, v1 - 2, Blocks.stairs(Material.DARK_OAK_STAIRS, p.f.back(), false));
         p.set(c - 1, 2, v1 - 2, Material.GOLD_BLOCK);
         p.set(c + 1, 2, v1 - 2, Material.GOLD_BLOCK);
-        for (int du : new int[]{-2, 2}) p.set(c + du, 3, v1 - 1, Blocks.facing(Material.RED_WALL_BANNER, p.f.front()));
+        for (int du : new int[]{-2, 2}) p.set(c + du, 3, v1 - 1, Blocks.facing(hanging, p.f.front()));
+        if (palace) {
+            // Gilded columns down the throne room and banners along the walls
+            for (int v = v0 + 3; v <= v1 - 4; v += 4) {
+                for (int du : new int[]{-5, 5}) {
+                    for (int y = 1; y <= 4; y++) p.set(c + du, y, v, y == 4 ? Material.GOLD_BLOCK : Material.QUARTZ_PILLAR);
+                }
+                p.set(u0 + 1, 3, v, Blocks.facing(hanging, p.f.right()));
+                p.set(u1 - 1, 3, v, Blocks.facing(hanging, p.f.left()));
+            }
+        }
         Axis vAxis = p.f.uIsX() ? Axis.Z : Axis.X;
         for (int side : new int[]{-1, 1}) {
             int tu = c + side * 3;
@@ -214,14 +249,14 @@ public final class CastleBuilder {
         }
         p.set(c, 19, v0 + k / 2, Blocks.lantern(true));
 
-        p.anchor(AnchorRole.NPC, c, 1, v1 - 4, "lord");
-        p.anchor(AnchorRole.NPC, c + 1, 1, v0 + 2, "steward");
-        p.anchor(AnchorRole.QUEST_GIVER, c, 1, v0 + 3, "great hall");
+        p.anchor(AnchorRole.NPC, c, 1, v1 - 4, palace ? "monarch" : "lord");
+        p.anchor(AnchorRole.NPC, c + 1, 1, v0 + 2, palace ? "chancellor" : "steward");
+        p.anchor(AnchorRole.QUEST_GIVER, c, 1, v0 + 3, palace ? "throne room" : "great hall");
         p.anchor(AnchorRole.LOOKOUT, c + 2, KEEP_TOP + 1, v0 + k / 2, "");
         p.anchor(AnchorRole.HIDING_SPOT, u1 - 1, y3, v1 - 2, "armoury");
     }
 
-    private static void courtyard(Plot p, int s, Palette pal, boolean villagers, SplittableRandom r) {
+    private static void courtyard(Plot p, int s, Palette pal, boolean villagers, boolean palace, SplittableRandom r) {
         int c = s / 2;
         Frame cf = p.f;
         // Barracks along the left inner wall, facing the courtyard
@@ -254,6 +289,9 @@ public final class CastleBuilder {
             sp.spawn(2, 1, 2, EntityType.HORSE);
             sp.spawn(5, 1, 2, EntityType.HORSE);
         }
+        if (palace) {
+            gardens(p, s, pal, r);
+        }
         // Well and training dummies near the gate
         Features.well(p, c - 10, 4, pal);
         for (int du : new int[]{5, 8}) {
@@ -262,5 +300,37 @@ public final class CastleBuilder {
             p.set(c + du, 3, 5, Blocks.facing(Material.CARVED_PUMPKIN, p.f.front()));
         }
         if (villagers) p.spawn(c + 3, 1, 8, EntityType.IRON_GOLEM);
+    }
+
+    /** Formal gardens either side of the approach from the gate to the palace door. */
+    private static void gardens(Plot p, int s, Palette pal, SplittableRandom r) {
+        int c = s / 2;
+        int keepV0 = (s - keepSize(s, true)) / 2 + 2;
+        Material[] flowers = {Material.ROSE_BUSH, Material.PEONY, Material.LILAC, Material.ALLIUM, Material.WHITE_TULIP};
+        for (int v = 3; v < keepV0 - 2; v++) {
+            p.set(c, 0, v, Material.POLISHED_DIORITE); // the approach
+            p.set(c - 1, 0, v, Material.POLISHED_DIORITE);
+            p.set(c + 1, 0, v, Material.POLISHED_DIORITE);
+            for (int side : new int[]{-1, 1}) {
+                int hedge = c + side * 3;
+                p.set(hedge, 1, v, Blocks.leaves(Material.OAK_LEAVES));
+                if (v % 3 == 0) {
+                    int fu = c + side * 4;
+                    Material f = flowers[r.nextInt(flowers.length)];
+                    p.set(fu, 0, v, Material.GRASS_BLOCK);
+                    BlockData lower = Blocks.of(f);
+                    if (lower instanceof org.bukkit.block.data.Bisected bi) {
+                        bi.setHalf(org.bukkit.block.data.Bisected.Half.BOTTOM);
+                        p.set(fu, 1, v, lower);
+                        BlockData upper = Blocks.of(f);
+                        ((org.bukkit.block.data.Bisected) upper).setHalf(org.bukkit.block.data.Bisected.Half.TOP);
+                        p.set(fu, 2, v, upper);
+                    } else {
+                        p.set(fu, 1, v, lower);
+                    }
+                }
+            }
+        }
+        Features.fountain(p, c - 6, keepV0 - 4, pal);
     }
 }

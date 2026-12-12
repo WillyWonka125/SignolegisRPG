@@ -8,6 +8,7 @@ import java.util.Map;
 
 import org.bukkit.configuration.ConfigurationSection;
 
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceKind;
 import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
@@ -26,9 +27,11 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  * @param rewardAmounts Named amounts, scaled by tier and distance: {reward.&lt;name&gt;}.
  * @param body The quest settings (plain maps and lists), placeholders not yet filled in.
  * @param creator Who wrote it: template.creator, "claude" or "human" (default human).
+ * @param buildings Named buildings of the target or giver settlement the quest talks about.
  */
 public record QuestTemplate(String id, int weight, List<String> pools, boolean shared, long cooldown, int maxCompletions,
-		TargetSpec target, Map<String, RewardFormula> rewardAmounts, Map<String, Object> body, String creator) {
+		TargetSpec target, Map<String, RewardFormula> rewardAmounts, Map<String, Object> body, String creator,
+		List<BuildingSpec> buildings) {
 
 	public static final String DEFAULT_POOL = "default";
 
@@ -82,6 +85,15 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 			}
 		}
 
+		List<BuildingSpec> buildings = new ArrayList<>();
+		ConfigurationSection buildingSection = t.getConfigurationSection("buildings");
+		if (buildingSection != null) {
+			boolean settlement = target != null && target.kind() == PlaceKind.SETTLEMENT;
+			for (String name : buildingSection.getKeys(false)) {
+				buildings.add(BuildingSpec.load(name, buildingSection.getConfigurationSection(name), settlement));
+			}
+		}
+
 		Map<String, Object> body = new LinkedHashMap<>();
 		for (String key : yml.getKeys(false)) {
 			if (!key.equals("template")) {
@@ -96,7 +108,7 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 			throw new IllegalArgumentException("put placeholders in quotes, e.g. amount: \"{" + unquoted + "}\" (without quotes YAML reads {...} as a list of settings)");
 		}
 		return new QuestTemplate(id, weight, List.copyOf(pools), t.getBoolean("shared", false), cooldown, maxCompletions, target,
-				Map.copyOf(amounts), body, creator);
+				Map.copyOf(amounts), body, creator, List.copyOf(buildings));
 	}
 
 	/** @return true if givers with this pool offer it. */

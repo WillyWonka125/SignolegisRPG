@@ -17,6 +17,13 @@ public final class GenConfig {
     public final long layoutSalt;
     public final List<SettlementType> types;
     public final int totalWeight;
+    /** Capitols: one per direction in each zone ring but the first and last (see CapitolPlanner). */
+    public final boolean capitolsEnabled;
+    public final SettlementType capitolType;
+    /** Capitols tolerate more water on their site than other settlements (coastal capitals). */
+    public final double capitolMaxWater;
+    /** Zone ring starts (blocks from 0,0), from the main config's progression.zones; empty = no zones. */
+    public final double[] zoneFrom;
 
     // streets
     public final int mainStreetWidth;
@@ -156,7 +163,7 @@ public final class GenConfig {
         return flatten ? (blendDistance + 15) / 16 : 0;
     }
 
-    private GenConfig(ConfigurationSection c, Logger log) {
+    private GenConfig(ConfigurationSection c, Logger log, double[] zones) {
         seaLevel = c.getInt("sea-level", 63);
 
         regionSize = clamp(c.getInt("layout.region-size-chunks", 40), 12, 400);
@@ -177,6 +184,15 @@ public final class GenConfig {
         if (parsed.isEmpty()) parsed = defaultTypes();
         types = List.copyOf(parsed);
         totalWeight = types.stream().mapToInt(SettlementType::weight).sum();
+
+        zoneFrom = zones == null ? new double[0] : zones.clone();
+        capitolsEnabled = c.getBoolean("capitol.enabled", true);
+        int capMax = Math.max(1, (regionSize - 2 * edgeMargin) / 2 - 2); // largest radius the planner can centre
+        int capHi = clamp(c.getInt("capitol.max-radius", 15), 1, capMax);
+        int capLo = clamp(c.getInt("capitol.min-radius", 14), 1, capHi);
+        capitolType = new SettlementType("capitol", Style.CITY, 0, capLo, capHi, 1.0, 1.0, 2,
+                clamp(c.getDouble("capitol.building-chance", 0.97), 0, 1), false, 1, 0);
+        capitolMaxWater = clamp(c.getDouble("capitol.max-water-fraction", 0.55), 0, 1);
 
         mainStreetWidth = clamp(c.getInt("streets.main-width", 5), 3, 7);
         sideStreetWidth = clamp(c.getInt("streets.side-width", 3), 2, mainStreetWidth);
@@ -287,7 +303,12 @@ public final class GenConfig {
     }
 
     public static GenConfig load(ConfigurationSection c, Logger log) {
-        return new GenConfig(c, log);
+        return new GenConfig(c, log, null);
+    }
+
+    /** @param zoneFrom zone ring starts in blocks, ascending (places the capitols) */
+    public static GenConfig load(ConfigurationSection c, Logger log, double[] zoneFrom) {
+        return new GenConfig(c, log, zoneFrom);
     }
 
     private static SettlementType parseType(String key, ConfigurationSection t, int regionSize, int margin, Logger log) {

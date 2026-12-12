@@ -20,6 +20,9 @@
 # Always ignore (even inside src/)
 # =========================
 
+# Bundled quest templates (kept local)
+src/main/resources/quest_templates/
+
 # Build output
 target/
 *.class

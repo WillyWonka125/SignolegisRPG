@@ -11,6 +11,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.EntityType;
 
 import io.github.willywonka125.SignolegisRPG.quests.Objective;
+import io.github.willywonka125.SignolegisRPG.quests.QuestWorth;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /**
@@ -140,6 +141,7 @@ public class BossObjective implements Objective {
 
 	@Override
 	public double complexity() {
-		return 8 + abilities.size() * 0.5;
+		// A husk boss ~8, a warden boss ~26 (see QuestWorth), plus its abilities.
+		return Math.min(30, 6 + 2 * QuestWorth.mobWeight(entity) + abilities.size() * 0.5);
 	}
 }

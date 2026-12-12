@@ -235,7 +235,7 @@ public class KillEncounters implements Listener {
 			if (!m.getWorld().equals(en.spot.getWorld()) || m.getLocation().distanceSquared(en.spot)
 					> (double) en.obj.getLeash() * en.obj.getLeash()) {
 				Location back = QuestMobs.safeSpot(en.spot, 0, 4, null, 0, !en.obj.hasY(), random);
-				m.teleport(back != null ? back : en.spot);
+				si.getMobLevels().teleport(m, back != null ? back : en.spot); // keeps its label
 				if (m instanceof Mob mob) {
 					mob.setTarget(null);
 				}

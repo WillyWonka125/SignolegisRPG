@@ -40,6 +40,10 @@ public class QuestDraft {
 	public static class StageDraft {
 		public String description;
 		public final Map<String, Entry> objectives = new LinkedHashMap<>();
+		/** Stage lines: start, in_progress, complete. */
+		public final Map<String, String> dialogue = new LinkedHashMap<>();
+		/** Other settings the editor doesn't change (id, next, end), kept as they are. */
+		public final Map<String, Object> extra = new LinkedHashMap<>();
 	}
 
 	private final String id;
@@ -77,6 +81,18 @@ public class QuestDraft {
 		for (Map<?, ?> stageMap : file.getMapList("stages")) {
 			StageDraft stage = new StageDraft();
 			stage.description = stageMap.get("description") == null ? "" : String.valueOf(stageMap.get("description"));
+			if (stageMap.get("dialogue") instanceof Map<?, ?> lines) {
+				for (Map.Entry<?, ?> e : lines.entrySet()) {
+					if (e.getValue() != null) {
+						stage.dialogue.put(String.valueOf(e.getKey()), String.valueOf(e.getValue()));
+					}
+				}
+			}
+			for (Map.Entry<String, Object> e : plainMap(stageMap).entrySet()) {
+				if (!List.of("description", "objectives", "dialogue").contains(e.getKey())) {
+					stage.extra.put(e.getKey(), e.getValue());
+				}
+			}
 			if (stageMap.get("objectives") instanceof Map<?, ?> objectives) {
 				for (Map.Entry<?, ?> e : objectives.entrySet()) {
 					if (e.getValue() instanceof Map<?, ?> m) {
@@ -167,7 +183,11 @@ public class QuestDraft {
 		List<Map<String, Object>> stageMaps = new ArrayList<>();
 		for (StageDraft stage : stages) {
 			Map<String, Object> m = new LinkedHashMap<>();
+			m.putAll(stage.extra);
 			m.put("description", stage.description);
+			if (!stage.dialogue.isEmpty()) {
+				m.put("dialogue", new LinkedHashMap<>(stage.dialogue));
+			}
 			Map<String, Object> objectives = new LinkedHashMap<>();
 			for (Map.Entry<String, Entry> e : stage.objectives.entrySet()) {
 				objectives.put(e.getKey(), e.getValue().values);

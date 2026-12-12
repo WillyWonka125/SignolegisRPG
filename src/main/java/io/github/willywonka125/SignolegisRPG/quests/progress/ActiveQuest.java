@@ -16,6 +16,10 @@ public class ActiveQuest {
 	private long stageStartedAt;
 	/** Counted progress by objective id (only for the current stage). */
 	private final Map<String, Integer> progress = new HashMap<>();
+	/** Flags set by dialogue choices (kept for the whole quest). */
+	private final Map<String, String> flags = new HashMap<>();
+	/** Stage id a dialogue choice picked, used when the current stage is done; null = the normal next stage. */
+	private String pendingGoto;
 
 	/**
 	 * @param questId The quest's id.
@@ -59,11 +63,31 @@ public class ActiveQuest {
 		this.stage = stage;
 		this.stageStartedAt = stageStartedAt;
 		progress.clear();
+		pendingGoto = null;
 	}
 
 	/** Moves to the next stage and clears the old stage's progress. */
 	public void advanceStage(long now) {
 		setStage(stage + 1, now);
+	}
+
+	/** @return Flags set by dialogue choices (read-only). */
+	public Map<String, String> getFlags() {
+		return Collections.unmodifiableMap(flags);
+	}
+
+	public void setFlag(String key, String value) {
+		flags.put(key, value);
+	}
+
+	/** @return Stage id a choice picked for when this stage is done, or null. */
+	public String getPendingGoto() {
+		return pendingGoto;
+	}
+
+	/** Set after {@link #setStage} when loading (setStage clears it). */
+	public void setPendingGoto(String stageId) {
+		pendingGoto = stageId;
 	}
 
 	/** @return Saved progress for an objective of the current stage (0 if none). */

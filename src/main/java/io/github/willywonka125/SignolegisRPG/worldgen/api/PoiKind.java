@@ -15,6 +15,18 @@ public enum PoiKind {
     RUIN,
     /** Surface crypt entrance with a stairway down to a dungeon. */
     DUNGEON_ENTRANCE,
+    /** The grandest house in a town or city ("the master's chateau"). Towns and cities only. */
+    MANOR,
+    /** A capitol's great church, with twin towers. */
+    CATHEDRAL,
+    /** A capitol's palace (in place of a city's castle). */
+    PALACE,
+    BAKERY, STABLE,
+    /** Town watch: bunks, weapon racks and the watch captain. */
+    GUARDHOUSE,
+    APOTHECARY,
+    /** Waterfront fishery with a pier, in settlements by water. */
+    DOCK,
 
     // Countryside sites (see CountrysideInfo)
     ROADSIDE_INN, FARMSTEAD, FARM_FIELD, WINDMILL, COTTAGE, WIZARD_TOWER, SHRINE, LOOKOUT, STONE_CIRCLE, GRAVEYARD,

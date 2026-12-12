@@ -26,6 +26,7 @@ import io.github.willywonka125.SignolegisRPG.worldgen.api.SiteState;
 import io.github.willywonka125.SignolegisRPG.worldgen.api.VolcanoInfo;
 import io.github.willywonka125.SignolegisRPG.worldgen.api.WorldTreeInfo;
 import io.github.willywonka125.SignolegisRPG.integration.places.AnchorRef;
+import io.github.willywonka125.SignolegisRPG.integration.places.BuildingRef;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceKind;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
 import io.github.willywonka125.SignolegisRPG.integration.places.Places;
@@ -252,6 +253,16 @@ class SwgPlaces implements Places {
 		return counts;
 	}
 
+	@Override
+	public List<BuildingRef> buildingsOf(World w, long settlementId) {
+		if (!isActive(w)) {
+			return List.of();
+		}
+		return api.plannedBuildings(w, settlementId).stream()
+				.map(b -> new BuildingRef(b.kind().name().toLowerCase(Locale.ROOT), b.name(), b.feature(), b.x(), b.z()))
+				.toList();
+	}
+
 	// -- Conversions to SignolegisRPG's records ------
 
 	private static String worldName(UUID worldId) {
@@ -284,7 +295,7 @@ class SwgPlaces implements Places {
 				&& api.settlement(w, p.settlementId(), p.entrance().x(), p.entrance().z()).map(SettlementInfo::ruined).orElse(false));
 		String name = p.name().isEmpty() ? Text.pretty(p.kind().name()) : p.name();
 		return new PlaceRef(PlaceKind.BUILDING, p.id(), w.getName(), name, p.kind().name().toLowerCase(Locale.ROOT),
-				p.entrance().x(), p.entrance().z(), 0, ruined);
+				p.entrance().x(), p.entrance().z(), 0, ruined, p.feature());
 	}
 
 	PlaceRef ref(WorldTreeInfo t) {

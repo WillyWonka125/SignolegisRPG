@@ -1,0 +1,144 @@
+# Shared word lists for generated names (inn signs, shops, houses, people, quests...).
+# Read through util/Words: Words.pick("animals", seed), Words.fill("The {adjective} {animal}", seed).
+# A placeholder may name a list by its key or its singular: {animal} and {animals} both use "animals".
+# Words are lower case (Words.fill title-cases them); names of people are capitalised.
+# No duplicates within a list (WordsTest checks). Avoid bare yes/no/on/off/true/false: YAML reads them as booleans.
+
+adjectives: [
+  gilded, drunken, prancing, crooked, sleeping, golden, rusty, merry, wandering, laughing,
+  silver, jolly, weary, hungry, dancing, bold, brave, broken, burnished, cheerful,
+  clumsy, copper, crafty, cunning, curious, dappled, dozing, dreaming, dusty, eager,
+  enchanted, faithful, fat, fearless, fickle, fighting, flying, foaming, frisky, frozen,
+  gallant, gentle, giddy, grinning, grumbling, grumpy, hidden, hollow, honest, howling,
+  humble, idle, iron, jesting, jovial, kindly, leaping, limping, lonely, lucky,
+  lusty, mad, mighty, mournful, muddy, noble, old, painted, patient, plucky,
+  proud, quarrelsome, quiet, ragged, rampant, restless, roaring, rolling, rowdy, royal,
+  salty, saucy, shaggy, shining, silent, singing, sly, smiling, smoking, sober,
+  sparkling, speckled, spotted, stout, stubborn, sullen, swaggering, tattered, thirsty, tipsy,
+  travelling, trusty, tumbling, twisted, wicked, wild, winking, wise, wistful, wooden,
+  wounded, wretched, brazen, whistling, snoring, staggering, bashful, blind, bleary, blessed,
+  bonny, bristling, cackling, careless, charming, crowned, cursed, dainty, daring, dashing,
+  devilish, dutiful, errant, fabled, famished, feathered, fiery, flaming, fleet, forlorn,
+  gleaming, glittering, gnarled, greedy, grim, haunted, headless, hearty, horned, jaunty,
+  jealous, knavish, lame, lazy, learned, little, loyal, mangy, meek, melancholy,
+  mischievous, nimble, pious, plump, prickly, pompous, rambling, ravenous, reckless, regal,
+  roguish, rumbling, rustic, sacred, scruffy, shy, slumbering, snarling, sneaky, solemn,
+  spirited, sprightly, startled, stately, sturdy, surly, swift, thieving, thundering, timid,
+  toothless, trembling, unruly, valiant, wayward, wheezing, whimsical, wily, winged, withered,
+  woeful, worthy, yawning, ancient, artful, battered, bearded, blushing, booming, drowsy,
+  festive, frolicking, gaudy, hopping, knotted, sleepless,
+]
+
+animals: [
+  goose, stag, griffin, boar, pony, dragon, lion, hound, fox, bear,
+  owl, swan, ox, raven, badger, hare, rabbit, hedgehog, otter, weasel,
+  stoat, ferret, mole, rat, mouse, cat, dog, wolf, horse, mare,
+  stallion, colt, foal, donkey, mule, goat, ram, ewe, lamb, bull,
+  cow, heifer, calf, pig, sow, hog, hen, cockerel, rooster, duck,
+  drake, gander, gosling, peacock, pheasant, partridge, quail, pigeon, dove, crow,
+  rook, magpie, jackdaw, starling, sparrow, wren, robin, lark, thrush, blackbird,
+  nightingale, kingfisher, heron, crane, stork, pelican, gull, cormorant, puffin, falcon,
+  hawk, eagle, kestrel, buzzard, vulture, osprey, bat, toad, frog, newt,
+  salamander, adder, serpent, eel, pike, trout, salmon, carp, herring, whale,
+  seal, dolphin, crab, lobster, oyster, snail, beetle, bee, wasp, hornet,
+  moth, butterfly, spider, cricket, grasshopper, elk, hart, hind, doe, fawn,
+  roebuck, reindeer, bison, camel, elephant, tiger, leopard, panther, lynx, ape,
+  monkey, unicorn, phoenix, wyvern, basilisk, cockatrice, manticore, hippogriff, chimera, hydra,
+  kraken, wyrm, pegasus, sphinx, centaur, mermaid, selkie, harpy, sea serpent, firedrake,
+  yale, lamia, boarhound, wolfhound, mastiff, greyhound, lapdog, tomcat, kitten, squirrel,
+  dormouse, polecat, pine marten, wildcat, swallow, cuckoo, woodpecker, goldfinch, bullfinch, owlet,
+]
+
+objects: [
+  tankard, anchor, crown, kettle, lantern, plough, anvil, barrel, bell, boot,
+  bottle, bow, bucket, candle, cask, cauldron, chalice, cart, wheel, wagon,
+  saddle, horseshoe, hammer, axe, sword, shield, helm, spear, arrow, quiver,
+  harp, lute, fiddle, drum, horn, trumpet, flagon, goblet, jug, pitcher,
+  ladle, spoon, pot, skillet, griddle, hearth, key, chest, coffer, purse,
+  coin, sceptre, orb, ring, mitre, quill, inkwell, book, scroll, candlestick,
+  mirror, comb, needle, thimble, spindle, loom, shuttle, scythe, sickle, rake,
+  spade, pitchfork, hoe, flail, millstone, ship, oar, rudder, sail, net,
+  hook, rope, chain, cage, trap, bridge, gate, tower, castle, pipe,
+  tinderbox, hourglass, sundial, globe, star, moon, sun, comet, feather, acorn,
+  oak, thistle, rose, lily, wheatsheaf, barley, apple, pear, plum, cherry,
+  grape, loaf, pie, cheese, ham, sausage, pudding, mitten, glove, hat,
+  hood, cloak, belt, buckle, bobbin, spinning wheel, besom, ladder, stool, bench,
+  table, cradle, crutch, staff, cudgel, mace, lance, banner, pennant, dice,
+  tabor, bagpipe, whistle, bugle, cup, bowl, platter, trencher, saltcellar, harrow,
+  yoke, ploughshare, crook, lamp, torch, beacon, mill, well, fountain, compass,
+  locket, brooch, garland, wreath, haystack, beehive, bramble, holly, mistletoe, ivy,
+]
+
+colours: [
+  red, crimson, scarlet, vermilion, russet, rust, ochre, amber, gold, yellow,
+  saffron, green, moss green, sage, olive, forest green, sea green, pale green, blue, sky blue,
+  slate blue, azure, cornflower blue, faded blue, indigo, violet, purple, plum, lilac, rose,
+  white, ivory, cream, grey, slate grey, ash grey, black, charcoal, brown, chestnut,
+  umber, tawny, copper, bronze, silver, blood red, cherry red, mulberry, heather, oxblood,
+]
+
+trades: [
+  baker, cooper, tanner, chandler, blacksmith, farrier, wheelwright, carpenter, joiner, mason,
+  thatcher, weaver, fuller, dyer, tailor, cobbler, cordwainer, glover, hatter, saddler,
+  potter, brewer, vintner, miller, butcher, fishmonger, cheesemaker, grocer, apothecary, herbalist,
+  barber, physician, scribe, bookbinder, tinker, pedlar, ropemaker, fletcher, bowyer, armourer,
+  goldsmith, silversmith, locksmith, shipwright, boatman, ferryman, innkeeper, alewife, shepherd, swineherd,
+  cowherd, woodcutter, charcoal burner, falconer, huntsman, miner, quarryman, glazier, cartwright, minstrel,
+  draper, mercer, spicer, salter, roper, collier, net maker, beekeeper, gravedigger, bellfounder,
+]
+
+given_names: [
+  Aldric, Bram, Cedric, Doran, Edric, Fenwick, Godric, Hollis, Ingram, Jory,
+  Kendrick, Leofric, Merrick, Osric, Percival, Roderick, Tobin, Wystan, Alaric, Ambrose,
+  Anselm, Arnulf, Baldwin, Bartholomew, Benedict, Bertram, Cuthbert, Dunstan, Eadric, Edmund,
+  Egbert, Elric, Emeric, Everard, Florian, Fulke, Gareth, Gerard, Gilbert, Giles,
+  Gregory, Guthrie, Hamond, Harold, Hugh, Humphrey, Ivo, Jasper, Lambert, Lionel,
+  Mortimer, Neville, Odo, Oswin, Piers, Ralph, Randall, Reginald, Reynard, Robin,
+  Rufus, Simon, Stephen, Theobald, Thurstan, Tristan, Ulric, Walter, Warin, Wilfred,
+  Wolfram, Wulfric, Tobias, Wat, Hob, Jankin, Perkin, Gunnar, Halvard, Torvald,
+  Bjorn, Eamon, Fergus, Ronan, Aldous, Conrad, Denholm, Garrick, Hector, Jocelyn,
+  Agnes, Brenna, Edith, Gwen, Hilda, Isolde, Maud, Rowena, Sybil, Ysolde,
+  Adela, Aelfwyn, Alys, Amice, Avice, Beatrix, Blanche, Cecily, Clemence, Constance,
+  Elaine, Eleanor, Elspeth, Emma, Ermengarde, Estrid, Eva, Felice, Griselda, Gunnhild,
+  Helewise, Hawise, Ida, Isabeau, Joan, Juliana, Katherine, Lettice, Mabel, Margery,
+  Matilda, Mildred, Muriel, Nesta, Nicola, Odette, Petronella, Philippa, Rohese, Rosamund,
+  Sabina, Sigrid, Tamsin, Theda, Ursula, Wilmot, Winifred, Ysabel, Aveline, Briony,
+  Elowen, Morwenna, Ottilie, Annis, Bridget, Dervla, Elfrida, Gisela, Hester, Idony,
+]
+
+family_names: [
+  Ashdown, Blackwood, Thornbury, Underhill, Brightwater, Fairweather, Goodfellow, Hawthorne, Mossbridge, Oakshott,
+  Redfern, Stonebridge, Tallow, Whitlock, Wainwright, Cooper, Fletcher, Thatcher, Miller, Baker,
+  Smith, Tanner, Carter, Mason, Turner, Potter, Webb, Fuller, Dyer, Taylor,
+  Chandler, Barber, Archer, Bowyer, Hunter, Fowler, Fisher, Shepherd, Ward, Woodward,
+  Forester, Steward, Reeve, Bailey, Marshall, Parker, Page, Knight, Squire, Bishop,
+  Abbot, Prior, Chapman, Draper, Mercer, Glover, Saddler, Cartwright, Wheeler, Brewer,
+  Cook, Spicer, Salter, Hayward, Pinder, Roper, Collier, Faulkner, Lockyer, Atwood,
+  Attwater, Bywater, Hill, Brook, Ford, Marsh, Moor, Heath, Wood, Field,
+  Lane, Green, Dale, Holloway, Underwood, Westbrook, Northcott, Ashford, Elmore, Hollins,
+  Hardcastle, Ironside, Strongbow, Goodman, Lightfoot, Armstrong, Cruickshank, Hogg, Bull, Fox,
+  Crow, Swan, Drake, Wolfe, Hart, Buck, Lamb, Peacock, Sparrow, Wren,
+  Finch, Nightingale, Rook, Gosling, Hogarth, Ogden, Radcliffe, Pemberton, Ravensworth, Ashcombe,
+  Thistlewood, Merriweather, Blackthorn, Greenleaf, Mallory, Tremaine, Penrose, Trevelyan, Cheyne, Devereux,
+  Beaumont, Montague, Mortain, Aldridge, Barrow, Cobb, Dunmore, Fenwright, Gale, Harrow,
+  Kettering, Langley, Mayhew, Netherby, Oakley, Pickering, Quarrie, Rushworth, Sedgewick, Thorne,
+  Upton, Vane, Whitmore, Yardley, Bramwell, Coldwell, Dunwich, Eastwood, Fairfax, Gilmore,
+]
+
+# Inn and tavern sign names. Placeholders name a list above (singular or plural).
+# The same placeholder twice in one pattern always gets two different words.
+tavern_patterns:
+  - "The {adjective} {animal}"
+  - "The {adjective} {object}"
+  - "The {animal} and {object}"
+  - "The {animal} and {animal}"
+  - "The {object} and {object}"
+  - "The {colour} {animal}"
+  - "The {colour} {object}"
+  - "The {adjective} {animal} and {object}"
+  - "The {adjective} {trade}"
+  - "The {trade}'s {object}"
+  - "The {animal}'s {object}"
+  - "The {adjective} {colour} {animal}"
+  - "{given_name}'s {object}"
+  - "The {object} of {family_name}"

@@ -9,6 +9,7 @@ import org.bukkit.entity.Player;
 import io.github.willywonka125.SignolegisRPG.quests.ItemSpec;
 import io.github.willywonka125.SignolegisRPG.quests.Npcs;
 import io.github.willywonka125.SignolegisRPG.quests.Objective;
+import io.github.willywonka125.SignolegisRPG.quests.QuestWorth;
 
 /**
  * DELIVER: right-click a Citizens NPC while carrying items; the items are taken (counted).
@@ -73,13 +74,9 @@ public class DeliverObjective implements Objective {
 		return description != null ? description : "Deliver " + ItemSpec.describe(items) + " to " + Npcs.name(npc);
 	}
 
-	/** 1.5 + 1 per 16 items. */
+	/** 0.25 + what the items are worth (quest items count nothing: finding them already did; see QuestWorth). */
 	@Override
 	public double complexity() {
-		int total = 0;
-		for (ItemSpec item : items) {
-			total += item.getAmount();
-		}
-		return 1.5 + total / 16.0;
+		return 0.25 + QuestWorth.itemPoints(items);
 	}
 }

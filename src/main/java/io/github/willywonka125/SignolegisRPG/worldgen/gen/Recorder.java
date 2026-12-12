@@ -42,7 +42,7 @@ public final class Recorder {
     // The POI being built.
     private PoiKind kind;
     private long poiId, poiSettlement, poiDungeon, poiSite;
-    private String poiName;
+    private String poiName, poiFeature;
     private BlockPos min, max, entrance;
     private int floorY;
     private List<AnchorInfo> anchors;
@@ -70,7 +70,14 @@ public final class Recorder {
 
     public void begin(PoiKind k, long settlement, long dungeon, String name, BlockPos min, BlockPos max,
                       BlockPos entrance, int floorY) {
+        begin(k, settlement, dungeon, name, "", min, max, entrance, floorY);
+    }
+
+    /** @param feature what makes the building recognisable ("red door"); also the entrance anchor's hint */
+    public void begin(PoiKind k, long settlement, long dungeon, String name, String feature, BlockPos min, BlockPos max,
+                      BlockPos entrance, int floorY) {
         this.kind = k;
+        this.poiFeature = feature == null ? "" : feature;
         this.poiId = Hash.of(seed, cx, cz, 0x9017L + seq++);
         this.poiSettlement = settlement;
         this.poiDungeon = dungeon;
@@ -82,7 +89,7 @@ public final class Recorder {
         this.floorY = floorY;
         this.anchors = new ArrayList<>();
         this.chests = new ArrayList<>(2);
-        anchor(AnchorRole.ENTRANCE, entrance.x(), entrance.y(), entrance.z(), "");
+        anchor(AnchorRole.ENTRANCE, entrance.x(), entrance.y(), entrance.z(), poiFeature);
     }
 
     public void anchor(AnchorRole role, int x, int y, int z, String hint) {
@@ -96,7 +103,7 @@ public final class Recorder {
 
     public void end() {
         if (kind == null) return;
-        pois.add(new PoiInfo(poiId, kind, worldId, poiSettlement, poiDungeon, poiSite, poiName, min, max, entrance, floorY,
+        pois.add(new PoiInfo(poiId, kind, worldId, poiSettlement, poiDungeon, poiSite, poiName, poiFeature, min, max, entrance, floorY,
                 List.copyOf(anchors), List.copyOf(chests)));
         kind = null;
         anchors = null;

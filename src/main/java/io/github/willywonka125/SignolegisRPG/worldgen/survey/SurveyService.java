@@ -1,5 +1,6 @@
 package io.github.willywonka125.SignolegisRPG.worldgen.survey;
 
+import io.github.willywonka125.SignolegisRPG.worldgen.ChunkLoader;
 import io.github.willywonka125.SignolegisRPG.worldgen.WorldGen;
 import io.github.willywonka125.SignolegisRPG.worldgen.api.DungeonInfo;
 import io.github.willywonka125.SignolegisRPG.worldgen.api.SettlementInfo;
@@ -29,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.IntConsumer;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
@@ -275,7 +277,11 @@ public final class SurveyService implements Listener, Runnable, ChunkPopulation.
         return null;
     }
 
-    /** Survey a settlement immediately (blocks the main thread briefly). */
+    /**
+     * Survey a settlement immediately. Blocks the main thread while up to 25 chunks generate, so
+     * only {@link io.github.willywonka125.SignolegisRPG.worldgen.Benchmark} uses it; everything
+     * else uses {@link #surveyAsync}.
+     */
     public int surveyNow(World w, Settlement s) {
         HeightStore store = plugin.store(w);
         int h = store.height(s.id());
@@ -290,15 +296,70 @@ public final class SurveyService implements Listener, Runnable, ChunkPopulation.
         return store.height(s.id());
     }
 
+    /**
+     * Survey a settlement without blocking: its sample chunks load through {@link ChunkLoader}
+     * (generated off the main thread), and {@code done} gets the base height, or
+     * {@link HeightStore#CANCELLED}. If a chunk doesn't load in time, {@code done} gets
+     * {@link HeightStore#UNKNOWN} and nothing is stored. {@code done} runs on the main thread.
+     */
+    public void surveyAsync(World w, Settlement s, IntConsumer done) {
+        HeightStore store = plugin.store(w);
+        int h = store.height(s.id());
+        if (h != HeightStore.UNKNOWN) {
+            done.accept(h);
+            return;
+        }
+        Survey sv = new Survey(w, s, new Req(w.getUID(), s.regionX(), s.regionZ()));
+        int[] left = {sv.points.size()};
+        boolean[] timedOut = {false};
+        Runnable complete = () -> {
+            if (timedOut[0]) {
+                done.accept(HeightStore.UNKNOWN);
+                return;
+            }
+            // A background survey or another command may have finished this one meanwhile.
+            if (store.height(s.id()) == HeightStore.UNKNOWN) {
+                finish(sv);
+                if (current != null && current.s.id() == s.id()) {
+                    current.release();
+                    current = null;
+                }
+            }
+            done.accept(store.height(s.id()));
+        };
+        if (left[0] == 0) {
+            complete.run();
+            return;
+        }
+        for (int i = 0; i < sv.points.size(); i++) {
+            int idx = i;
+            int[] p = sv.points.get(i);
+            ChunkLoader.load(plugin.owner(), w, p[0], p[1], ok -> {
+                // Sample right away: the chunk may unload again before the others arrive.
+                if (ok) {
+                    long t0 = io.github.willywonka125.SignolegisRPG.worldgen.Metrics.start();
+                    sv.sample(idx);
+                    io.github.willywonka125.SignolegisRPG.worldgen.Metrics.stop(io.github.willywonka125.SignolegisRPG.worldgen.Metrics.Phase.SURVEY, t0);
+                } else {
+                    timedOut[0] = true;
+                }
+                if (--left[0] == 0) complete.run();
+            });
+        }
+    }
+
     private void finish(Survey sv) {
         GenConfig cfg = plugin.genConfig();
         int n = sv.samples.size();
         List<Integer> land = new ArrayList<>(n);
         int water = 0;
         int[] grid = new int[n * 3];
+        int[] wet = new int[n * 2];
         int gi = 0;
         for (int[] smp : sv.samples) {
             if (smp[3] != Terrain.NONE) {
+                wet[water * 2] = smp[0];
+                wet[water * 2 + 1] = smp[1];
                 water++;
             } else {
                 land.add(smp[2]);
@@ -310,7 +371,8 @@ public final class SurveyService implements Listener, Runnable, ChunkPopulation.
         Collections.sort(land);
         int result;
         String why;
-        if (n == 0 || water > n * cfg.surveyMaxWater || land.size() < 3) {
+        double maxWater = sv.s.type().name().equals("capitol") ? Math.max(cfg.surveyMaxWater, cfg.capitolMaxWater) : cfg.surveyMaxWater;
+        if (n == 0 || water > n * maxWater || land.size() < 3) {
             result = HeightStore.CANCELLED;
             why = "mostly water (" + water + "/" + n + " samples)";
         } else {
@@ -327,6 +389,7 @@ public final class SurveyService implements Listener, Runnable, ChunkPopulation.
         }
         HeightStore store = plugin.store(sv.world);
         store.setGrid(sv.s.id(), java.util.Arrays.copyOf(grid, gi));
+        if (water > 0) store.setWater(sv.s.id(), java.util.Arrays.copyOf(wet, water * 2));
         try {
             int by = result == HeightStore.CANCELLED ? cfg.seaLevel : result;
             store.setClimate(sv.s.id(), io.github.willywonka125.SignolegisRPG.worldgen.gen.Palette.climateOf(

@@ -48,9 +48,9 @@ public class WaitObjective implements Objective {
 		return description;
 	}
 
-	/** 0.5 + 1 per 5 minutes. */
+	/** 0.25 + 1 per 30 minutes, at most 1.5: waiting isn't much work. */
 	@Override
 	public double complexity() {
-		return 0.5 + seconds / 300.0;
+		return Math.min(1.5, 0.25 + seconds / 1800.0);
 	}
 }

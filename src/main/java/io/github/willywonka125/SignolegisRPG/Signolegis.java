@@ -108,6 +108,7 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private KillEncounters killEncounters = null;
 	private io.github.willywonka125.SignolegisRPG.combat.PlayerStats playerStats = null;
 	private io.github.willywonka125.SignolegisRPG.combat.MobLevels mobLevels = null;
+	private io.github.willywonka125.SignolegisRPG.combat.MobEffects mobEffects = null;
 	private io.github.willywonka125.SignolegisRPG.combat.CombatListener combatListener = null;
 	private FindSpots findSpots = null;
 	private Gear gear = null;
@@ -210,6 +211,7 @@ public void onEnable() {
 		//Register Commands
 		getCommand("quests").setExecutor(q);
 		getCommand("quests").setTabCompleter(q);
+		getCommand("level").setExecutor(new io.github.willywonka125.SignolegisRPG.progression.LevelInfoCommand(this));
 		getCommand("stats").setExecutor(new io.github.willywonka125.SignolegisRPG.combat.StatsCommand(this, playerStats));
 		getCommand("signo").setTabCompleter(this);
 		getLogger().info("SignolegisRPG is starting");
@@ -229,6 +231,8 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(mobGuards, this);
 		getServer().getPluginManager().registerEvents(bossFights, this);
 		getServer().getPluginManager().registerEvents(mobLevels, this);
+		mobEffects = new io.github.willywonka125.SignolegisRPG.combat.MobEffects(this, mobLevels);
+		getServer().getPluginManager().registerEvents(mobEffects, this);
 		getServer().getPluginManager().registerEvents(combatListener, this);
 		getServer().getPluginManager().registerEvents(new io.github.willywonka125.SignolegisRPG.combat.GearListener(this), this);
 		getServer().getPluginManager().registerEvents(killEncounters, this);
@@ -251,6 +255,8 @@ public void onEnable() {
 	   levels.start();
 	   bossFights.start();
 	   playerStats.start();
+	   mobEffects.start();
+	   mobLevels.start();
 	   killEncounters.start();
 	   findSpots.start();
 	   generatedQuests.start();
@@ -274,6 +280,8 @@ public void onEnable() {
 	   ch.saveOpenInventories();
 	   if (bossFights != null) bossFights.stop(); // bosses and minions vanish
 	   if (killEncounters != null) killEncounters.stop(); // so do KILL encounter mobs
+	   if (mobEffects != null) mobEffects.stop();
+	   if (mobLevels != null) mobLevels.stop();
 	   if (qm != null) qm.shutdown();
 	   if (questMarkers != null) questMarkers.removeAll();
 	   if (questEditor != null) questEditor.saveDrafts(); // unsaved editor drafts survive the restart

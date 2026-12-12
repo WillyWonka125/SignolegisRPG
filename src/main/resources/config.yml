@@ -21,8 +21,11 @@ quests:
   # Generated quests: made from the templates in quests/templates for NPCs with a pool
   # (/sg npcquest pool <name>). See quests/templates/README.txt.
   generated:
-    # How many quests each giver offers at once. Everyone sees the same offers.
-    offers_per_giver: 3
+    # How many quests each giver offers at once, by job (its pool); others use default.
+    # Everyone sees the same offers.
+    offers:
+      default: 1
+      wizard: 3
     # Most generated quests one player can be doing at once.
     max_active: 5
     # Offers are replaced every day at this hour (server time, 0-23), or on startup if that
@@ -60,14 +63,16 @@ swg:
       village: 1
       town: 3
       city: 5
+      capitol: 8
       site: 1
     # For settlement types not listed above.
     default_max: 1
     # Jobs (swg's NPC spot hints) that never become givers.
-    excluded_jobs: [bandit, prisoner, gate guard, lord]
+    excluded_jobs: [bandit, prisoner, gate guard, lord, monarch]
     # Jobs listed first are picked first; different jobs come before repeats.
     job_order: [innkeeper, priest, blacksmith, merchant, librarian, steward, guard, watchman, wizard,
-      farmer, miller, herder, woodcutter, miner, gravedigger]
+      farmer, miller, herder, woodcutter, miner, gravedigger, baker, apothecary, watch captain, bishop,
+      chancellor, master, stablehand, fisherman, servant]
     # A settlement with no NPC spots gets one giver with this job at its plaza.
     fallback_job: elder
     # Villager profession for each job (minecraft names: armorer, butcher, cartographer, cleric,
@@ -90,6 +95,13 @@ swg:
       miner: toolsmith
       gravedigger: mason
       elder: nitwit
+      baker: butcher
+      apothecary: cleric
+      watch captain: weaponsmith
+      bishop: cleric
+      chancellor: librarian
+      stablehand: leatherworker
+      fisherman: fisherman
     # First names for givers ("Mara the Innkeeper").
     names: [Aldric, Mara, Edwin, Isolde, Garrick, Wren, Tobias, Elspeth, Bram, Rowena, Osric, Maud,
       Cedric, Hilda, Fenwick, Agnes, Leofric, Brenna, Godwin, Ysolde, Corin, Ethel, Hamund, Tamsin,
@@ -126,9 +138,13 @@ progression:
   story_boosts: []
   # Show "Level 12 (45%) | Zone 2" at the top of the quest sidebar (players hide it with /quests hud).
   sidebar: true
-  # Quest XP rewards: xp = base x quest level ^ exponent x points. Not tied to the player's level.
-  # { type: XP, size: standard } uses the size's points; size: auto uses the quest's complexity
-  # (a boss is 8 points, entering a place 2, each 400 blocks of travel 1, talking 0.5...).
+  # Quest XP rewards: xp = base x level ^ exponent x points.
+  # { type: XP, size: standard } uses the size's points; size: auto uses the quest's complexity.
+  # Fighting is worth most, errands little, and harder versions more: a husk boss ~8, an ender dragon ~25,
+  # ten zombies ~3.5, ten diamonds delivered ~6.5, ten stone ~0.5, finding a hidden item 2, entering a place 1,
+  # each 400 blocks of travel 1, waiting 0.25-1.5, talking 0.25.
+  # Players get XP at the quest's level or their own, whichever is lower, and at most one of their levels'
+  # worth (size: story excepted), so a low-level player in a high zone gets rewards for their level.
   quest_xp:
     base: 15
     exponent: 1.3
@@ -148,6 +164,32 @@ quest_mobs:
   max_total: 80
   # Seconds the holder may stay away (more than radius + 16 blocks from the spot) before the mobs leave.
   leave_timeout: 30
+
+# GEAR quest rewards. What the item is suits the quest giver's job (a farmer hands out hoes, a guard swords).
+# Quests with a BOSS always give it, and it's always good (enchanted, grand name). Other quests roll for it:
+gear_rewards:
+  # Chance a quest without a boss gives its gear at all.
+  chance: 0.35
+  # If it does: chance it's good rather than plain (plain = at most one weak enchantment, modest name).
+  # By giver job; quests from other givers (and hand-written ones) use default.
+  good_chance:
+    default: 0.05
+    farmer: 0.02
+    miller: 0.02
+    herder: 0.03
+    innkeeper: 0.03
+    elder: 0.03
+    librarian: 0.04
+    steward: 0.05
+    gravedigger: 0.05
+    priest: 0.05
+    woodcutter: 0.05
+    miner: 0.08
+    merchant: 0.10
+    watchman: 0.12
+    guard: 0.15
+    wizard: 0.15
+    blacksmith: 0.25
 
 # Quest bosses (BOSS objectives). A boss is a levelled mob (quest level + 3, see combat.mobs) x the objective's
 # health and damage; its minions are at the quest's level.
@@ -183,7 +225,13 @@ combat:
     diamond: 60
   # Damage from fire, falls, lava etc. is scaled by your max health / 20, so it stays as dangerous.
   scale_environment: true
+  # Show the damage you deal (and the target's health) in the action bar.
+  damage_popup: true
   mobs:
+    # A health bar after the mob's name: [5] Zombie ▮▮▮▮▮▮▮▮▮▮
+    health_bar: true
+    # Particles on mobs with a modifier (each has its own look), and a burst when a levelled mob dies.
+    particles: true
     # Mob stats: health and damage x (1 + growth x (level - 1)); defense = defense_per_level x level.
     health_growth: 0.12
     damage_growth: 0.10

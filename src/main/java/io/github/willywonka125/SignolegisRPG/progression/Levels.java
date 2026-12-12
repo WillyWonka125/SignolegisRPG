@@ -63,6 +63,11 @@ public class Levels implements Listener {
 		return Math.min(1.0, (double) getXp(player) / progression.xpToNext(getLevel(player)));
 	}
 
+	/** @return XP still needed to reach the next level. */
+	public long xpToNextLevel(Player player) {
+		return Math.max(0, progression.xpToNext(getLevel(player)) - getXp(player));
+	}
+
 	/** @return The multiplier the player's XP gains get right now (a story boost, else 1). */
 	public double getMultiplier(Player player) {
 		PlayerQuestData d = data(player);
@@ -166,6 +171,7 @@ public class Levels implements Listener {
 	@EventHandler
 	public void onQuit(PlayerQuitEvent e) {
 		lastZone.remove(e.getPlayer().getUniqueId());
+		lastDistance.remove(e.getPlayer().getUniqueId());
 	}
 
 	/** Redraws the sidebar when a player crosses into another zone, and tells them. */
@@ -177,11 +183,47 @@ public class Levels implements Listener {
 				Chat.send(player, ChatColor.AQUA + "You entered " + zone.label() + ChatColor.GRAY
 						+ " (quests around level " + zone.questLevel() + ").");
 				si.getQuestManager().getHud().update(player);
+				lastDistance.put(player.getUniqueId(), si.getQuestManager().getHud().distanceLine(player));
+				continue;
+			}
+			// The sidebar's distance line ("Zone 3 in 1.2k blocks") changed: redraw.
+			String distance = si.getQuestManager().getHud().distanceLine(player);
+			String was = lastDistance.put(player.getUniqueId(), distance);
+			if (was != null && !was.equals(distance)) {
+				si.getQuestManager().getHud().update(player);
 			}
 		}
 	}
 
+	private final java.util.Map<java.util.UUID, String> lastDistance = new java.util.HashMap<>();
+
+	/** @return XP for players, short: 950, 1.2k, 20k, 1.5M. */
 	public static String format(long n) {
+		long a = Math.abs(n);
+		String sign = n < 0 ? "-" : "";
+		if (a < 1_000) {
+			return String.valueOf(n);
+		}
+		if (a < 999_500) {
+			return sign + shortNumber(a / 1_000.0) + "k";
+		}
+		if (a < 999_500_000) {
+			return sign + shortNumber(a / 1_000_000.0) + "M";
+		}
+		return sign + shortNumber(a / 1_000_000_000.0) + "B";
+	}
+
+	/** 1.23 → "1.2", 12.3 → "12", 9.96 → "10"; under 10 one decimal (dropped if .0), else none. */
+	private static String shortNumber(double d) {
+		if (d >= 9.95) {
+			return String.valueOf(Math.round(d));
+		}
+		double r = Math.round(d * 10) / 10.0;
+		return r == Math.rint(r) ? String.valueOf((long) r) : String.valueOf(r);
+	}
+
+	/** @return A number in full with separators (distances etc.): 12,345. */
+	public static String formatFull(long n) {
 		return NumberFormat.getIntegerInstance().format(n);
 	}
 

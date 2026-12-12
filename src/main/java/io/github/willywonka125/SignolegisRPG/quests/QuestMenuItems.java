@@ -67,10 +67,16 @@ public final class QuestMenuItems {
 
 	/** Adds "Rewards:" and one line per listed reward (rewards without a description are hidden). */
 	public static void addRewards(List<String> lore, Quest quest) {
+		addRewards(lore, quest, null);
+	}
+
+	/** Same, as this player would get them (XP and gear follow their level); player null = as written. */
+	public static void addRewards(List<String> lore, Quest quest, org.bukkit.entity.Player player) {
 		List<String> lines = new ArrayList<>();
 		for (Reward reward : quest.getRewards()) {
-			if (reward.getDescription() != null) {
-				lines.add(ChatColor.GREEN + " + " + Text.strip(reward.getDescription()));
+			String text = player != null ? reward.getDescription(player) : reward.getDescription();
+			if (text != null) {
+				lines.add(ChatColor.GREEN + " + " + Text.strip(text));
 			}
 		}
 		if (!lines.isEmpty()) {

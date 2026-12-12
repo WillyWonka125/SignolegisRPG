@@ -82,6 +82,20 @@ settlement-types:
     ruined: true
     integrity: 0.5
 
+# Capitols: one in each direction (north, east, south, west) in every zone ring except the first
+# and the last (zones come from progression.zones in config.yml), about halfway through the ring.
+# A capitol is a walled city half again as big, with a palace, a cathedral, manors, eight
+# gatehouses and a dock if it's by water. Find them with /swg find capitol.
+# Layout settings: keep them fixed in a world you're keeping.
+capitol:
+  enabled: true
+  # Radius in chunks; at most (region-size-chunks - 2 * edge-margin-chunks) / 2 - 2 (15 by default).
+  min-radius: 14
+  max-radius: 15
+  building-chance: 0.97
+  # Capitols on a coast or lake shore may cover more water than other settlements before being skipped.
+  max-water-fraction: 0.55
+
 # Level ground for settlements. When a player gets near an unsurveyed settlement, the server samples
 # real terrain heights across it (a chunk or two per tick) and picks one base height. Every chunk
 # of the settlement is then levelled to it: hills cut, dips/brooks filled, shallow caves sealed,

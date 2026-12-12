@@ -12,12 +12,35 @@
 #   stages                 Done in order. A stage is complete when all of its objectives are.
 #     objectives           Keyed by an id (unique within the quest); progress is saved by this id,
 #                          so objectives can be reordered or added without breaking saved progress.
-#   rewards                Given when the last stage is complete.
+#     id                   Optional stage id, for goto / next (a-z, 0-9, _).
+#     next                 Optional: the stage id to go to when this stage is done (instead of the next one).
+#     end: true            Optional: the quest completes when this stage is done.
+#     dialogue             Optional lines said by the quest giver: start (the stage begins),
+#                          in_progress (talking to the giver during it), complete (the stage is done).
+#   rewards                Given when the quest completes. Any reward can have if: (see Dialogue below).
 #   dialogue               Optional NPC lines: offer, accept, in_progress, complete, after
 #                          (after = talking to the NPC once the quest can't be done again).
 #
 # Generated quests (daily offers from NPCs with a pool) are made from templates in
 # quests/templates; see the README.txt there. Ids starting with g_ are kept for them.
+#
+# Dialogue and choices: a TALK or DELIVER objective can have a conversation. Right-clicking the NPC
+# starts it; the player clicks [Next] in chat (or right-clicks again) for each line. The objective counts
+# when the conversation ends (DELIVER takes the items then). Walking away starts it over next time.
+#   conversation:
+#     - "A plain line, said by the objective's NPC. {player} = the player's name."
+#     - { speaker: player, text: "Said by the player." }     # speaker: player, an NPC id, or any name
+#     - { text: "Only said if a flag is set.", if: met_before }
+#     - text: "The last line can end in choices:"
+#       choices:
+#         - { text: "What the player says", reply: "The NPC's answer", set: path=fight, goto: duel }
+#         - { text: "Another option", set: [path=pay, polite] }
+#         - { text: "Walk away", fail: "You left without it." }   # ends the quest (not completed)
+#         - { text: "Only offered sometimes", if: "path!=pay" }
+#   set: flags kept for the rest of the quest (name=value; a bare name = true).
+#   goto: the stage to go to when this stage is done (other objectives still have to be finished).
+#   if: on lines, choices and rewards: name=value, name!=value, name (is set), "!name" (isn't set);
+#       commas = all must pass. See "bakers_debt" below.
 #
 # Quests complete on their own when the last stage is done (no need to return to the NPC,
 # unless the last stage has a TALK/DELIVER objective).
@@ -50,6 +73,9 @@
 #   COMMAND   { type: COMMAND, command: "say {player} did it", description: "..." }
 #             run from the console; only listed in menus if it has a description
 #   MONEY     { type: MONEY, amount: 100 }    (needs Vault + an economy plugin)
+#   GEAR      { type: GEAR, slot: tool, job: farmer, name: "&6Grandad's Hoe" }   slot: weapon, armor, tool, any.
+#                                             job and name optional. With a BOSS in the quest it's always given and
+#                                             always good; otherwise a roll decides (config.yml gear_rewards).
 # Prerequisite (condition) types:
 #   QUEST_COMPLETED { type: QUEST_COMPLETED, quest: <quest id>, times: 3 }   times optional (default 1)
 #   PERMISSION      { type: PERMISSION, permission: "...", description: "..." }
@@ -143,3 +169,66 @@ quests:
       in_progress: "Anything at the mill?"
       complete: "Bandits, you say? Thank you for finding out."
       after: "The mill turns again, thanks to you."
+
+  bakers_debt:
+    name: "The Baker's Debt"
+    description: "The baker is owed money by a stranger. Help settle it, one way or another."
+    prerequisites:
+      - { type: QUEST_COMPLETED, quest: meet_the_baker }
+    stages:
+      - id: ask
+        description: "Ask the baker about the debt"
+        dialogue:
+          start: "Come and see me, I'll explain."
+        objectives:
+          hear_out:
+            type: TALK
+            npc: 12
+            description: "Hear the baker out"
+            conversation:
+              - "A traveller ate a week of bread on credit, then vanished into the woods."
+              - { speaker: player, text: "How much does he owe you?" }
+              - "Five emeralds. I can't let it go, but I won't ask you to hurt anyone."
+              - text: "What will you do?"
+                choices:
+                  - { text: "I'll find him and make him pay.", reply: "Careful. He travels with the dead, they say.", set: path=fight, goto: hunt }
+                  - { text: "I'll cover it myself.", reply: "You'd do that? Bless you.", set: path=pay, goto: pay }
+                  - { text: "Not my problem.", fail: "The baker sighs and turns back to the ovens." }
+      - id: hunt
+        description: "Track down the traveller"
+        dialogue:
+          start: "He went east. Look for trouble."
+          in_progress: "Any sign of him?"
+        objectives:
+          clear_path: { type: KILL, entity: ZOMBIE, amount: 8, description: "Clear the zombies on his trail" }
+        next: report
+      - id: pay
+        description: "Bring the baker five emeralds"
+        dialogue:
+          in_progress: "Five emeralds, whenever you have them."
+        objectives:
+          pay_debt:
+            type: DELIVER
+            npc: 12
+            items: [ { material: EMERALD, amount: 5 } ]
+            conversation:
+              - "Is that... all five? You're too kind."
+              - "I won't forget this."
+        end: true
+      - id: report
+        description: "Tell the baker what you found"
+        objectives:
+          report:
+            type: TALK
+            npc: 12
+            conversation:
+              - { speaker: player, text: "He's gone. The zombies got him before I did." }
+              - "Gone? Well. I suppose the woods collected for me."
+    rewards:
+      - { type: XP, size: standard }
+      - { type: ITEMS, if: path=pay, items: [ { material: CAKE, amount: 1, name: "&6Thank-You Cake" } ] }
+      - { type: ITEMS, if: path=fight, items: [ { material: IRON_SWORD, amount: 1 } ] }
+    dialogue:
+      offer: "Have you got a minute? Someone owes me, and I don't know what to do."
+      accept: "Thank you. Let me tell you about it."
+      complete: "That's settled, then. Thank you."

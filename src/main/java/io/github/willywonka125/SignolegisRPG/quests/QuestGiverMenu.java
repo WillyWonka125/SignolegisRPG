@@ -68,7 +68,7 @@ public class QuestGiverMenu implements Menu {
 				lore.add(ChatColor.AQUA + "In progress");
 			} else if (reason == null) {
 				icon = Material.BOOK;
-				QuestMenuItems.addRewards(lore, quest);
+				QuestMenuItems.addRewards(lore, quest, player);
 				lore.add("");
 				lore.add(ChatColor.GREEN + "Click to talk about this quest");
 			} else if (qm.isFinishedForGood(player, quest)) {
@@ -77,7 +77,7 @@ public class QuestGiverMenu implements Menu {
 				lore.add(ChatColor.DARK_GREEN + "Completed");
 			} else {
 				icon = Material.BARRIER;
-				QuestMenuItems.addRewards(lore, quest);
+				QuestMenuItems.addRewards(lore, quest, player);
 				lore.add("");
 				lore.add(ChatColor.RED + reason);
 			}

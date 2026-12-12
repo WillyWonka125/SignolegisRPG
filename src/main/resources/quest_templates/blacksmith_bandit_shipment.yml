@@ -18,11 +18,19 @@ stages:
     objectives:
       find: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
   - description: "Cut down the bandits"
+    dialogue:
+      start: "That's their camp. Six of them, if I counted right."
     objectives:
       bandits: { type: KILL, entity: PILLAGER, amount: 6 }
   - description: "Tell the smith the iron is safe"
     objectives:
-      report: { type: TALK, npc: "{giver.npc}" }
+      report:
+        type: TALK
+        npc: "{giver.npc}"
+        conversation:
+          - "You're back! And in one piece. The bandits?"
+          - { speaker: player, text: "Gone. Your iron is still at {place.name}." }
+          - "I'll send the cart for it at first light."
 rewards:
   - { type: XP, size: long }
   - { type: MONEY, amount: "{reward.money}" }

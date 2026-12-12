@@ -64,11 +64,42 @@ public class QuestHud {
 		return si.getConfig().getBoolean("progression.sidebar", true);
 	}
 
-	/** @return e.g. "Level 12 (45%) | Zone 2" for the top of the sidebar. */
-	private String levelLine(Player player) {
-		int percent = (int) Math.floor(si.getLevels().getFraction(player) * 100);
-		return ChatColor.GREEN + "Level " + si.getLevels().getLevel(player) + ChatColor.GRAY + " (" + percent + "%)"
-				+ ChatColor.DARK_GRAY + " | " + ChatColor.AQUA + "Zone " + si.getProgression().zoneAt(player.getLocation()).number();
+	/** @return "Level 12 | Zone 2", XP to the next level, an XP bar, and the distance to the next zone, for the top of the sidebar. */
+	private List<String> levelLines(Player player) {
+		return List.of(ChatColor.GREEN + "Level " + si.getLevels().getLevel(player)
+				+ ChatColor.DARK_GRAY + " | " + ChatColor.AQUA + "Zone " + si.getProgression().zoneAt(player.getLocation()).number(),
+				ChatColor.WHITE + shortNumber(si.getLevels().xpToNextLevel(player)) + ChatColor.GRAY + " XP to next level",
+				xpBar(si.getLevels().getFraction(player)), distanceLine(player));
+	}
+
+	/** @return "Zone 3 in 1.2k blocks" (to the next zone's edge), or "52k blocks from 0,0" past the last zone. */
+	public String distanceLine(Player player) {
+		double d = Math.hypot(player.getLocation().getX(), player.getLocation().getZ());
+		for (io.github.willywonka125.SignolegisRPG.progression.Progression.Zone z : si.getProgression().zones()) {
+			if (z.from() > d) {
+				return ChatColor.GRAY + "Zone " + z.number() + " in " + ChatColor.WHITE + shortNumber(z.from() - d) + ChatColor.GRAY + " blocks";
+			}
+		}
+		return ChatColor.WHITE + shortNumber(d) + ChatColor.GRAY + " blocks from 0,0";
+	}
+
+	/** @return 950 (nearest 10), 1.2k, 52k, 1.3M. */
+	public static String shortNumber(double n) {
+		long v = Math.round(n);
+		if (v < 1000) {
+			return String.valueOf(Math.round(v / 10.0) * 10); // to the nearest 10, so it doesn't redraw every block
+		}
+		if (v < 1_000_000) {
+			return v < 10_000 ? String.format(java.util.Locale.ROOT, "%.1fk", v / 1000.0).replace(".0k", "k") : (v / 1000) + "k";
+		}
+		return String.format(java.util.Locale.ROOT, "%.1fM", v / 1_000_000.0).replace(".0M", "M");
+	}
+
+	/** @return A 20-segment XP bar, e.g. green ▮▮▮▮ then gray ▮▮▮... */
+	public static String xpBar(double fraction) {
+		int segments = 20;
+		int filled = (int) Math.floor(Math.max(0, Math.min(1, fraction)) * segments);
+		return ChatColor.GREEN + "▮".repeat(filled) + ChatColor.DARK_GRAY + "▮".repeat(segments - filled);
 	}
 
 	/**
@@ -106,7 +137,7 @@ public class QuestHud {
 			removeBar(player);
 			// No quest: the sidebar still shows the player's level, if that's on.
 			if (data.isHudEnabled() && scoreboardEnabled() && levelLineEnabled()) {
-				showSidebar(player, ChatColor.GOLD + "" + ChatColor.BOLD + "Signolegis", List.of(levelLine(player)));
+				showSidebar(player, ChatColor.GOLD + "" + ChatColor.BOLD + "Signolegis", levelLines(player));
 			} else {
 				removeSidebar(player);
 			}
@@ -145,7 +176,7 @@ public class QuestHud {
 		if (scoreboardEnabled()) {
 			List<String> lines = new ArrayList<>();
 			if (levelLineEnabled()) {
-				lines.add(levelLine(player));
+				lines.addAll(levelLines(player));
 				lines.add(" ");
 			}
 			lines.add(ChatColor.YELLOW + "Stage " + (aq.getStage() + 1) + "/" + quest.getStages().size());

@@ -21,9 +21,17 @@ public final class VolcanoPlanner {
     private final GenConfig cfg;
     private final Map<Long, Optional<Volcano>> cache = new ConcurrentHashMap<>();
 
+    /** Regions a volcano may not take (capitols). */
+    private final java.util.function.BiPredicate<Integer, Integer> reserved;
+
     public VolcanoPlanner(long worldSeed, GenConfig cfg) {
+        this(worldSeed, cfg, (rx, rz) -> false);
+    }
+
+    public VolcanoPlanner(long worldSeed, GenConfig cfg, java.util.function.BiPredicate<Integer, Integer> reserved) {
         this.seed = Hash.mix(worldSeed ^ 0x701CA40L ^ cfg.layoutSalt * 0x9E3779B97F4A7C15L);
         this.cfg = cfg;
+        this.reserved = reserved;
     }
 
     private static long key(int a, int b) {
@@ -128,6 +136,7 @@ public final class VolcanoPlanner {
         SplittableRandom r = new SplittableRandom(Hash.of(h, 2));
         int S = cfg.volcanoSpacing;
         int rx = vx * S + r.nextInt(S), rz = vz * S + r.nextInt(S);
+        if (reserved.test(rx, rz)) return null;
 
         int radius = range(r, cfg.volcanoMinRadius, cfg.volcanoMaxRadius);
         int height = range(r, cfg.volcanoMinHeight, cfg.volcanoMaxHeight);

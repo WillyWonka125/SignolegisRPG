@@ -79,6 +79,6 @@ public class LocationObjective implements Objective {
 
 	@Override
 	public double complexity() {
-		return 1.5;
+		return 0.75;
 	}
 }

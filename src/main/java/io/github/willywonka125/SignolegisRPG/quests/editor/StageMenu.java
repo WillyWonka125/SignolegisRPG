@@ -9,6 +9,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
+import io.github.willywonka125.SignolegisRPG.quests.Stage;
 import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.EntryKind;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
@@ -19,6 +20,13 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 class StageMenu extends EditorMenu {
 
 	private static final int DESCRIPTION_SLOT = 4;
+	/** Stage lines (start, in_progress, complete) in slots 6-8. */
+	private static final int FIRST_LINE_SLOT = 6;
+	private static final String[] LINE_EXPLANATIONS = {
+			"Said by the quest giver when this stage starts.",
+			"Said when the giver is talked to during this stage.",
+			"Said when this stage is done."
+	};
 	private static final int FIRST_OBJECTIVE_SLOT = 9;
 	private static final int PER_PAGE = 36;
 
@@ -55,6 +63,28 @@ class StageMenu extends EditorMenu {
 		descLore.add(ChatColor.DARK_GRAY + "Shown to players while they're on this stage.");
 		descLore.add(ChatColor.DARK_GRAY + "Click to change");
 		button(DESCRIPTION_SLOT, Material.PAPER, ChatColor.YELLOW + "Stage description", descLore);
+
+		for (int i = 0; i < Stage.DIALOGUE_KEYS.length; i++) {
+			String line = stage.dialogue.get(Stage.DIALOGUE_KEYS[i]);
+			List<String> lore = new ArrayList<>();
+			lore.add(ChatColor.GRAY + LINE_EXPLANATIONS[i]);
+			lore.add("");
+			if (line == null) {
+				lore.add(ChatColor.DARK_GRAY + "(not set)");
+			} else {
+				lore.addAll(wrapped(Text.color(line)));
+			}
+			lore.add("");
+			lore.add(ChatColor.DARK_GRAY + "Click to change");
+			if (line != null) {
+				lore.add(ChatColor.DARK_GRAY + "Shift + right-click to clear");
+			}
+			if (i == 0) {
+				lore.add(ChatColor.DARK_GRAY + "Conversations and choices: in the quest file");
+			}
+			button(FIRST_LINE_SLOT + i, line == null ? Material.BOOK : Material.WRITABLE_BOOK,
+					ChatColor.YELLOW + "Line: " + Text.pretty(Stage.DIALOGUE_KEYS[i]), lore);
+		}
 
 		ids.addAll(stage.objectives.keySet());
 		for (int n = 0; n < PER_PAGE && page * PER_PAGE + n < ids.size(); n++) {
@@ -100,6 +130,21 @@ class StageMenu extends EditorMenu {
 				stage.description = text;
 				return null;
 			}, reopen());
+			return;
+		}
+		int lineIndex = slot - FIRST_LINE_SLOT;
+		if (lineIndex >= 0 && lineIndex < Stage.DIALOGUE_KEYS.length) {
+			String key = Stage.DIALOGUE_KEYS[lineIndex];
+			if (click == ClickType.SHIFT_RIGHT) {
+				stage.dialogue.remove(key);
+				draw();
+				return;
+			}
+			editor.prompt(player, "Type the '" + Text.pretty(key) + "' line for stage " + (index + 1) + ". "
+					+ LINE_EXPLANATIONS[lineIndex], text -> {
+						stage.dialogue.put(key, text);
+						return null;
+					}, reopen());
 			return;
 		}
 		if (slot == ADD_SLOT) {

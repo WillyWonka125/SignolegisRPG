@@ -19,7 +19,21 @@ import java.util.SplittableRandom;
 public final class SettlementLayout {
 
     public enum Prog { HOUSE, ROW, TOWNHOUSE, APARTMENT, SHOP, INN, LIBRARY, MARKET, BLACKSMITH, BARN, WAREHOUSE,
-        TOWER, FARM, CHURCH, GARDEN, FIELD }
+        TOWER, FARM, CHURCH, GARDEN, FIELD,
+        /** House variants: low thatch-like cottage, showy half-timbered house, house with a workshop. */
+        COTTAGE, HALF_TIMBERED, WORKSHOP_HOUSE,
+        MANOR, CATHEDRAL, BAKERY, STABLE, GUARDHOUSE, APOTHECARY,
+        /** Waterfront fishery with a pier; built as one only where the survey found water nearby. */
+        DOCK;
+
+        /** Homes: the buildings that get a recognisable house feature (red door, flower boxes...). */
+        public boolean isHome() {
+            return switch (this) {
+                case HOUSE, ROW, TOWNHOUSE, COTTAGE, HALF_TIMBERED, WORKSHOP_HOUSE, MANOR -> true;
+                default -> false;
+            };
+        }
+    }
 
     /**
      * Kinds of planting on open ground. {@code reach} is how far the plant may spread from its
@@ -147,8 +161,8 @@ public final class SettlementLayout {
 
     public record Plaza(int x, int z, int radius) {}
 
-    /** Castle curtain wall rectangle; the gate faces {@code gateFacing}. */
-    public record Castle(int x0, int z0, int x1, int z1, int gateFacing) {
+    /** Castle curtain wall rectangle; the gate faces {@code gateFacing}. A capitol's is a palace. */
+    public record Castle(int x0, int z0, int x1, int z1, int gateFacing, boolean palace) {
         public int centerX() {
             return (x0 + x1) / 2;
         }
@@ -312,6 +326,9 @@ public final class SettlementLayout {
         Wall wall;
         boolean hasInn;
         int lotSeq;
+        final boolean capitol;
+        /** Manors still to place: 2-3 in a capitol, one (rarely two) in a city, usually one in a town. */
+        int manorsLeft;
 
         Builder(Settlement s, SettlementPlanner p, GenConfig cfg) {
             this.s = s;
@@ -319,6 +336,13 @@ public final class SettlementLayout {
             this.cfg = cfg;
             this.style = s.type().style();
             this.r = new SplittableRandom(Hash.of(s.id(), 0x1A70L));
+            this.capitol = s.type().name().equals("capitol");
+            double mr = Hash.unit(Hash.of(s.id(), 0x3A40L));
+            manorsLeft = s.type().ruined() ? 0 : capitol ? (mr < 0.5 ? 3 : 2) : switch (style) {
+                case CITY -> mr < 0.15 ? 2 : 1;
+                case TOWN -> mr < 0.75 ? 1 : 0;
+                case VILLAGE -> 0;
+            };
             int rr = s.radius();
             minX = (s.centerCX() - rr) * 16;
             minZ = (s.centerCZ() - rr) * 16;
@@ -375,14 +399,17 @@ public final class SettlementLayout {
             boolean walled = city || (style == Style.TOWN && !s.type().ruined()
                     && Hash.unit(Hash.of(s.id(), 0xBA11L)) < cfg.townPalisadeChance);
             walled &= cfg.townWalls && s.radius() >= 4;
+            walled |= capitol; // a capitol always has its stone wall
 
             // Main street directions: cities are axis-aligned so the castle gate faces the square.
-            int nMain = s.type().mainAxes() == 2 ? 4 : 2;
+            // A capitol adds four diagonal avenues, each with its own gatehouse.
+            int nMain = capitol ? 8 : s.type().mainAxes() == 2 ? 4 : 2;
             double rot = city ? 0 : Hash.unit(Hash.of(s.id(), 0x0707L)) * Math.PI / 2;
             double[] angles = new double[nMain];
             for (int k = 0; k < nMain; k++) {
-                double base = rot + (nMain == 4 ? k * Math.PI / 2 : k * Math.PI) + Math.PI / 2;
-                double jitter = (city && k == 0) ? 0 : (r.nextDouble() * 2 - 1) * Math.toRadians(16);
+                double base = capitol ? (k < 4 ? k * Math.PI / 2 : (k - 4) * Math.PI / 2 + Math.PI / 4) + Math.PI / 2
+                        : rot + (nMain == 4 ? k * Math.PI / 2 : k * Math.PI) + Math.PI / 2;
+                double jitter = (city && k == 0) ? 0 : (r.nextDouble() * 2 - 1) * Math.toRadians(capitol ? 8 : 16);
                 angles[k] = base + jitter;
             }
 
@@ -390,11 +417,11 @@ public final class SettlementLayout {
             int plazaR = switch (style) {
                 case VILLAGE -> s.radius() <= 3 ? 5 : 7;
                 case TOWN -> 9;
-                case CITY -> 11;
+                case CITY -> capitol ? 13 : 11;
             };
-            if (city && cfg.cityCastle) {
-                int hs = (int) Math.max(16, Math.min(22, size * 0.2));
-                castle = new Castle((int) cx - hs, (int) cz - hs, (int) cx + hs, (int) cz + hs, SOUTH);
+            if (city && (cfg.cityCastle || capitol)) {
+                int hs = capitol ? 24 : (int) Math.max(16, Math.min(22, size * 0.2));
+                castle = new Castle((int) cx - hs, (int) cz - hs, (int) cx + hs, (int) cz + hs, SOUTH, capitol);
                 for (int x = castle.x0() - 4; x <= castle.x1() + 4; x++)
                     for (int z = castle.z0() - 4; z <= castle.z1() + 4; z++) set(x, z, CASTLE);
                 int pzc = castle.z1() + 4 + plazaR + 2;
@@ -419,7 +446,7 @@ public final class SettlementLayout {
                 double a = angles[k];
                 double dx = Math.cos(a), dz = Math.sin(a);
                 double start;
-                if (castle != null) start = k == 0 ? castle.z1() - cz + 1 : (castle.x1() - cx) * 1.15 + 5;
+                if (castle != null) start = k == 0 ? castle.z1() - cz + 1 : (castle.x1() - cx) * (k >= 4 ? 1.55 : 1.15) + 5;
                 else start = 0;
                 double end = safeRadius(a) + 6;
                 double wr = walled ? wallRadiusAt(wallR, a) : -1;
@@ -477,6 +504,7 @@ public final class SettlementLayout {
 
             // Landmarks first, then building frontages
             if (style != Style.VILLAGE || Hash.unit(Hash.of(s.id(), 0xC4A9L)) < 0.4) church();
+            docks();
             for (Street st : List.copyOf(streets)) frontage(st);
             if (style != Style.VILLAGE) infill(style == Style.CITY ? 1.0 : 0.55);
             fields(s.type().fields());
@@ -650,9 +678,11 @@ public final class SettlementLayout {
                     }
                     if (best > 26) continue;
                     int facing = faceToward(bx - x, bz - z);
+                    double roll = r.nextDouble();
                     Prog prog = style == Style.CITY
-                            ? (r.nextDouble() < 0.55 ? Prog.TOWNHOUSE : r.nextDouble() < 0.85 ? Prog.HOUSE : Prog.WAREHOUSE)
-                            : (r.nextDouble() < 0.7 ? Prog.HOUSE : Prog.TOWNHOUSE);
+                            ? (roll < 0.45 ? Prog.TOWNHOUSE : roll < 0.65 ? Prog.HOUSE : roll < 0.78 ? Prog.HALF_TIMBERED
+                            : roll < 0.88 ? Prog.WORKSHOP_HOUSE : Prog.WAREHOUSE)
+                            : (roll < 0.5 ? Prog.HOUSE : roll < 0.7 ? Prog.TOWNHOUSE : roll < 0.85 ? Prog.COTTAGE : Prog.HALF_TIMBERED);
                     int[] wd = prog == Prog.WAREHOUSE ? new int[]{9, 8} : new int[]{range(5, 7), range(6, 8)};
                     int[] rc = rect(x, z, wd[0], wd[1], facing);
                     if (fits(rc, facing, false)) commit(prog, rc, facing, false);
@@ -884,8 +914,9 @@ public final class SettlementLayout {
 
         /** Church fronting onto the market square; if nothing fits, the first central lot becomes one. */
         void church() {
-            int w = 7, d = style == Style.VILLAGE ? 9 : 11;
-            for (int ring = 0; ring < 4; ring++) {
+            Prog prog = capitol ? Prog.CATHEDRAL : Prog.CHURCH;
+            int w = capitol ? 13 : 7, d = capitol ? 23 : style == Style.VILLAGE ? 9 : 11;
+            for (int ring = 0; ring < (capitol ? 10 : 4); ring++) {
                 double reach = plaza.radius() + 2 + ring * 2;
                 for (int i = 0; i < 24; i++) {
                     double a = (i + Hash.unit(Hash.of(s.id(), 0xC0L, ring))) * 2 * Math.PI / 24;
@@ -893,7 +924,7 @@ public final class SettlementLayout {
                     int facing = faceToward(plaza.x() - fx, plaza.z() - fz);
                     int[] rc = rect(fx, fz, w, d, facing);
                     if (fits(rc, facing, false)) {
-                        commit(Prog.CHURCH, rc, facing, false);
+                        commit(prog, rc, facing, false);
                         return;
                     }
                 }
@@ -901,25 +932,62 @@ public final class SettlementLayout {
             needChurch = true;
         }
 
+        /**
+         * Dock sites on the outskirts of towns and cities, facing inwards with the pier behind. Only
+         * the ones the survey finds water near become docks (the rest are built as storehouses), so a
+         * capitol gets candidates all round.
+         */
+        void docks() {
+            if (style == Style.VILLAGE || s.type().ruined()) return;
+            int n = capitol ? 8 : style == Style.CITY ? 4 : 3;
+            double a0 = Hash.unit(Hash.of(s.id(), 0xD0C5L)) * 2 * Math.PI;
+            for (int i = 0; i < n; i++) {
+                double a = a0 + i * 2 * Math.PI / n;
+                double out = safeRadius(a) - (walled() ? 14 : 4);
+                for (double rad = out; rad > out - 40 && rad > radiusBlocks * 0.45; rad -= 3) {
+                    double fx = cx + Math.cos(a) * rad, fz = cz + Math.sin(a) * rad;
+                    int facing = faceToward(cx - fx, cz - fz);
+                    // The front edge is at (fx, fz); the lot (and its pier) reaches outwards from there.
+                    int[] rc = rect(fx, fz, 9, 13, facing);
+                    if (fits(rc, facing, false)) {
+                        commit(Prog.DOCK, rc, facing, false);
+                        break;
+                    }
+                }
+            }
+        }
+
+        boolean walled() {
+            return wall != null;
+        }
+
         Prog pick(double f) {
             double x = r.nextDouble();
+            Prog home = r.nextDouble() < 0.45 ? Prog.COTTAGE : Prog.HOUSE;
             return switch (style) {
                 case VILLAGE -> f > 0.72
-                        ? (x < 0.35 ? Prog.FARM : x < 0.5 ? Prog.BARN : Prog.HOUSE)
-                        : f < 0.35 ? (x < 0.12 ? Prog.SHOP : x < 0.22 ? Prog.BLACKSMITH : x < 0.3 && !hasInn ? Prog.INN : Prog.HOUSE)
-                        : (x < 0.08 ? Prog.BLACKSMITH : x < 0.16 ? Prog.FARM : x < 0.2 ? Prog.BARN : Prog.HOUSE);
+                        ? (x < 0.33 ? Prog.FARM : x < 0.46 ? Prog.BARN : x < 0.52 ? Prog.STABLE : home)
+                        : f < 0.35 ? (x < 0.1 ? Prog.SHOP : x < 0.18 ? Prog.BLACKSMITH : x < 0.26 && !hasInn ? Prog.INN
+                        : x < 0.31 ? Prog.BAKERY : x < 0.34 ? Prog.APOTHECARY : home)
+                        : (x < 0.08 ? Prog.BLACKSMITH : x < 0.15 ? Prog.FARM : x < 0.19 ? Prog.BARN : x < 0.22 ? Prog.WORKSHOP_HOUSE : home);
                 case TOWN -> f < 0.4
-                        ? (x < 0.22 ? Prog.SHOP : x < 0.3 && !hasInn ? Prog.INN : x < 0.36 ? Prog.LIBRARY : x < 0.4 ? Prog.MARKET
-                        : x < 0.75 ? Prog.TOWNHOUSE : Prog.HOUSE)
+                        ? (x < 0.18 ? Prog.SHOP : x < 0.26 && !hasInn ? Prog.INN : x < 0.31 ? Prog.LIBRARY : x < 0.35 ? Prog.MARKET
+                        : x < 0.41 ? Prog.BAKERY : x < 0.46 ? Prog.APOTHECARY : x < 0.49 ? Prog.GUARDHOUSE
+                        : x < 0.72 ? Prog.TOWNHOUSE : x < 0.84 ? Prog.HALF_TIMBERED : Prog.HOUSE)
                         : f < 0.8
-                        ? (x < 0.45 ? Prog.HOUSE : x < 0.7 ? Prog.TOWNHOUSE : x < 0.78 ? Prog.BLACKSMITH : x < 0.84 ? Prog.SHOP
-                        : x < 0.88 ? Prog.WAREHOUSE : x < 0.9 ? Prog.TOWER : Prog.HOUSE)
-                        : (x < 0.6 ? Prog.HOUSE : x < 0.72 ? Prog.FARM : x < 0.82 ? Prog.BARN : x < 0.9 ? Prog.BLACKSMITH : Prog.HOUSE);
+                        ? (x < 0.3 ? Prog.HOUSE : x < 0.45 ? Prog.HALF_TIMBERED : x < 0.62 ? Prog.TOWNHOUSE
+                        : x < 0.7 ? Prog.WORKSHOP_HOUSE : x < 0.76 ? Prog.BLACKSMITH : x < 0.8 ? Prog.SHOP : x < 0.83 ? Prog.BAKERY
+                        : x < 0.86 ? Prog.WAREHOUSE : x < 0.89 ? Prog.STABLE : x < 0.91 ? Prog.TOWER : Prog.HOUSE)
+                        : (x < 0.4 ? Prog.HOUSE : x < 0.6 ? Prog.COTTAGE : x < 0.7 ? Prog.FARM : x < 0.78 ? Prog.BARN
+                        : x < 0.84 ? Prog.STABLE : x < 0.9 ? Prog.BLACKSMITH : Prog.HOUSE);
                 case CITY -> f < 0.45
-                        ? (x < 0.35 ? Prog.ROW : x < 0.55 ? Prog.TOWNHOUSE : x < 0.7 ? Prog.SHOP : x < 0.77 && !hasInn ? Prog.INN
-                        : x < 0.82 ? Prog.LIBRARY : x < 0.86 ? Prog.MARKET : x < 0.9 ? Prog.WAREHOUSE : Prog.ROW)
-                        : (x < 0.4 ? Prog.ROW : x < 0.62 ? Prog.TOWNHOUSE : x < 0.75 ? Prog.APARTMENT : x < 0.83 ? Prog.SHOP
-                        : x < 0.89 ? Prog.BLACKSMITH : x < 0.93 ? Prog.WAREHOUSE : x < 0.95 ? Prog.TOWER : Prog.HOUSE);
+                        ? (x < 0.3 ? Prog.ROW : x < 0.48 ? Prog.TOWNHOUSE : x < 0.62 ? Prog.SHOP : x < 0.69 && !hasInn ? Prog.INN
+                        : x < 0.73 ? Prog.LIBRARY : x < 0.76 ? Prog.MARKET : x < 0.81 ? Prog.BAKERY : x < 0.85 ? Prog.APOTHECARY
+                        : x < 0.88 ? Prog.GUARDHOUSE : x < 0.9 ? Prog.WAREHOUSE : x < 0.95 ? Prog.HALF_TIMBERED : Prog.ROW)
+                        : (x < 0.32 ? Prog.ROW : x < 0.52 ? Prog.TOWNHOUSE : x < 0.64 ? Prog.APARTMENT : x < 0.7 ? Prog.HALF_TIMBERED
+                        : x < 0.76 ? Prog.WORKSHOP_HOUSE : x < 0.81 ? Prog.SHOP : x < 0.86 ? Prog.BLACKSMITH : x < 0.88 ? Prog.BAKERY
+                        : x < 0.91 ? Prog.STABLE : x < 0.93 ? Prog.GUARDHOUSE : x < 0.95 ? Prog.WAREHOUSE : x < 0.96 ? Prog.TOWER
+                        : Prog.HOUSE);
             };
         }
 
@@ -942,6 +1010,16 @@ public final class SettlementLayout {
                 case CHURCH -> new int[]{7, 11};
                 case GARDEN -> new int[]{5, 5};
                 case FIELD -> new int[]{range(9, 15), range(9, 15)};
+                case COTTAGE -> new int[]{range(5, 7), range(5, 6)};
+                case HALF_TIMBERED -> new int[]{range(7, 8), range(7, 9)};
+                case WORKSHOP_HOUSE -> new int[]{range(7, 9), range(7, 8)};
+                case MANOR -> new int[]{range(13, 15), range(10, 11)};
+                case CATHEDRAL -> new int[]{13, 23};
+                case BAKERY -> new int[]{7, 7};
+                case STABLE -> new int[]{range(9, 11), 8};
+                case GUARDHOUSE -> new int[]{9, 8};
+                case APOTHECARY -> new int[]{range(5, 7), 7};
+                case DOCK -> new int[]{9, 13};
             };
         }
 
@@ -959,7 +1037,8 @@ public final class SettlementLayout {
                     double[] a = st.at(t);
                     double nx = -a[3] * side, nz = a[2] * side;
                     double f = distFrac(a[0], a[1]);
-                    Prog prog = needChurch && f < 0.6 ? Prog.CHURCH : pick(f);
+                    Prog prog = needChurch && f < 0.6 ? (capitol ? Prog.CATHEDRAL : Prog.CHURCH)
+                            : manorsLeft > 0 && f > 0.2 && f < 0.75 && r.nextDouble() < 0.2 ? Prog.MANOR : pick(f);
                     boolean terraced = prog == Prog.ROW || (style == Style.CITY && prog == Prog.TOWNHOUSE && r.nextBoolean());
                     int[] wd = dims(prog);
                     int facing = faceToward(-nx, -nz);
@@ -970,18 +1049,20 @@ public final class SettlementLayout {
                     };
                     boolean placed = false;
                     for (int attempt = 0; attempt < 2 && !placed; attempt++) {
-                        int w = attempt == 0 || prog == Prog.CHURCH ? wd[0] : Math.max(5, wd[0] - 2);
+                        boolean fixed = prog == Prog.CHURCH || prog == Prog.CATHEDRAL;
+                        int w = attempt == 0 || fixed ? wd[0] : Math.max(5, wd[0] - 2);
                         double off = hw + setback + 0.5;
                         double fx = a[0] + nx * off, fz = a[1] + nz * off;
                         int[] rc = rect(fx, fz, w, wd[1], facing);
                         if (!fits(rc, facing, terraced)) continue;
                         if (prog == Prog.INN) hasInn = true;
-                        if (prog == Prog.CHURCH) needChurch = false;
+                        if (prog == Prog.CHURCH || prog == Prog.CATHEDRAL) needChurch = false;
+                        if (prog == Prog.MANOR) manorsLeft--;
                         Lot l = commit(prog, rc, facing, terraced);
                         placed = true;
-                        if ((prog == Prog.HOUSE || prog == Prog.TOWNHOUSE) && style != Style.CITY && r.nextDouble() < 0.6) {
-                            garden(l);
-                        }
+                        boolean homeGarden = (prog == Prog.HOUSE || prog == Prog.TOWNHOUSE || prog == Prog.COTTAGE
+                                || prog == Prog.HALF_TIMBERED) && style != Style.CITY && r.nextDouble() < 0.6;
+                        if (homeGarden || prog == Prog.MANOR) garden(l);
                         double gap = switch (style) {
                             case CITY -> terraced ? 0 : 1;
                             case TOWN -> 1 + r.nextInt(3);

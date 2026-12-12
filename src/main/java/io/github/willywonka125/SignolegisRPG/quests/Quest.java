@@ -82,6 +82,16 @@ public class Quest {
 		return stages;
 	}
 
+	/** @return The index of the stage with this id, or -1. */
+	public int getStageIndex(String stageId) {
+		for (int i = 0; i < stages.size(); i++) {
+			if (stageId.equals(stages.get(i).getId())) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
 	public List<Reward> getRewards() {
 		return rewards;
 	}

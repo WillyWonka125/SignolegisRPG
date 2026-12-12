@@ -150,6 +150,6 @@ public class EnterObjective implements Objective {
 	/** Getting there (distance is counted separately, as the quest's travel). */
 	@Override
 	public double complexity() {
-		return 2;
+		return 1;
 	}
 }

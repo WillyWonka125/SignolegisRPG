@@ -85,4 +85,12 @@ public interface Places {
 	 * @return How many of each kind (e.g. INN=1, HOUSE=40), by building kind name. Empty if unknown.
 	 */
 	Map<String, Integer> plannedBuildings(World world, long settlementId);
+
+	/**
+	 * The same planned buildings one by one, with their names, home features and doors.
+	 * @return The buildings; empty if unknown.
+	 */
+	default List<BuildingRef> buildingsOf(World world, long settlementId) {
+		return List.of();
+	}
 }

@@ -38,6 +38,7 @@ public class QuestManager {
 	private final QuestRegister qr;
 	private final QuestProgressStore store;
 	private final QuestHud hud;
+	private final Conversations conversations;
 	/** Quests offered in chat (NPC with one quest): player -> quest id -> giver NPC id. */
 	private final Map<UUID, Map<String, Offer>> offers = new HashMap<>();
 
@@ -52,6 +53,12 @@ public class QuestManager {
 		qr = si.getQuestRegister();
 		store = new QuestProgressStore(si);
 		hud = new QuestHud(si, this);
+		conversations = new Conversations(this, qr);
+	}
+
+	/** @return Conversations on TALK / DELIVER objectives. */
+	public Conversations getConversations() {
+		return conversations;
 	}
 
 	/**
@@ -122,6 +129,7 @@ public class QuestManager {
 
 	public void onQuit(Player player) {
 		offers.remove(player.getUniqueId());
+		conversations.forget(player);
 		hud.hide(player);
 		store.unload(player.getUniqueId());
 	}
@@ -220,6 +228,7 @@ public class QuestManager {
 
 		Chat.send(player, ChatColor.GOLD + "" + ChatColor.BOLD + "Quest started: " + ChatColor.RESET + ChatColor.YELLOW + Text.color(quest.getName()));
 		sendDialogue(player, quest, aq, "accept");
+		sendStageDialogue(player, quest, aq, "start");
 		player.playSound(player.getLocation(), Sound.UI_TOAST_IN, 1f, 1f);
 		Bukkit.getPluginManager().callEvent(new QuestStartEvent(player, quest));
 		showStage(player, quest, aq);
@@ -407,8 +416,48 @@ public class QuestManager {
 		return quest.getStages().get(aq.getStage());
 	}
 
+	/**
+	 * Completes one counted objective of the current stage (e.g. a conversation finished), then checks the stage.
+	 * @return false if the quest isn't active or the objective isn't in its current stage.
+	 */
+	public boolean completeObjective(Player player, String questId, String objectiveId) {
+		ActiveQuest aq = getData(player).getActive(questId);
+		Quest quest = qr.getQuest(questId);
+		Stage stage = aq == null ? null : currentStage(quest, aq);
+		Objective obj = stage == null ? null : stage.getObjectives().get(objectiveId);
+		if (obj == null) {
+			return false;
+		}
+		aq.setProgress(objectiveId, obj.getRequired());
+		getData(player).setDirty(true);
+		actionBar(player, ChatColor.YELLOW + Text.strip(quest.getName()) + ChatColor.GRAY + " - " + ChatColor.WHITE
+				+ Text.strip(obj.getDescription()) + ChatColor.GREEN + " ✔");
+		checkStage(player, quest, aq);
+		hud.update(player);
+		return true;
+	}
+
+	/**
+	 * Where the quest goes when this stage is done: the stage a choice picked, else the stage's next, else
+	 * the next stage in order. @return The stage index, or -1 to complete the quest.
+	 */
+	private int nextStageIndex(Quest quest, ActiveQuest aq, Stage stage) {
+		String target = aq.getPendingGoto() != null ? aq.getPendingGoto() : stage.getNext();
+		if (target != null) {
+			int i = quest.getStageIndex(target);
+			if (i >= 0) {
+				return i;
+			}
+			si.getLogger().warning("Quest '" + quest.getId() + "': stage '" + target + "' doesn't exist; going on in order.");
+		} else if (stage.isEnd()) {
+			return -1;
+		}
+		return aq.getStage() + 1 >= quest.getStages().size() ? -1 : aq.getStage() + 1;
+	}
+
 	/** If the current stage is complete, moves on (possibly several stages) or completes the quest. */
 	private void checkStage(Player player, Quest quest, ActiveQuest aq) {
+		int moves = 0;
 		while (true) {
 			Stage stage = currentStage(quest, aq);
 			if (stage == null) {
@@ -419,15 +468,21 @@ public class QuestManager {
 					return; // not done yet
 				}
 			}
-			if (aq.getStage() + 1 >= quest.getStages().size()) {
+			if (!getData(player).isActive(quest.getId())) {
+				return; // ended meanwhile (a choice failed the quest)
+			}
+			sendStageDialogue(player, quest, aq, "complete");
+			int next = nextStageIndex(quest, aq, stage);
+			if (next < 0 || ++moves > quest.getStages().size()) {
 				complete(player, quest, aq);
 				return;
 			}
-			aq.advanceStage(System.currentTimeMillis());
+			aq.setStage(next, System.currentTimeMillis());
 			getData(player).setDirty(true);
 			store.save(player.getUniqueId()); // milestone: save now, not at the next autosave
 			Chat.send(player, ChatColor.GREEN + "Stage complete!");
 			player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+			sendStageDialogue(player, quest, aq, "start");
 			showStage(player, quest, aq);
 			// Loop: the new stage's live objectives may already be met.
 		}
@@ -445,10 +500,14 @@ public class QuestManager {
 		player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
 
 		for (Reward reward : quest.getRewards()) {
+			if (reward instanceof ConditionalReward c && !c.applies(aq.getFlags())) {
+				continue; // the player's choices didn't earn this one
+			}
 			try {
 				reward.give(player);
-				if (reward.getDescription() != null) {
-					Chat.send(player, ChatColor.GREEN + " + " + Text.color(reward.getDescription()));
+				String received = reward.getReceivedDescription(player);
+				if (received != null) {
+					Chat.send(player, ChatColor.GREEN + " + " + Text.color(received));
 				}
 			} catch (RuntimeException ex) {
 				si.getLogger().warning("Quest '" + quest.getId() + "': a reward failed for " + player.getName() + ": " + ex);
@@ -533,7 +592,26 @@ public class QuestManager {
 		if (line == null) {
 			return;
 		}
-		String speaker = npcId >= 0 && Npcs.get(npcId) != null ? Npcs.name(npcId) : Text.strip(quest.getName());
+		speak(player, npcId >= 0 && Npcs.get(npcId) != null ? Npcs.name(npcId) : Text.strip(quest.getName()), line);
+	}
+
+	/**
+	 * Sends a line from the current stage's dialogue (start, in_progress, complete), spoken by the giving NPC
+	 * if known (else by the quest). @return false if the stage has no line for this key.
+	 */
+	public boolean sendStageDialogue(Player player, Quest quest, ActiveQuest aq, String key) {
+		Stage stage = currentStage(quest, aq);
+		String line = stage == null ? null : stage.getDialogue(key);
+		if (line == null) {
+			return false;
+		}
+		int npcId = aq.getGiverNpc();
+		speak(player, npcId >= 0 && Npcs.get(npcId) != null ? Npcs.name(npcId) : Text.strip(quest.getName()), line);
+		return true;
+	}
+
+	/** Sends "[speaker] line" in chat, the way all NPC dialogue looks. */
+	public static void speak(Player player, String speaker, String line) {
 		player.sendMessage(ChatColor.GOLD + "[" + speaker + "] " + ChatColor.WHITE + Text.color(line));
 	}
 

@@ -41,7 +41,7 @@ public final class Build {
         return io.github.willywonka125.SignolegisRPG.worldgen.plan.Hash.unit(io.github.willywonka125.SignolegisRPG.worldgen.plan.Hash.of(ctx.seed ^ salt, wx, y, wz));
     }
 
-    private static volatile boolean warnedEntity, warnedLoot, warnedSpawner;
+    private static volatile boolean warnedEntity, warnedLoot, warnedSpawner, warnedSign;
 
     public Build(ChunkCtx ctx, double integrity, SplittableRandom rnd) {
         this.ctx = ctx;
@@ -146,6 +146,29 @@ public final class Build {
             if (!warnedSpawner) {
                 warnedSpawner = true;
                 ctx.log.log(Level.WARNING, "Could not configure spawner during generation (further errors hidden)", e);
+            }
+        }
+    }
+
+    /** Place a sign block and write its text on both sides (waxed, so players can't edit it). */
+    public void sign(int lx, int y, int lz, BlockData d, String[] lines) {
+        if (!inBounds(lx, y, lz)) return;
+        if (integrity < 1) return; // nobody keeps the signs up in ruins
+        setRaw(lx, y, lz, d);
+        try {
+            BlockState st = ctx.region.getBlockState(ctx.baseX + lx, y, ctx.baseZ + lz);
+            if (st instanceof org.bukkit.block.Sign sign) {
+                for (org.bukkit.block.sign.Side side : org.bukkit.block.sign.Side.values()) {
+                    org.bukkit.block.sign.SignSide ss = sign.getSide(side);
+                    for (int i = 0; i < Math.min(4, lines.length); i++) ss.setLine(i, lines[i]);
+                }
+                sign.setWaxed(true);
+                st.update(true, false);
+            }
+        } catch (RuntimeException e) {
+            if (!warnedSign) {
+                warnedSign = true;
+                ctx.log.log(Level.WARNING, "Could not write a sign during generation (further errors hidden)", e);
             }
         }
     }

@@ -54,6 +54,10 @@ public class CombatListener implements Listener {
 	private final NamespacedKey projectileKey;
 	private final NamespacedKey bossKey;
 	private final Random random = new Random();
+	/** The hit onHit last rolled a crit for (read by the damage popup right after, same event). */
+	private EntityDamageEvent lastCrit;
+	/** Each player's last damage popup text, so a kill can show it next to the XP. */
+	private final java.util.Map<java.util.UUID, String> lastPopup = new java.util.HashMap<>();
 
 	public CombatListener(Signolegis instance, PlayerStats stats, MobLevels mobs) {
 		si = instance;
@@ -130,6 +134,7 @@ public class CombatListener implements Listener {
 
 		double finalDamage = applyDefense(e, victim, damage);
 		if (crit) {
+			lastCrit = e;
 			victim.getWorld().spawnParticle(Particle.CRIT, victim.getLocation().add(0, victim.getHeight() * 0.7, 0), 18, 0.3, 0.3, 0.3, 0.2);
 			victim.getWorld().playSound(victim.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1f);
 		}
@@ -216,7 +221,38 @@ public class CombatListener implements Listener {
 		}
 		long xp = si.getProgression().mobXp(level, mobs.strengthOf(dead));
 		long given = si.getLevels().giveXp(killer, xp);
-		killer.spigot().sendMessage(net.md_5.bungee.api.ChatMessageType.ACTION_BAR,
-				net.md_5.bungee.api.chat.TextComponent.fromLegacyText(ChatColor.AQUA + "+" + Levels.format(given) + " XP"));
+		String hit = lastPopup.remove(killer.getUniqueId());
+		actionBar(killer, (hit != null ? hit + ChatColor.DARK_GRAY + "  ☠  " : "") + ChatColor.AQUA + "+" + Levels.format(given) + " XP");
+	}
+
+	// -- Damage popup --------------------------------
+
+	/** Shows the damage a player just dealt in their action bar: "⚔ 12.4 CRIT  ❤ 8/20". */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onHitShown(EntityDamageByEntityEvent e) {
+		Player attacker = e.getDamager() instanceof Player p ? p
+				: e.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Player p ? p : null;
+		if (!enabled() || attacker == null || !(e.getEntity() instanceof LivingEntity victim) || victim.hasMetadata("NPC")
+				|| !si.getConfig().getBoolean("combat.damage_popup", true)) {
+			return;
+		}
+		double dealt = e.getFinalDamage();
+		boolean crit = lastCrit == e;
+		lastCrit = null;
+		AttributeInstance hp = victim.getAttribute(Attribute.MAX_HEALTH);
+		double max = hp != null ? hp.getValue() : victim.getHealth();
+		double left = Math.max(0, victim.getHealth() - dealt);
+		String text = (crit ? ChatColor.GOLD + "" + ChatColor.BOLD + "⚔ " + num(dealt) + " CRIT" : ChatColor.YELLOW + "⚔ " + num(dealt))
+				+ ChatColor.DARK_GRAY + "  " + ChatColor.RED + "❤ " + num(left) + ChatColor.DARK_GRAY + "/" + num(max);
+		lastPopup.put(attacker.getUniqueId(), (crit ? ChatColor.GOLD + "⚔ " : ChatColor.YELLOW + "⚔ ") + num(dealt));
+		actionBar(attacker, text);
+	}
+
+	private static String num(double v) {
+		return v >= 100 ? String.valueOf(Math.round(v)) : String.valueOf(Math.round(v * 10) / 10.0).replaceAll("\\.0$", "");
+	}
+
+	private static void actionBar(Player p, String text) {
+		p.spigot().sendMessage(net.md_5.bungee.api.ChatMessageType.ACTION_BAR, net.md_5.bungee.api.chat.TextComponent.fromLegacyText(text));
 	}
 }

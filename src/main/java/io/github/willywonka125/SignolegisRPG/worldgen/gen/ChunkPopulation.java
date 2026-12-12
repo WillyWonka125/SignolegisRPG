@@ -93,7 +93,7 @@ public final class ChunkPopulation {
                     Terraformer.flatten(ctx, field);
                     Metrics.stop(Phase.TERRAFORM, t);
                     t = Metrics.start();
-                    SettlementRenderer.render(ctx, s, planner, field, climate(store, s));
+                    SettlementRenderer.render(ctx, s, planner, field, climate(store, s), store.water(s.id()));
                     Metrics.stop(Phase.SETTLEMENT_RENDER, t);
                     return true;
                 }

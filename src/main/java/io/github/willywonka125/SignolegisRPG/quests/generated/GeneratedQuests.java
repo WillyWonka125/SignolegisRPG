@@ -38,6 +38,7 @@ import org.bukkit.event.world.WorldLoadEvent;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.integration.places.AnchorRef;
+import io.github.willywonka125.SignolegisRPG.integration.places.BuildingRef;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceKind;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
 import io.github.willywonka125.SignolegisRPG.integration.places.Places;
@@ -55,7 +56,7 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  * quests/generated (with a generated: section on top), and loaded into the QuestRegister like any quest,
  * so the quest log, HUD and objectives work as usual.
  * <ul>
- * <li><b>Offers.</b> Each giver with a pool has a few offers (quests.generated.offers_per_giver), made the
+ * <li><b>Offers.</b> Each giver with a pool has a few offers (quests.generated.offers), made the
  * first time someone talks to it, the same for everyone. They are replaced every day at refresh_hour
  * (server time), or when more than a day has passed. Offers nobody accepted are deleted then.</li>
  * <li><b>Accepted quests never expire.</b> A generated quest's file is deleted only once it isn't offered
@@ -127,8 +128,15 @@ public class GeneratedQuests implements Listener {
 
 	// -- Settings -----------------------------------
 
-	private int offersPerGiver() {
-		return Math.max(1, si.getConfig().getInt("quests.generated.offers_per_giver", 3));
+	/**
+	 * @return How many quests this giver offers at once: quests.generated.offers.<job> (the giver's first pool
+	 *         that isn't default), else quests.generated.offers.default.
+	 */
+	private int offersFor(Giver giver) {
+		String job = giver.pools().stream().filter(p -> !p.equalsIgnoreCase("default")).findFirst().orElse("default");
+		String base = "quests.generated.offers.";
+		int n = si.getConfig().isSet(base + job) ? si.getConfig().getInt(base + job) : si.getConfig().getInt(base + "default", 1);
+		return Math.max(1, n);
 	}
 
 	private int maxActive() {
@@ -301,6 +309,7 @@ public class GeneratedQuests implements Listener {
 		t.rewardAmounts().keySet().forEach(name -> values.put("reward." + name, 10));
 		values.put("zone.level", 1);
 		putNames(values);
+		t.buildings().forEach(b -> b.putExample(values, "world"));
 		if (t.target() != null) {
 			values.put("place.boss_x", 0);
 			values.put("place.boss_y", 64);
@@ -467,7 +476,7 @@ public class GeneratedQuests implements Listener {
 		return current == null ? null : current.ids().stream().map(qr::getQuest).filter(Objects::nonNull).toList();
 	}
 
-	/** Picks templates from the giver's pool (weighted, different ones first) and generates up to offers_per_giver quests. */
+	/** Picks templates from the giver's pool (weighted, different ones first) and generates up to offersFor(giver) quests. */
 	private Offers makeOffers(Giver giver) {
 		List<String> problems = new ArrayList<>();
 		List<QuestTemplate> pool = templates.values().stream().filter(t -> t.inAnyPool(giver.pools())).toList();
@@ -476,7 +485,7 @@ public class GeneratedQuests implements Listener {
 		}
 		List<String> ids = new ArrayList<>();
 		Set<String> usedTargets = new HashSet<>();
-		int wanted = offersPerGiver();
+		int wanted = offersFor(giver);
 		// First pass: different templates. Second pass: repeat targeted templates (with other targets) if still short.
 		for (int pass = 0; pass < 2 && ids.size() < wanted; pass++) {
 			List<QuestTemplate> left = new ArrayList<>(pass == 0 ? pool : pool.stream().filter(t -> t.target() != null).toList());
@@ -611,6 +620,22 @@ public class GeneratedQuests implements Listener {
 		values.put("giver.place", giverPlaces.stream().filter(p -> p.kind() == PlaceKind.SETTLEMENT).map(PlaceRef::name).findFirst()
 				.orElse(giverPlaces.isEmpty() ? "these parts" : giverPlaces.get(0).name()));
 
+		// Buildings the quest talks about: in the giver's town, or (below) in the target settlement.
+		List<BuildingRef> giverBuildings = List.of();
+		if (t.buildings().stream().anyMatch(BuildingSpec::atGiver)) {
+			giverBuildings = giverPlaces.stream().filter(p -> p.kind() == PlaceKind.SETTLEMENT).findFirst()
+					.map(p -> places.buildingsOf(world, p.id())).orElse(List.of());
+			// Checked alone first, so the reason is right when the giver's town is what's missing.
+			if (BuildingSpec.pickAll(t.buildings().stream().filter(BuildingSpec::atGiver).toList(), List.of(), giverBuildings,
+					random).isEmpty()) {
+				problems.add("the giver's town hasn't the buildings it needs");
+				return null;
+			}
+		}
+		List<BuildingRef> targetBuildings = List.of();
+		boolean wantsTargetBuildings = t.buildings().stream().anyMatch(b -> !b.atGiver());
+		Map<String, BuildingRef> picked = null;
+
 		PlaceRef target = null;
 		double distance = 0;
 		if (t.target() != null) {
@@ -624,16 +649,41 @@ public class GeneratedQuests implements Listener {
 				giverPlaces.forEach(p -> skip.add(p.key()));
 			}
 			int gx = at.getBlockX(), gz = at.getBlockZ();
-			List<PlaceRef> candidates = places.near(world, spec.kind(), gx, gz, spec.maxDistance()).stream()
-					.filter(p -> !skip.contains(p.key()) && spec.accepts(p, p.distance(gx, gz))).toList();
+			List<PlaceRef> candidates = new ArrayList<>(places.near(world, spec.kind(), gx, gz, spec.maxDistance()).stream()
+					.filter(p -> !skip.contains(p.key()) && spec.accepts(p, p.distance(gx, gz))).toList());
 			if (candidates.isEmpty()) {
 				problems.add("no " + spec.describe() + " around " + gx + ", " + gz);
 				return null;
 			}
-			target = candidates.get(random.nextInt(candidates.size()));
+			if (wantsTargetBuildings) {
+				// In random order, the first settlement that has every building.
+				Collections.shuffle(candidates, random);
+				for (PlaceRef c : candidates) {
+					targetBuildings = places.buildingsOf(world, c.id());
+					picked = BuildingSpec.pickAll(t.buildings(), targetBuildings, giverBuildings, random).orElse(null);
+					if (picked != null) {
+						target = c;
+						break;
+					}
+				}
+				if (target == null) {
+					problems.add("no " + spec.describe() + " around " + gx + ", " + gz + " has the buildings it needs");
+					return null;
+				}
+			} else {
+				target = candidates.get(random.nextInt(candidates.size()));
+			}
 			distance = target.distance(gx, gz);
 			putPlace(values, target, distance, direction(target.x() - gx, target.z() - gz));
 			putSpots(t, values, target);
+		}
+		if (!t.buildings().isEmpty()) {
+			if (picked == null) {
+				picked = BuildingSpec.pickAll(t.buildings(), List.of(), giverBuildings, random).orElseThrow();
+			}
+			for (BuildingSpec b : t.buildings()) {
+				b.put(values, picked.get(b.id()), b.atGiver() ? giverBuildings : targetBuildings, world.getName());
+			}
 		}
 		putNames(values);
 		int tier = target != null ? target.tier() : 0;
@@ -650,6 +700,10 @@ public class GeneratedQuests implements Listener {
 		prepareBody(body);
 		body.putIfAbsent("level", zoneLevel);
 		body.put("travel", (int) Math.round(distance)); // counts toward the quest's complexity
+		String job = giverJob(giver, t);
+		if (job != null) {
+			body.put("giver_job", job); // GEAR rewards suit the giver (a farmer gives hoes)
+		}
 		String id = QuestRegister.GENERATED_PREFIX + t.id() + "_" + (++counter);
 		GeneratedInfo info = new GeneratedInfo(t.id(), giver.key(), giver.npcId(), System.currentTimeMillis(), world.getName(),
 				world.getUID().toString(), world.getSeed(), t.shared(), target != null ? target.key() : null);
@@ -679,6 +733,19 @@ public class GeneratedQuests implements Listener {
 		}
 		saveState(); // the counter
 		return quest;
+	}
+
+	/**
+	 * @return The giver's job for this quest: the template's pool the giver has, else the giver's first pool that
+	 *         isn't "default"; null if there's none.
+	 */
+	static String giverJob(Giver giver, QuestTemplate t) {
+		for (String pool : t.pools()) {
+			if (!pool.equals("default") && giver.pools().contains(pool)) {
+				return pool;
+			}
+		}
+		return giver.pools().stream().filter(p -> !p.equalsIgnoreCase("default")).findFirst().orElse(null);
 	}
 
 	private static void putPlace(Map<String, Object> values, PlaceRef p, double distance, String direction) {

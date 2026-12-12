@@ -27,6 +27,8 @@ public final class HeightStore {
     private final Map<Long, Integer> heights = new ConcurrentHashMap<>();
     /** Survey samples per settlement as {x, z, groundY} triples. */
     private final Map<Long, int[]> grids = new ConcurrentHashMap<>();
+    /** Survey samples that were in water, per settlement, as {x, z} pairs (decides the docks). */
+    private final Map<Long, int[]> water = new ConcurrentHashMap<>();
     /** Climate (Palette.Climate name) sampled at each settlement's centre during the survey. */
     private final Map<Long, String> climates = new ConcurrentHashMap<>();
     private final Set<Long> pending = ConcurrentHashMap.newKeySet();
@@ -65,6 +67,15 @@ public final class HeightStore {
 
     public void setGrid(long settlementId, int[] grid) {
         grids.put(settlementId, grid);
+        dirty = true;
+    }
+
+    public int[] water(long settlementId) {
+        return water.getOrDefault(settlementId, new int[0]);
+    }
+
+    public void setWater(long settlementId, int[] xz) {
+        water.put(settlementId, xz);
         dirty = true;
     }
 
@@ -136,6 +147,20 @@ public final class HeightStore {
                 }
             }
         }
+        ConfigurationSection wa = y.getConfigurationSection("water");
+        if (wa != null) {
+            for (String k : wa.getKeys(false)) {
+                try {
+                    String[] parts = wa.getString(k, "").trim().split("[ ,]+");
+                    if (parts.length < 2 || parts[0].isEmpty()) continue;
+                    int[] arr = new int[parts.length - parts.length % 2];
+                    for (int i = 0; i < arr.length; i++) arr[i] = Integer.parseInt(parts[i]);
+                    water.put(Long.parseLong(k), arr);
+                } catch (NumberFormatException ignored) {
+                    // skip corrupt entry
+                }
+            }
+        }
         for (String s : y.getStringList("pending")) {
             String[] p = s.split(",");
             if (p.length == 2) {
@@ -164,6 +189,15 @@ public final class HeightStore {
                 sb.append(arr[i]).append(',').append(arr[i + 1]).append(',').append(arr[i + 2]);
             }
             y.set("grids." + id, sb.toString());
+        });
+        water.forEach((id, arr) -> {
+            if (arr.length < 2) return;
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i + 1 < arr.length; i += 2) {
+                if (sb.length() > 0) sb.append(' ');
+                sb.append(arr[i]).append(',').append(arr[i + 1]);
+            }
+            y.set("water." + id, sb.toString());
         });
         List<String> p = new ArrayList<>(pending.size());
         for (long k : pending) p.add(keyX(k) + "," + keyZ(k));

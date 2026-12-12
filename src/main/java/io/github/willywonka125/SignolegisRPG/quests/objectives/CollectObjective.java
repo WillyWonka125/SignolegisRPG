@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 
 import io.github.willywonka125.SignolegisRPG.quests.ItemSpec;
 import io.github.willywonka125.SignolegisRPG.quests.Objective;
+import io.github.willywonka125.SignolegisRPG.quests.QuestWorth;
 import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
 
 /**
@@ -49,9 +50,9 @@ public class CollectObjective implements Objective {
 		return description;
 	}
 
-	/** 1 + 1 per 16 items. */
+	/** 0.25 + what the items are worth (64 wheat ~1.6, 10 diamonds ~6.3; see QuestWorth). */
 	@Override
 	public double complexity() {
-		return 1 + required / 16.0;
+		return 0.25 + QuestWorth.itemPoints(items);
 	}
 }

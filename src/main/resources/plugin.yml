@@ -20,6 +20,10 @@ commands:
     description: Teleport to the nearest city
     usage: /city
     permission: swg.city
+  level:
+    description: Your level and progress to the next (others' with signolegis.admin)
+    usage: /level [player]
+    aliases: [lvl]
   stats:
     description: Your combat stats (others' with signolegis.admin)
     usage: /stats [player]
