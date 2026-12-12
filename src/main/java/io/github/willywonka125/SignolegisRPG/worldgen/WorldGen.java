@@ -312,6 +312,34 @@ public final class WorldGen implements Listener {
         return generated;
     }
 
+    /** The world has unloaded: save what's known about it and let go of it. */
+    public void forgetWorld(UUID world) {
+        saveStores();
+        stores.remove(world);
+        poiStores.remove(world);
+        siteStores.remove(world);
+        worldData.remove(world);
+    }
+
+    /** Deletes the saved survey and place data of a deleted world. Does nothing while the world is loaded. */
+    public void deleteWorldData(String name) {
+        if (name.isEmpty() || name.contains("..") || name.contains("/") || name.contains("\\")
+                || getServer().getWorld(name) != null) {
+            return;
+        }
+        File data = new File(getDataFolder(), "data");
+        deleteTree(new File(data, name));
+        deleteTree(new File(data, name + ".yml"));
+    }
+
+    private void deleteTree(File file) {
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) deleteTree(child);
+        }
+        if (file.exists() && !file.delete()) getLogger().warning("Could not delete " + file);
+    }
+
     public void saveStores() {
         stores.values().forEach(HeightStore::saveIfDirty);
         poiStores.values().forEach(PoiStore::saveDirty);

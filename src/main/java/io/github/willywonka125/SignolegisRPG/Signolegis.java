@@ -1,6 +1,8 @@
 package io.github.willywonka125.SignolegisRPG;
 
 
+import org.bukkit.entity.Entity;
+import io.github.willywonka125.SignolegisRPG.worlds.WorldRemoval;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -61,7 +63,6 @@ import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
-import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -239,6 +240,7 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(questEditor, this);
 		getServer().getPluginManager().registerEvents(generatedQuests, this);
 		getServer().getPluginManager().registerEvents(anchorGivers, this);
+		getServer().getPluginManager().registerEvents(new WorldRemoval(this), this);
 	   
 	   //Citizens Setup
 	   net.citizensnpcs.api.CitizensAPI.getTraitFactory().registerTrait(net.citizensnpcs.api.trait.TraitInfo.create(QuestNPC.class).withName("QuestNPC"));
@@ -335,6 +337,11 @@ public void onEnable() {
    @Override
    public boolean onCommand(CommandSender sender, Command cmd, String commandlabel, String[] args) {
        if (!(sender instanceof Player player)) {
+           // The console confirms things too (e.g. removing a world).
+           if (args.length > 0 && args[0].equalsIgnoreCase("confirm")) {
+               confirm(sender);
+               return true;
+           }
            Chat.error(sender, "Only players can use this command.");
            return true;
        }
@@ -508,27 +515,7 @@ public void onEnable() {
            case "level", "lvl" -> levelCommand.handleLevel(player, args);
            case "gear" -> levelCommand.handleGear(player, args);
 
-           case "confirm" -> {
-        	   
-        	   //Get the PendingCommand and remove it in one line!.
-       	    	PendingCommand pcmd = pendingCommands.remove(player.getUniqueId());
-        	   
-        	   //Check if a PendingCommand can be found for the player's UUID
-        	   if (pcmd == null) {
-        		   Chat.error(player, "Nothing is waiting to be confirmed.");
-        		   return true;
-        	   }
-   
-        	   //Check timestamp first
-        	   if (System.currentTimeMillis() - pcmd.getTimestamp() > CONFIRM_TIMEOUT_MS) {
-        		   Chat.error(player, "That confirmation expired. Run the command again.");
-        		   return true;
-        	   }
-        	   
-        	   Chat.ok(player, "Confirmed: " + ChatColor.WHITE + pcmd.getDescription());
-        	   pcmd.getCommand().run();
-        	   return true;
-           }
+           case "confirm" -> confirm(player);
            
            case "reload" -> {
         	   // Close per-player/per-group chests first (saving them), so nothing open goes stale.
@@ -557,14 +544,14 @@ public void onEnable() {
    /**
     * Queues an action that runs when the player types /sg confirm (for actions outside onCommand, e.g. menus).
     * Replaces any action the player already had queued.
-    * @param player The player who must confirm.
+    * @param player Who must confirm: a player, or the console.
     * @param action What to do on confirm.
     * @param description Short description, shown on confirm (e.g. "switch chest X to SHARED").
     * @param warning Warning shown now, before the "To confirm" line.
     */
-   public void queueConfirm(HumanEntity player, Runnable action, String description, String warning) {
-	   PendingCommand pcmd = pendingCommands.put(player.getUniqueId(),
-			   new PendingCommand(player.getUniqueId(), System.currentTimeMillis(), action, description));
+   public void queueConfirm(CommandSender player, Runnable action, String description, String warning) {
+	   PendingCommand pcmd = pendingCommands.put(confirmId(player),
+			   new PendingCommand(confirmId(player), System.currentTimeMillis(), action, description));
 	   Chat.Lines lines = Chat.lines();
 	   if (pcmd != null) {
 		   lines.add(ChatColor.GRAY + "Replaced your earlier request to " + pcmd.getDescription() + ".");
@@ -579,6 +566,27 @@ public void onEnable() {
 	   tail.setColor(net.md_5.bungee.api.ChatColor.GRAY);
 	   lines.add(confirm, tail);
 	   lines.send(player);
+   }
+
+   /** Players confirm for themselves; the console (and remote console) share one slot. */
+   private static UUID confirmId(CommandSender sender) {
+	   return sender instanceof Entity e ? e.getUniqueId() : new UUID(0, 0);
+   }
+
+   /** /sg confirm: runs what the sender has waiting. */
+   private void confirm(CommandSender sender) {
+	   // Get the PendingCommand and remove it in one line!
+	   PendingCommand pcmd = pendingCommands.remove(confirmId(sender));
+	   if (pcmd == null) {
+		   Chat.error(sender, "Nothing is waiting to be confirmed.");
+		   return;
+	   }
+	   if (System.currentTimeMillis() - pcmd.getTimestamp() > CONFIRM_TIMEOUT_MS) {
+		   Chat.error(sender, "That confirmation expired. Run the command again.");
+		   return;
+	   }
+	   Chat.ok(sender, "Confirmed: " + ChatColor.WHITE + pcmd.getDescription());
+	   pcmd.getCommand().run();
    }
 
    // -- Tab completion -----------------------------

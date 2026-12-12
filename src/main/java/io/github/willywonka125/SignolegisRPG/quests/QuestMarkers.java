@@ -1,5 +1,6 @@
 package io.github.willywonka125.SignolegisRPG.quests;
 
+import org.bukkit.World;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -76,6 +77,19 @@ public class QuestMarkers implements Listener {
 			removeAll(mine);
 		}
 		markers.clear();
+	}
+
+	/** The world is unloading: its markers go. */
+	public void removeInWorld(World world) {
+		for (Map<Integer, TextDisplay> mine : markers.values()) {
+			mine.values().removeIf(marker -> {
+				if (marker.getWorld() != world) {
+					return false;
+				}
+				marker.remove();
+				return true;
+			});
+		}
 	}
 
 	private void update() {

@@ -410,6 +410,13 @@ public class AnchorGivers implements Listener {
 		return npcs.size();
 	}
 
+	/** Forgets the places of a world that is being deleted (the caller removes their NPCs). */
+	public void forgetWorld(String world) {
+		if (states.values().removeIf(state -> state.world.equalsIgnoreCase(world))) {
+			save();
+		}
+	}
+
 	/** @return What's known about a place (null if nobody has been there yet). */
 	PlaceState state(PlaceRef p) {
 		return states.get(placeKey(p));

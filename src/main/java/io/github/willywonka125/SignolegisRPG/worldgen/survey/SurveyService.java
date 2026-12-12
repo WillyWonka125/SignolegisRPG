@@ -442,6 +442,20 @@ public final class SurveyService implements Listener, Runnable, ChunkPopulation.
         }
     }
 
+    /** Drops the work waiting for a world that is unloading. */
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onWorldUnload(org.bukkit.event.world.WorldUnloadEvent e) {
+        UUID id = e.getWorld().getUID();
+        requests.removeIf(r -> r.world().equals(id));
+        queued.removeIf(r -> r.world().equals(id));
+        deferred.removeIf(d -> d.world().equals(id));
+        deferredSet.removeIf(d -> d.world().equals(id));
+        if (current != null && current.world.equals(e.getWorld())) {
+            current.release();
+            current = null;
+        }
+    }
+
     @EventHandler
     public void onChunkLoad(ChunkLoadEvent e) {
         World w = e.getWorld();
