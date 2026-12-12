@@ -48,6 +48,7 @@ public class ChestRegister {
 	private static final String PATH_ACCESS_MODE = "access.mode";
 	private static final String PATH_ACCESS_GROUP = "access.group";
 	private static final String PATH_ACCESS_PERMISSION = "access.permission";
+	private static final String PATH_ACCESS_GIVER = "access.giver";
 	private static final String PATH_INTERACTION = "interaction";
 	private static final String PATH_CONTENTS = "contents";
 	private static final String PATH_PROTECTED = "protected";
@@ -111,6 +112,7 @@ public class ChestRegister {
 		loadedChest.setPermissionAccessName(a.isSet(PATH_ACCESS_PERMISSION) ? a.getString(PATH_ACCESS_PERMISSION) : null);
 		// isSet, not isString: a quest id like 123 is read by YAML as a number.
 		loadedChest.setQuestId(a.isSet(PATH_REFILL_QUEST) ? a.getString(PATH_REFILL_QUEST) : null);
+		loadedChest.setGiverKey(a.isSet(PATH_ACCESS_GIVER) ? a.getString(PATH_ACCESS_GIVER) : null);
 
 		//Warn if we have to rely on a fail-safe
 		if (loadedChest.getGroupAccessSetting() == null && loadedChest.getAccessMode() == AccessMode.GROUP) {
@@ -120,6 +122,9 @@ public class ChestRegister {
 		if (loadedChest.getPermissionAccessSetting() == null && loadedChest.getAccessMode() == AccessMode.PERMISSION) {
 			si.getLogger().warning("Chest with key " + key + " is set to permission access mode, but no permission is specified, using "
 					+ RegisteredChest.DEFAULT_PERMISSION + ".");
+		}
+		if (loadedChest.getGiverKey() == null && loadedChest.getAccessMode() == AccessMode.GIVER) {
+			si.getLogger().warning("Chest with key " + key + " is set to giver access mode, but no giver is specified, so nobody can open it.");
 		}
 		if (loadedChest.getQuestId() == null && loadedChest.getRefillMode() == RefillMode.QUEST) {
 			si.getLogger().warning("Chest with key " + key + " is set to quest refill mode, but no quest is specified, so it never refills.");
@@ -161,6 +166,7 @@ public class ChestRegister {
 		attributesSection.set(PATH_REFILL_COUNT, chest.getRefillCount());
 		attributesSection.set(PATH_REFILL_TIMER, chest.getRefillTimer());
 		attributesSection.set(PATH_REFILL_QUEST, chest.getQuestId());
+		attributesSection.set(PATH_ACCESS_GIVER, chest.getGiverKey());
 
 		df.saveDataFile();
 	}
@@ -225,6 +231,67 @@ public class ChestRegister {
 		Inventory inv = ((Chest) chest.getState()).getInventory();
 		saveChestInventory(key, inv);
 		return ChatColor.GREEN + "Registered chest '" + name + "' and saved its contents.";
+	}
+
+	/**
+	 * Registers a chest as a quest giver's: each player gets their own copy of what's in it now (its generated
+	 * loot, rolled now if it hasn't been yet), it only opens once they've done the giver's current quests, it
+	 * refills with each day's new offers, and only takes items out.
+	 * @param block The chest block.
+	 * @param name Name for the chest (e.g. "Mara the Farmer's chest").
+	 * @param giverKey The giver's key, e.g. "npc:12".
+	 * @return true if it was registered (false: not a chest, or already registered).
+	 */
+	public boolean registerGiverChest(Block block, String name, String giverKey) {
+		if (!(block.getState() instanceof Chest state) || isChestRegistered(block)) {
+			return false;
+		}
+		// Generated chests often only have a loot table; roll it now so the template has the loot.
+		org.bukkit.loot.LootTable table = state.getLootTable();
+		if (table != null) {
+			state.setLootTable(null);
+			state.update();
+			Inventory live = ((Chest) block.getState()).getInventory();
+			if (live.isEmpty()) {
+				try {
+					table.fillInventory(live, new java.util.Random(), new org.bukkit.loot.LootContext.Builder(block.getLocation()).build());
+				} catch (RuntimeException ex) {
+					si.getLogger().warning("Couldn't roll the loot of the chest at " + serializeLoc(block.getLocation()) + ": " + ex);
+				}
+			}
+		}
+		String key = serializeLoc(block.getLocation());
+		df.getData().set(chestPath(key) + "." + PATH_NAME, name);
+		RegisteredChest chest = new RegisteredChest(key, name);
+		chest.setAccessMode(AccessMode.GIVER);
+		chest.setGiverKey(giverKey);
+		chest.setContents(Contents.PER_PLAYER);
+		chest.setInteractionMode(InteractionMode.TAKE);
+		chest.setRefillMode(RefillMode.OFFERS);
+		registeredChests.put(key, chest);
+		saveChestInventory(key, ((Chest) block.getState()).getInventory());
+		saveChest(chest);
+		return true;
+	}
+
+	/**
+	 * Unregisters every chest of a quest giver (when the giver is removed).
+	 * @return How many were removed.
+	 */
+	public int deleteGiverChests(String giverKey) {
+		List<String> keys = new ArrayList<>();
+		for (RegisteredChest c : registeredChests.values()) {
+			if (giverKey.equals(c.getGiverKey())) {
+				keys.add(c.getKey());
+			}
+		}
+		keys.forEach(this::deleteChestByKey);
+		return keys.size();
+	}
+
+	/** @return true if this giver has at least one registered chest. */
+	public boolean hasGiverChest(String giverKey) {
+		return registeredChests.values().stream().anyMatch(c -> giverKey.equals(c.getGiverKey()));
 	}
 
 	public String deleteChest(Block chest) {

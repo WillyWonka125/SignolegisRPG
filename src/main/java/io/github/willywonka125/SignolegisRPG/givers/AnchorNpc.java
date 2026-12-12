@@ -24,6 +24,9 @@ public class AnchorNpc extends Trait {
 	/** The spot it was spawned at: "x,y,z". */
 	@Persist("spot")
 	private String spot = "";
+	/** True once the chests of its building were looked for (and linked, if it has any). */
+	@Persist("chests")
+	private boolean chestsLinked = false;
 
 	public AnchorNpc() {
 		super(NAME);
@@ -55,5 +58,13 @@ public class AnchorNpc extends Trait {
 
 	public String getSpot() {
 		return spot;
+	}
+
+	public boolean isChestsLinked() {
+		return chestsLinked;
+	}
+
+	void setChestsLinked(boolean chestsLinked) {
+		this.chestsLinked = chestsLinked;
 	}
 }

@@ -28,6 +28,7 @@ import net.citizensnpcs.api.npc.NPC;
  * <li>/sg givers fill [max] - try to create its missing givers now; max = one at every NPC spot, ignoring the cap</li>
  * <li>/sg givers reset - remove its givers; new ones come on the next visit</li>
  * <li>/sg givers clear - remove its givers for good</li>
+ * <li>/sg givers chests - link its givers' building chests again (locked until their quests are done)</li>
  * <li>/sg givers list - every place with givers</li>
  * </ul>
  */
@@ -77,6 +78,15 @@ public class GiversCommand {
 				+ ". New ones are created on the next visit.");
 		case "clear" -> Chat.ok(player, "Removed " + givers.clear(place, false) + " quest giver(s) at " + place.name()
 				+ ". It won't get new ones until you run /sg givers reset.");
+		case "chests" -> {
+			int n = givers.linkChests(AnchorGivers.placeKey(place), true);
+			if (n == 0) {
+				Chat.warn(player, "Linked no new chests at " + place.name() + ". Its givers' buildings have none, they're "
+						+ "already linked, or they're in unloaded chunks.");
+			} else {
+				Chat.ok(player, "Linked " + n + " chest(s) to the quest givers at " + place.name() + ".");
+			}
+		}
 		default -> help(player);
 		}
 	}
@@ -169,6 +179,7 @@ public class GiversCommand {
 				Chat.cmd("/sg givers fill [max]", "Create its missing givers now. max puts one at every NPC spot in loaded chunks, ignoring the cap."),
 				Chat.cmd("/sg givers reset", "Remove them. New ones come on the next visit."),
 				Chat.cmd("/sg givers clear", "Remove them for good."),
+				Chat.cmd("/sg givers chests", "Link their building chests (locked until their quests are done)."),
 				Chat.cmd("/sg givers list", "Browse every place with givers."));
 	}
 }

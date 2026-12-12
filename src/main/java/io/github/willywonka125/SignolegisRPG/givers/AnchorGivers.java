@@ -31,6 +31,7 @@ import org.bukkit.event.world.WorldLoadEvent;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.integration.places.AnchorRef;
+import io.github.willywonka125.SignolegisRPG.quests.generated.Giver;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceEnterEvent;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceKind;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
@@ -186,6 +187,7 @@ public class AnchorGivers implements Listener {
 	public void onPlaceEnter(PlaceEnterEvent e) {
 		if (isEnabled() && hostsGivers(e.getPlace())) {
 			fill(e.getPlayer().getWorld(), e.getPlace(), false);
+			linkChests(placeKey(e.getPlace()), false);
 		}
 	}
 
@@ -204,6 +206,7 @@ public class AnchorGivers implements Listener {
 			for (PlaceRef place : places.placesAt(p.getLocation())) {
 				if (hostsGivers(place) && seen.add(placeKey(place))) {
 					fill(w, place, false);
+					linkChests(placeKey(place), false);
 				}
 			}
 		}
@@ -270,7 +273,9 @@ public class AnchorGivers implements Listener {
 			}
 			free.remove(best);
 			String job = best.hint().trim();
-			if (spawn(w, p, key, job, new Location(w, best.x() + 0.5, best.y(), best.z() + 0.5), spot(best)) != null) {
+			NPC spawned = spawn(w, p, key, job, new Location(w, best.x() + 0.5, best.y(), best.z() + 0.5), spot(best));
+			if (spawned != null) {
+				linkChests(spawned, false);
 				usedJobs.add(job.toLowerCase(Locale.ROOT));
 				need--;
 				made++;
@@ -364,6 +369,77 @@ public class AnchorGivers implements Listener {
 		return prof;
 	}
 
+	// -- Chests -------------------------------------
+
+	/** @return true if givers get the chests of their building (config swg.givers.chests). */
+	private boolean chestsEnabled() {
+		return config().getBoolean("chests", true);
+	}
+
+	/**
+	 * Links the chests of each of a place's givers (see {@link #linkChests(NPC, boolean)}).
+	 * @return How many chests were registered.
+	 */
+	public int linkChests(String placeKey, boolean force) {
+		int n = 0;
+		for (NPC npc : npcsOf(placeKey)) {
+			n += linkChests(npc, force);
+		}
+		return n;
+	}
+
+	/**
+	 * Registers the loot chests of the building the giver works in as its chest (AccessMode GIVER): each player
+	 * gets their own copy, which opens once they've done the giver's current quests. Givers without a building
+	 * (plaza, fallback) have none. Done once per giver, when the chests' chunks are loaded.
+	 * @param force Look again even if it was done (e.g. after the chests were unregistered).
+	 * @return How many chests were registered.
+	 */
+	public int linkChests(NPC npc, boolean force) {
+		AnchorNpc t = npc.getTraitNullable(AnchorNpc.class);
+		if (t == null || !chestsEnabled() || (t.isChestsLinked() && !force)) {
+			return 0;
+		}
+		World w = Bukkit.getWorld(t.getWorld());
+		String[] xyz = t.getSpot().split(",");
+		if (w == null || xyz.length != 3) {
+			return 0;
+		}
+		int x, y, z;
+		try {
+			x = Integer.parseInt(xyz[0]);
+			y = Integer.parseInt(xyz[1]);
+			z = Integer.parseInt(xyz[2]);
+		} catch (NumberFormatException ex) {
+			t.setChestsLinked(true);
+			return 0;
+		}
+		if (!w.isChunkLoaded(x >> 4, z >> 4)) {
+			return 0;
+		}
+		AnchorRef anchor = si.getPlaces().anchorsNear(new Location(w, x, y, z), 2, "NPC").stream()
+				.filter(a -> a.x() == x && a.y() == y && a.z() == z).findFirst().orElse(null);
+		if (anchor == null || anchor.poiId() == 0) {
+			t.setChestsLinked(true); // a plaza or fallback giver: no building, no chest
+			return 0;
+		}
+		List<Location> chests = si.getPlaces().buildingChests(w, anchor.poiId());
+		if (chests.stream().anyMatch(c -> !w.isChunkLoaded(c.getBlockX() >> 4, c.getBlockZ() >> 4))) {
+			return 0; // try again when they're loaded
+		}
+		int n = 0;
+		for (Location c : chests) {
+			if (si.getChestRegister().registerGiverChest(c.getBlock(), npc.getName() + "'s chest", Giver.npcKey(npc.getId()))) {
+				n++;
+			}
+		}
+		t.setChestsLinked(true);
+		if (n > 0) {
+			logger.info("Linked " + n + " chest(s) to quest giver " + npc.getName() + " (#" + npc.getId() + ").");
+		}
+		return n;
+	}
+
 	// -- NPCs ---------------------------------------
 
 	/** @return The auto-givers of a place that still exist. */
@@ -398,6 +474,7 @@ public class AnchorGivers implements Listener {
 	public int clear(PlaceRef p, boolean again) {
 		String key = placeKey(p);
 		List<NPC> npcs = npcsOf(key);
+		npcs.forEach(npc -> si.getChestRegister().deleteGiverChests(Giver.npcKey(npc.getId())));
 		npcs.forEach(NPC::destroy);
 		if (again) {
 			states.remove(key);
@@ -432,6 +509,7 @@ public class AnchorGivers implements Listener {
 			}
 			World w = Bukkit.getWorld(t.getWorld());
 			if (w != null && !w.getUID().toString().equals(t.getWorldUid())) {
+				si.getChestRegister().deleteGiverChests(Giver.npcKey(npc.getId()));
 				npc.destroy();
 				removed++;
 			}

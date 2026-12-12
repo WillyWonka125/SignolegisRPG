@@ -186,7 +186,15 @@ public class ChestEditorHolder implements Menu {
 		boolean timer = chest.getRefillMode() == RefillMode.TIMER;
 		boolean quest = chest.getRefillMode() == RefillMode.QUEST;
 
-		inv.setItem(ACCESS_MODE_SLOT, makeItem(Material.IRON_DOOR, "Access Mode", chest.getAccessMode().toString(), true, cycleHint));
+		String access = chest.getAccessMode().toString();
+		if (chest.getAccessMode() == AccessMode.GIVER) {
+			String g = chest.getGiverKey();
+			access += g == null ? " (no giver set!)"
+					: g.matches("npc:\\d+") ? " (" + io.github.willywonka125.SignolegisRPG.quests.Npcs.name(Integer.parseInt(g.substring(4))) + ", " + g + ")"
+					: " (" + g + ")";
+		}
+		inv.setItem(ACCESS_MODE_SLOT, makeItem(Material.IRON_DOOR, "Access Mode", access, true, cycleHint,
+				"GIVER: opens once the player has done the giver's current quests."));
 		inv.setItem(ACCESS_GROUP_SLOT, makeItem(Material.NAME_TAG, "Access Group",
 				orUnset(chest.getGroupAccessSetting(), RegisteredChest.DEFAULT_GROUP), group,
 				"Used by GROUP access and PER_GROUP contents.", textHint));

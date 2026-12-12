@@ -93,4 +93,13 @@ public interface Places {
 	default List<BuildingRef> buildingsOf(World world, long settlementId) {
 		return List.of();
 	}
+
+	/**
+	 * The loot chests the generator put in a building (e.g. the one a quest giver works in).
+	 * @param poiId The building's id (an anchor's poiId).
+	 * @return The chest blocks' locations; empty if unknown or the building has none.
+	 */
+	default List<org.bukkit.Location> buildingChests(World world, long poiId) {
+		return List.of();
+	}
 }

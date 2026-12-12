@@ -126,8 +126,8 @@ public class ChestInteractionListener implements Listener {
 		count(player, kinds, counts);
 		sessions.put(player.getUniqueId(), new Session(mode, kinds, counts));
 		Chat.send(player, ChatColor.GRAY + (mode == InteractionMode.TAKE
-				? "Take-only chest: anything you put in goes back to you when you close it."
-				: "Put-only chest: anything you take out goes back in when you close it."));
+				? "Take-only chest: anything you put in is returned to you when you close it."
+				: "Put-only chest: anything you take out is returned to the chest when you close it."));
 	}
 
 	/** LOWEST: before ChestHandler saves a per-player/per-group copy, so the save includes the undo. */

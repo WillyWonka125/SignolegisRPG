@@ -476,6 +476,36 @@ public class GeneratedQuests implements Listener {
 		return current == null ? null : current.ids().stream().map(qr::getQuest).filter(Objects::nonNull).toList();
 	}
 
+	// -- Giver chests -------------------------------
+
+	/**
+	 * For GIVER chests: what the player still has to do before the giver's chest opens.
+	 * @return null if it opens (every current offer is done, gone, or there are none), an empty list if the giver
+	 *         has no offers since the last refresh (talk to them first), else the names of the quests left.
+	 */
+	public List<String> chestBlockers(org.bukkit.entity.Player player, String giverKey) {
+		checkRefresh();
+		Offers current = givers.get(giverKey);
+		if (current == null) {
+			return List.of();
+		}
+		List<String> left = new ArrayList<>();
+		var data = si.getQuestManager().getData(player);
+		for (String id : current.ids()) {
+			Quest q = qr.getQuest(id);
+			if (q != null && data.getCompletion(id) == null) {
+				left.add(q.getName());
+			}
+		}
+		return left.isEmpty() ? null : left;
+	}
+
+	/** @return When the giver's current offers were made (ms), or 0 if it has none since the last refresh. */
+	public long offersMade(String giverKey) {
+		Offers current = givers.get(giverKey);
+		return current == null ? 0 : current.made();
+	}
+
 	/** Picks templates from the giver's pool (weighted, different ones first) and generates up to offersFor(giver) quests. */
 	private Offers makeOffers(Giver giver) {
 		List<String> problems = new ArrayList<>();

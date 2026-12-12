@@ -100,6 +100,15 @@ public class ChestHandler implements Listener {
 		if (e.getHand() != EquipmentSlot.HAND) {
 			return;
 		}
+		// Giver chests: check before the copy opens, or opening it could use up today's refill.
+		if (chest.getAccessMode() == io.github.willywonka125.SignolegisRPG.chests.AccessMode.GIVER) {
+			String denied = ChestAccessListener.giverDenial(si, player, chest);
+			if (denied != null) {
+				io.github.willywonka125.SignolegisRPG.util.Chat.send(player, denied);
+				player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_CHEST_LOCKED, 1f, 1f);
+				return;
+			}
+		}
 		if (chest.getContents() == Contents.PER_PLAYER) {
 			openVirtual(player, chest, ChestStateFile.PLAYERS, player.getUniqueId().toString());
 		} else {
@@ -254,6 +263,7 @@ public class ChestHandler implements Listener {
 			case TIMER -> timerDue(chest, ownerType, ownerId, now);
 			case QUEST -> csf.isRefillPending(key, ownerType, ownerId);
 			case NEVER -> false;
+			case OFFERS -> offersDue(chest, ownerType, ownerId);
 		};
 		if (!due) {
 			return false;
@@ -271,6 +281,15 @@ public class ChestHandler implements Listener {
 		csf.setRefillPending(key, ownerType, ownerId, false);
 		csf.save();
 		return true;
+	}
+
+	/** @return true if the giver got new offers since this owner's last refill (OFFERS refills). */
+	private boolean offersDue(RegisteredChest chest, String ownerType, String ownerId) {
+		if (chest.getGiverKey() == null || si.getGeneratedQuests() == null) {
+			return false;
+		}
+		long made = si.getGeneratedQuests().offersMade(chest.getGiverKey());
+		return made > 0 && made > csf.getLastRefill(chest.getKey(), ownerType, ownerId);
 	}
 
 	/** @return true if the TIMER refill is due for this owner. */

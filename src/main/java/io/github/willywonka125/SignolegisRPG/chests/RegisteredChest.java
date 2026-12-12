@@ -31,6 +31,7 @@ public class RegisteredChest {
 	private int refillCount = -1;
 	private int refillTimer = 3600;
 	private String questId;
+	private String giverKey;
 
 	/**
 	 * Creates a chest with default settings.
@@ -250,6 +251,16 @@ public class RegisteredChest {
 	 */
 	void setTimerResetMode(TimerResetMode timerResetMode) {
 		this.timerResetMode = timerResetMode;
+	}
+
+	/** @return The quest giver this chest belongs to (GIVER access), e.g. "npc:12", or null. */
+	public String getGiverKey() {
+		return giverKey;
+	}
+
+
+	void setGiverKey(String giverKey) {
+		this.giverKey = giverKey;
 	}
 
 }

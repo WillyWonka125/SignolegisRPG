@@ -76,14 +76,14 @@ public class Quests implements CommandExecutor, TabCompleter {
 			boolean on = !qm.getData(player).isHudEnabled();
 			qm.getData(player).setHudEnabled(on);
 			qm.getHud().update(player);
-			Chat.send(player, on ? ChatColor.GREEN + "Quest display on." : ChatColor.YELLOW + "Quest display off. Use /quests hud to turn it back on.");
+			Chat.send(player, on ? ChatColor.GREEN + "Quest HUD on." : ChatColor.YELLOW + "Quest HUD off. Use /quests hud to turn it on.");
 		}
 
 		case "notify" -> {
 			boolean on = !qm.getData(player).isNotifyEnabled();
 			qm.getData(player).setNotifyEnabled(on);
-			Chat.send(player, on ? ChatColor.GREEN + "You'll be told when new quests are available."
-					: ChatColor.YELLOW + "New quest messages off. Use /quests notify to turn them back on.");
+			Chat.send(player, on ? ChatColor.GREEN + "Quest notifications on."
+					: ChatColor.YELLOW + "Quest notifications off.");
 		}
 
 		case "waypoints" -> {

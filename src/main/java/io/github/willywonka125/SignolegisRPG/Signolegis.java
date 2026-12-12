@@ -612,7 +612,7 @@ public void onEnable() {
 		   case "quest", "q" -> options.addAll(List.of("edit", "reload", "list", "here", "start", "reset"));
 		   case "npcquest", "nq" -> options.addAll(List.of("add", "remove", "pool", "list"));
 		   case "gen" -> options.addAll(List.of("templates", "generate", "offers", "list", "install", "refresh"));
-		   case "givers" -> options.addAll(List.of("here", "fill", "reset", "clear", "list"));
+		   case "givers" -> options.addAll(List.of("here", "fill", "reset", "clear", "chests", "list"));
 		   case "level", "lvl" -> {
 			   options.addAll(List.of("set", "give", "zone"));
 			   getServer().getOnlinePlayers().forEach(p -> options.add(p.getName()));

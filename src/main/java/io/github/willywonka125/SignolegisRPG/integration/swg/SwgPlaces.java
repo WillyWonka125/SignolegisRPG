@@ -302,4 +302,13 @@ class SwgPlaces implements Places {
 		return new PlaceRef(PlaceKind.WORLD_TREE, t.id(), worldName(t.worldId()), t.name(), "world_tree", t.center().x(),
 				t.center().z(), 0, false);
 	}
+	@Override
+	public List<Location> buildingChests(World w, long poiId) {
+		if (poiId == 0 || !isActive(w)) {
+			return List.of();
+		}
+		List<Location> out = new ArrayList<>();
+		api.poi(w, poiId).ifPresent(p -> p.chests().forEach(c -> out.add(new Location(w, c.pos().x(), c.pos().y(), c.pos().z()))));
+		return out;
+	}
 }

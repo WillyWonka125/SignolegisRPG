@@ -75,6 +75,11 @@ swg:
       chancellor, master, stablehand, fisherman, servant]
     # A settlement with no NPC spots gets one giver with this job at its plaza.
     fallback_job: elder
+    # The loot chests in a giver's building become its chest: each player gets their own copy, which
+    # only opens once they've finished every quest that giver offers right now, and refills with
+    # each day's new offers. Existing givers get theirs when a player next visits; /sg givers chests
+    # links them again (e.g. after unregistering one).
+    chests: true
     # Villager profession for each job (minecraft names: armorer, butcher, cartographer, cleric,
     # farmer, fisherman, fletcher, leatherworker, librarian, mason, nitwit, shepherd, toolsmith,
     # weaponsmith, none). Jobs not listed get none.
