@@ -1,5 +1,7 @@
 package io.github.willywonka125.SignolegisRPG.quests.progress;
 
+import java.util.Set;
+import java.util.HashSet;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -178,6 +180,34 @@ public class QuestProgressStore {
 		for (UUID uuid : new ArrayList<>(loaded.keySet())) {
 			save(uuid);
 		}
+	}
+
+	/** @return Every player with progress: loaded ones and saved files. */
+	public Set<UUID> allPlayers() {
+		Set<UUID> all = new HashSet<>(loaded.keySet());
+		String[] names = folder.list();
+		if (names != null) {
+			for (String name : names) {
+				if (name.endsWith(".yml")) {
+					try {
+						all.add(UUID.fromString(name.substring(0, name.length() - 4)));
+					} catch (IllegalArgumentException ignored) {
+						// not a player file
+					}
+				}
+			}
+		}
+		return all;
+	}
+
+	/** @return The player's data, without keeping it in memory if it wasn't already. */
+	public PlayerQuestData peek(UUID uuid) {
+		PlayerQuestData data = loaded.get(uuid);
+		return data != null ? data : load(uuid);
+	}
+
+	public boolean isLoaded(UUID uuid) {
+		return loaded.containsKey(uuid);
 	}
 
 	/** @return true if this player has a saved progress file. */

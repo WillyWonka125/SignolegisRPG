@@ -1,5 +1,6 @@
 package io.github.willywonka125.SignolegisRPG.quests;
 
+import io.github.willywonka125.SignolegisRPG.util.Locations;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -154,7 +155,7 @@ public class QuestWaypoints implements Listener {
 				continue;
 			}
 			Location at = npc.isSpawned() && npc.getEntity() != null ? npc.getEntity().getLocation() : npc.getStoredLocation();
-			if (at == null || at.getWorld() != here.getWorld() || at.distanceSquared(here) > range * range) {
+			if (at == null || Locations.world(at) != here.getWorld() || at.distanceSquared(here) > range * range) {
 				continue;
 			}
 			if (si.getQuestMarkers().giverState(player, npc, trait) == GiverState.AVAILABLE) {
@@ -184,7 +185,7 @@ public class QuestWaypoints implements Listener {
 				continue;
 			}
 			Location target = targetOf(player, questId + "/" + e.getKey(), obj);
-			if (target != null && target.getWorld() == world) {
+			if (target != null && Locations.world(target) == world) {
 				wanted.put(id("target:" + questId + "/" + e.getKey()),
 						new Sent(target.getBlockX(), target.getBlockY(), target.getBlockZ(), TARGET_COLOR));
 			}

@@ -1,5 +1,7 @@
 package io.github.willywonka125.SignolegisRPG.quests.bosses;
 
+import io.github.willywonka125.SignolegisRPG.util.Locations;
+import org.bukkit.World;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -122,6 +124,17 @@ public class BossFights implements Listener {
 			clear(f);
 		}
 		fights.clear();
+	}
+
+	/** The world is unloading: its fights end and their bosses and minions go. */
+	public void endInWorld(World world) {
+		for (Iterator<Fight> it = fights.values().iterator(); it.hasNext();) {
+			Fight f = it.next();
+			if (world.equals(Locations.world(f.spot))) {
+				it.remove();
+				end(f, "");
+			}
+		}
 	}
 
 	private int arenaTimeout() {

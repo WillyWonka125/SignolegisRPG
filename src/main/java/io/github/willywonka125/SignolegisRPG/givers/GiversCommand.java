@@ -1,5 +1,6 @@
 package io.github.willywonka125.SignolegisRPG.givers;
 
+import io.github.willywonka125.SignolegisRPG.util.Locations;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -148,7 +149,7 @@ public class GiversCommand {
 	private String placeName(String key, Location near) {
 		int slash = key.lastIndexOf('/');
 		int colon = key.lastIndexOf(':');
-		if (near == null || near.getWorld() == null || slash < 0 || colon < slash) {
+		if (Locations.world(near) == null || slash < 0 || colon < slash) {
 			return key;
 		}
 		try {

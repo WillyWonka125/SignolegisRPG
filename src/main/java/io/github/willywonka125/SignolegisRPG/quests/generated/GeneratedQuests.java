@@ -982,6 +982,20 @@ public class GeneratedQuests implements Listener {
 		}
 	}
 
+	/** @return Ids of the generated quests made in this world (not ones that already ended). */
+	public List<String> idsInWorld(String world) {
+		return infos.entrySet().stream().filter(e -> e.getValue().world().equalsIgnoreCase(world) && !ended.containsKey(e.getKey()))
+				.map(Map.Entry::getKey).toList();
+	}
+
+	/** The world is being deleted: ends its quests for everyone and drops them (offline players: when they join). */
+	public void removeWorld(String world, String message) {
+		for (String id : idsInWorld(world)) {
+			endForEveryone(id, message);
+			maybeDelete(id);
+		}
+	}
+
 	/** Takes the quest out of every offer and ends it for everyone doing it (offline players: when they join). */
 	private void endForEveryone(String id, String message) {
 		ended.put(id, message);

@@ -271,6 +271,34 @@ public class QuestManager {
 		return true;
 	}
 
+	/** @return Every player's active quests, online or not (players without any are left out). */
+	public Map<UUID, List<ActiveQuest>> allActive() {
+		Map<UUID, List<ActiveQuest>> all = new HashMap<>();
+		for (UUID uuid : store.allPlayers()) {
+			List<ActiveQuest> active = new ArrayList<>(store.peek(uuid).getActive().values());
+			if (!active.isEmpty()) {
+				all.put(uuid, active);
+			}
+		}
+		return all;
+	}
+
+	/** Like {@link #end(Player, String, String)}; an offline player's quest is removed without a message. */
+	public void end(UUID uuid, String questId, String message) {
+		Player online = Bukkit.getPlayer(uuid);
+		if (online != null) {
+			end(online, questId, message);
+			return;
+		}
+		boolean keep = store.isLoaded(uuid);
+		if (store.get(uuid).removeActive(questId) != null) {
+			store.save(uuid);
+		}
+		if (!keep) {
+			store.unload(uuid);
+		}
+	}
+
 	// -- Offers (quests offered in chat) -------------
 
 	/**

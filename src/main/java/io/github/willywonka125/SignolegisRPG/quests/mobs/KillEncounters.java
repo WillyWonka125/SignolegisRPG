@@ -1,5 +1,7 @@
 package io.github.willywonka125.SignolegisRPG.quests.mobs;
 
+import io.github.willywonka125.SignolegisRPG.util.Locations;
+import org.bukkit.World;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -394,6 +396,17 @@ public class KillEncounters implements Listener {
 			if (en.holder.equals(holder)) {
 				it.remove();
 				end(en, why);
+			}
+		}
+	}
+
+	/** The world is unloading: its encounters end and their mobs go. */
+	public void endInWorld(World world) {
+		for (Iterator<Encounter> it = encounters.values().iterator(); it.hasNext();) {
+			Encounter en = it.next();
+			if (world.equals(Locations.world(en.spot))) {
+				it.remove();
+				end(en, "");
 			}
 		}
 	}
