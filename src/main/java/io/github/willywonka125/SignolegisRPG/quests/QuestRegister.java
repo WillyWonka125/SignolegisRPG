@@ -370,7 +370,8 @@ public class QuestRegister {
 					os.set("quest_id", id);
 					os.set("objective_id", objId);
 					os.set("quest_level", level);
-					os.set("quest_item_names", itemNames);
+					// createSection, not set: set() stores a Map as-is and getConfigurationSection() can't read it back.
+					os.createSection("quest_item_names", itemNames);
 				}
 				Objective o = objectives.create(os, where + ", " + objId);
 				if (o == null) {

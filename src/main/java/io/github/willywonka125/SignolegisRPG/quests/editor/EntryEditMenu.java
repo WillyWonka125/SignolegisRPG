@@ -95,6 +95,10 @@ class EntryEditMenu extends EditorMenu {
 		if (click == ClickType.SHIFT_RIGHT && !field.required()) {
 			if (field.kind() == FieldKind.PLACE) {
 				clearPlace();
+			} else if (field.kind() == FieldKind.LOCATION) {
+				for (String k : new String[] { "world", "x", "y", "z" }) {
+					entry.values.remove(k);
+				}
 			} else {
 				entry.values.remove(field.key());
 			}

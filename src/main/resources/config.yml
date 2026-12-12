@@ -142,6 +142,16 @@ progression:
   # A quest boss is worth this share of a level's XP (at the quest's level), split by damage dealt.
   boss_xp: 0.30
 
+# Mobs that KILL objectives with a spot spawn for the quest holder. They only target and hurt
+# players on that quest.
+quest_mobs:
+  # Most of one encounter's mobs alive at once (more come as they die, until enough are dead).
+  max_alive: 6
+  # Most encounter mobs on the server at once (all encounters together).
+  max_total: 80
+  # Seconds the holder may stay away (more than radius + 16 blocks from the spot) before the mobs leave.
+  leave_timeout: 30
+
 # Quest bosses (BOSS objectives). Health and damage are x (1 + level_scale x (quest level - 1)).
 bosses:
   # Seconds the quest holder may stay outside the arena before the fight resets.

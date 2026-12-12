@@ -94,6 +94,10 @@ public class GeneratedQuests implements Listener {
 	private final Random random = new Random();
 
 	private final Map<String, QuestTemplate> templates = new LinkedHashMap<>();
+	/** From the last loadTemplates(): templates skipped because of a problem (logged to the console). */
+	private int lastSkipped;
+	/** From the last loadTemplates(): templates left out by quests.generated.creators. */
+	private int lastLeftOut;
 	/** Every loaded generated quest's origin, by quest id. */
 	private final Map<String, GeneratedInfo> infos = new LinkedHashMap<>();
 	/** Offers by giver key. */
@@ -214,7 +218,19 @@ public class GeneratedQuests implements Listener {
 		}
 		logger.info("Loaded " + templates.size() + " quest template(s)."
 				+ (skippedByCreator > 0 ? " " + skippedByCreator + " left out by quests.generated.creators." : ""));
+		lastLeftOut = skippedByCreator;
+		lastSkipped = files.length - templates.size() - skippedByCreator;
 		return templates.size();
+	}
+
+	/** @return How many templates the last loadTemplates() skipped because of a problem (see the console). */
+	public int getLastSkipped() {
+		return lastSkipped;
+	}
+
+	/** @return How many templates the last loadTemplates() left out because of quests.generated.creators. */
+	public int getLastLeftOut() {
+		return lastLeftOut;
 	}
 
 	private void copyDefaultTemplates() {
@@ -275,7 +291,7 @@ public class GeneratedQuests implements Listener {
 		Map<String, Object> values = new HashMap<>();
 		values.put("giver.name", "Example");
 		values.put("giver.place", "Example");
-		values.put("giver.npc", -1);
+		values.put("giver.npc", 0); // any valid id; TALK/DELIVER reject negative ids
 		if (t.target() != null) {
 			World any = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0);
 			putPlace(values, new PlaceRef(t.target().kind(), 1, any != null ? any.getName() : "world", "Example",

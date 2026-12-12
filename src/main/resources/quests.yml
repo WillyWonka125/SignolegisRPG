@@ -24,6 +24,11 @@
 #
 # Objective types (all accept an optional "description" to replace the generated one):
 #   KILL      { type: KILL, entity: ZOMBIE, amount: 10 }            entity optional (= any mob)
+#             { type: KILL, entity: PILLAGER, amount: 6, world: w, x: 410, z: -980, radius: 24 }
+#                                     with a spot, the quest spawns its own mobs there when the player comes
+#                                     within radius (default 24), and only those count. y optional (surface).
+#                                     They only target and hurt players on the quest; they leave if the player
+#                                     dies, logs out or stays away (config.yml quest_mobs).
 #   COLLECT   { type: COLLECT, items: [ ... ] }                      have the items (nothing taken)
 #   DELIVER   { type: DELIVER, npc: 12, items: [ ... ] }             right-click the NPC; items taken
 #   TALK      { type: TALK, npc: 12 }                                right-click the NPC

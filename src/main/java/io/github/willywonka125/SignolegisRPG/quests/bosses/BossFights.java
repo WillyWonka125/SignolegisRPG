@@ -12,7 +12,6 @@ import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -22,30 +21,20 @@ import org.bukkit.block.Block;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
-import org.bukkit.entity.AbstractSkeleton;
-import org.bukkit.entity.Ageable;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Tameable;
-import org.bukkit.entity.WitherSkeleton;
-import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityCombustByBlockEvent;
-import org.bukkit.event.entity.EntityCombustByEntityEvent;
-import org.bukkit.event.entity.EntityCombustEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
-import org.bukkit.inventory.EntityEquipment;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
@@ -53,6 +42,7 @@ import org.bukkit.util.Vector;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.progression.Levels;
 import io.github.willywonka125.SignolegisRPG.quests.Objective;
+import io.github.willywonka125.SignolegisRPG.quests.mobs.QuestMobs;
 import io.github.willywonka125.SignolegisRPG.quests.Quest;
 import io.github.willywonka125.SignolegisRPG.quests.QuestManager;
 import io.github.willywonka125.SignolegisRPG.quests.Stage;
@@ -235,7 +225,8 @@ public class BossFights implements Listener {
 		}
 		f.minions.removeIf(m -> !m.isValid());
 		List<Player> inArena = playersInArena(f);
-		target(f, holder, inArena);
+		List<Player> fighters = fighters(f, inArena);
+		target(f, holder, fighters);
 		// Health bar for everyone in the arena.
 		double max = maxHealth(f.boss);
 		double frac = Math.max(0, Math.min(1, f.boss.getHealth() / max));
@@ -252,13 +243,13 @@ public class BossFights implements Listener {
 			for (Player p : inArena) {
 				p.sendMessage(ChatColor.RED + Text.strip(f.obj.getName()) + (f.phase == 2 ? " is enraged!" : " calls for help!"));
 			}
-			spawnMinions(f, 2 + Math.min(4, inArena.size() - 1));
+			spawnMinions(f, 2 + Math.min(4, Math.max(0, fighters.size() - 1)));
 			f.boss.getWorld().playSound(f.boss.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 1f, 1f);
 		}
 		// Abilities.
-		if (!f.obj.getAbilities().isEmpty() && now >= f.nextAbility && !inArena.isEmpty()) {
+		if (!f.obj.getAbilities().isEmpty() && now >= f.nextAbility && !fighters.isEmpty()) {
 			String ability = f.obj.getAbilities().get(random.nextInt(f.obj.getAbilities().size()));
-			useAbility(f, ability, inArena);
+			useAbility(f, ability, fighters);
 			f.nextAbility = now + (f.phase >= 2 ? 4000 : 7000) + random.nextInt(2000);
 		}
 		return null;
@@ -297,21 +288,32 @@ public class BossFights implements Listener {
 		return out;
 	}
 
-	/** The boss goes for the holder when it can, else the nearest player in the arena; minions too. */
-	private void target(Fight f, Player holder, List<Player> inArena) {
-		Player prefer = inArena.contains(holder) ? holder : nearest(f.boss.getLocation(), inArena);
-		if (f.boss instanceof Mob mob && prefer != null) {
+	/**
+	 * @return Players in the arena who are on the quest (the holder, or others with this boss in their current
+	 *         stage). Only they are targeted and hit by abilities; bystanders are left alone (see MobGuards).
+	 */
+	private List<Player> fighters(Fight f, List<Player> inArena) {
+		List<Player> out = new ArrayList<>();
+		for (Player p : inArena) {
+			if (si.getMobGuards().isInvolved(p, f.key)) {
+				out.add(p);
+			}
+		}
+		return out;
+	}
+
+	/** The boss goes for the holder when it can, else the nearest fighter; minions go for the nearest fighter. */
+	private void target(Fight f, Player holder, List<Player> fighters) {
+		Player prefer = fighters.contains(holder) ? holder : nearest(f.boss.getLocation(), fighters);
+		if (f.boss instanceof Mob mob) {
 			LivingEntity t = mob.getTarget();
-			if (!(t instanceof Player tp) || !inArena.contains(tp)) {
+			if (!(t instanceof Player tp) || !fighters.contains(tp)) {
 				mob.setTarget(prefer);
 			}
 		}
 		for (LivingEntity m : f.minions) {
-			if (m instanceof Mob mob && (mob.getTarget() == null || !(mob.getTarget() instanceof Player))) {
-				Player n = nearest(m.getLocation(), inArena);
-				if (n != null) {
-					mob.setTarget(n);
-				}
+			if (m instanceof Mob mob && !(mob.getTarget() instanceof Player tp && fighters.contains(tp))) {
+				mob.setTarget(nearest(m.getLocation(), fighters));
 			}
 		}
 	}
@@ -378,29 +380,14 @@ public class BossFights implements Listener {
 		}
 	}
 
-	/** Health x multiplier, adult, armed, not saved with the world, drops nothing it was given. */
+	/** Health x multiplier, plus QuestMobs.prepare (adult, armed, not saved with the world...). */
 	private static void prepare(LivingEntity le, double healthMultiplier) {
 		AttributeInstance hp = le.getAttribute(Attribute.MAX_HEALTH);
 		if (hp != null) {
 			hp.setBaseValue(Math.min(2048, hp.getBaseValue() * Math.max(0.1, healthMultiplier)));
 			le.setHealth(hp.getValue());
 		}
-		le.setRemoveWhenFarAway(false);
-		le.setPersistent(false);
-		if (le instanceof Ageable a) {
-			a.setAdult();
-		}
-		EntityEquipment eq = le.getEquipment();
-		if (eq != null) {
-			if (le instanceof WitherSkeleton) {
-				eq.setItemInMainHand(new ItemStack(Material.STONE_SWORD));
-			} else if (le instanceof AbstractSkeleton) {
-				eq.setItemInMainHand(new ItemStack(Material.BOW));
-			} else if (le instanceof Zombie) {
-				eq.setItemInMainHand(new ItemStack(Material.IRON_SWORD));
-			}
-			eq.setItemInMainHandDropChance(0f);
-		}
+		QuestMobs.prepare(le);
 	}
 
 	private static double maxHealth(LivingEntity le) {
@@ -410,6 +397,7 @@ public class BossFights implements Listener {
 
 	// -- Abilities ----------------------------------
 
+	/** @param inArena The fighters (players on the quest in the arena); nobody else is hit. */
 	private void useAbility(Fight f, String ability, List<Player> inArena) {
 		LivingEntity boss = f.boss;
 		Location at = boss.getLocation();
@@ -425,7 +413,7 @@ public class BossFights implements Listener {
 					Location c = boss.getLocation();
 					c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.8f);
 					c.getWorld().spawnParticle(Particle.EXPLOSION, c, 6, 2, 0.2, 2, 0);
-					for (Player p : playersInArena(f)) {
+					for (Player p : fighters(f, playersInArena(f))) {
 						if (p.getLocation().distanceSquared(c) <= 25) {
 							hurt(p, boss, 3 * f.obj.getDamage() * f.scale);
 							Vector away = p.getLocation().toVector().subtract(c.toVector()).setY(0);
@@ -620,18 +608,13 @@ public class BossFights implements Listener {
 		}
 	}
 
-	/** Bosses and minions hit harder; they don't hurt each other. */
+	/** Bosses and minions hit harder. (Who they may hurt at all is up to MobGuards.) */
 	@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
 	public void onBossHits(EntityDamageByEntityEvent e) {
 		Entity source = e.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Entity s ? s : e.getDamager();
 		boolean isBoss = source.getPersistentDataContainer().has(bossKey, PersistentDataType.STRING);
 		boolean isMinion = source.getPersistentDataContainer().has(minionKey, PersistentDataType.STRING);
 		if (!isBoss && !isMinion) {
-			return;
-		}
-		if (e.getEntity().getPersistentDataContainer().has(bossKey, PersistentDataType.STRING)
-				|| e.getEntity().getPersistentDataContainer().has(minionKey, PersistentDataType.STRING)) {
-			e.setCancelled(true);
 			return;
 		}
 		if (abilityDamage) {
@@ -664,21 +647,7 @@ public class BossFights implements Listener {
 				|| e.getPersistentDataContainer().has(minionKey, PersistentDataType.STRING);
 	}
 
-	/** No burning in daylight. */
-	@EventHandler(ignoreCancelled = true)
-	public void onCombust(EntityCombustEvent e) {
-		if (!(e instanceof EntityCombustByEntityEvent) && !(e instanceof EntityCombustByBlockEvent) && tagged(e.getEntity())) {
-			e.setCancelled(true);
-		}
-	}
-
-	/** No zombie-to-drowned, piglin-to-zombified-piglin etc. */
-	@EventHandler(ignoreCancelled = true)
-	public void onTransform(EntityTransformEvent e) {
-		if (tagged(e.getEntity())) {
-			e.setCancelled(true);
-		}
-	}
+	// No daylight burning, transforming, hurting bystanders etc.: see MobGuards.
 
 	/** Leftovers from a crash (they're normally not saved): removed when their chunk loads. */
 	@EventHandler

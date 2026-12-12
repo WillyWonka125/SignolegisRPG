@@ -76,8 +76,11 @@ public final class EditorSchemas {
 			TYPES.put(kind, new LinkedHashMap<>());
 		}
 		objective("KILL", Material.IRON_SWORD, "Kill mobs.", Map.of("amount", 1),
-				new Field("entity", FieldKind.ENTITY, "Mob type", false, "Empty = any mob."),
+				new Field("entity", FieldKind.ENTITY, "Mob type", false, "Empty = any mob (not with a spawn spot)."),
 				new Field("amount", FieldKind.INT, "Amount", true, "How many to kill."),
+				new Field("", FieldKind.LOCATION, "Spawn spot", false,
+						"Optional. Click to use where you stand: the quest spawns the mobs there, and only they count."),
+				new Field("radius", FieldKind.INT, "Spawn radius", false, "How close the player must come. Default 24."),
 				DESCRIPTION);
 		objective("COLLECT", Material.CHEST, "Have items in your inventory (nothing is taken).", Map.of(),
 				new Field("items", FieldKind.ITEMS, "Items", true, "Click items in your inventory to add them."),

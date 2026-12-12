@@ -217,6 +217,14 @@ public class AnchorGivers implements Listener {
 	 * @return How many givers were created.
 	 */
 	public int fill(World w, PlaceRef p, boolean force) {
+		return fill(w, p, force, false);
+	}
+
+	/**
+	 * @param all true = ignore the place's cap: a giver at every free NPC spot in loaded chunks
+	 * (jobs in swg.givers.exclude still get none). For /sg givers fill max.
+	 */
+	public int fill(World w, PlaceRef p, boolean force, boolean all) {
 		if (!citizensReady || !hostsGivers(p)) {
 			return 0;
 		}
@@ -248,6 +256,9 @@ public class AnchorGivers implements Listener {
 			}
 		}
 		Collections.shuffle(free, random);
+		if (all) {
+			need = free.size();
+		}
 		while (need > 0) {
 			// Best free spot in a loaded chunk: a job not here yet, then by job_order.
 			AnchorRef best = free.stream().filter(a -> w.isChunkLoaded(a.x() >> 4, a.z() >> 4))

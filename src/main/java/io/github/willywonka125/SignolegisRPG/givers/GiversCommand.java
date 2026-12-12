@@ -18,7 +18,7 @@ import net.citizensnpcs.api.npc.NPC;
  * /sg givers ... : quest givers at generated places, for admins. Works on the town or site you stand in.
  * <ul>
  * <li>/sg givers here - its givers, its share, and its free NPC spots</li>
- * <li>/sg givers fill - try to create its missing givers now</li>
+ * <li>/sg givers fill [max] - try to create its missing givers now; max = one at every NPC spot, ignoring the cap</li>
  * <li>/sg givers reset - remove its givers; new ones come on the next visit</li>
  * <li>/sg givers clear - remove its givers for good</li>
  * <li>/sg givers list - every place with givers</li>
@@ -57,7 +57,8 @@ public class GiversCommand {
 		switch (sub) {
 		case "here" -> here(player, givers, place);
 		case "fill" -> {
-			int made = givers.fill(player.getWorld(), place, true);
+			boolean max = args.length > 2 && args[2].equalsIgnoreCase("max");
+			int made = givers.fill(player.getWorld(), place, true, max);
 			player.sendMessage(ChatColor.GREEN + "Created " + made + " quest giver(s) at " + place.name() + "."
 					+ (made == 0 ? ChatColor.GRAY + " (Full, no free NPC spots, or the free ones are in unloaded chunks: /sg givers here)" : ""));
 		}
@@ -110,7 +111,8 @@ public class GiversCommand {
 
 	private void help(Player player) {
 		player.sendMessage(ChatColor.AQUA + "/sg givers here" + ChatColor.GREEN + " - Quest givers of the town/site you're in.");
-		player.sendMessage(ChatColor.AQUA + "/sg givers fill" + ChatColor.GREEN + " - Create its missing givers now.");
+		player.sendMessage(ChatColor.AQUA + "/sg givers fill [max]" + ChatColor.GREEN
+				+ " - Create its missing givers now. max = one at every NPC spot (in loaded chunks), ignoring the cap.");
 		player.sendMessage(ChatColor.AQUA + "/sg givers reset" + ChatColor.GREEN + " - Remove them; new ones on the next visit.");
 		player.sendMessage(ChatColor.AQUA + "/sg givers clear" + ChatColor.GREEN + " - Remove them for good.");
 		player.sendMessage(ChatColor.AQUA + "/sg givers list" + ChatColor.GREEN + " - Every place with givers.");

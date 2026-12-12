@@ -35,6 +35,8 @@ import io.github.willywonka125.SignolegisRPG.progression.LevelCommand;
 import io.github.willywonka125.SignolegisRPG.progression.Levels;
 import io.github.willywonka125.SignolegisRPG.quests.QuestItems;
 import io.github.willywonka125.SignolegisRPG.quests.bosses.BossFights;
+import io.github.willywonka125.SignolegisRPG.quests.mobs.KillEncounters;
+import io.github.willywonka125.SignolegisRPG.quests.mobs.MobGuards;
 import io.github.willywonka125.SignolegisRPG.quests.bosses.FindSpots;
 import io.github.willywonka125.SignolegisRPG.progression.Progression;
 import io.github.willywonka125.SignolegisRPG.quests.QuestNotifier;
@@ -97,6 +99,8 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private Levels levels = null;
 	private QuestItems questItems = null;
 	private BossFights bossFights = null;
+	private MobGuards mobGuards = null;
+	private KillEncounters killEncounters = null;
 	private FindSpots findSpots = null;
 	private Gear gear = null;
 	private LevelCommand levelCommand = null;
@@ -180,7 +184,9 @@ public void onEnable() {
 		progression = new Progression(this);
 		levels = new Levels(this, progression);
 		questItems = new QuestItems(this);
+		mobGuards = new MobGuards(this);
 		bossFights = new BossFights(this);
+		killEncounters = new KillEncounters(this, mobGuards);
 		findSpots = new FindSpots(this);
 		gear = new Gear(this, progression);
 		levelCommand = new LevelCommand(this);
@@ -210,7 +216,9 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(questWaypoints, this);
 		getServer().getPluginManager().registerEvents(levels, this);
 		getServer().getPluginManager().registerEvents(questItems, this);
+		getServer().getPluginManager().registerEvents(mobGuards, this);
 		getServer().getPluginManager().registerEvents(bossFights, this);
+		getServer().getPluginManager().registerEvents(killEncounters, this);
 		getServer().getPluginManager().registerEvents(questEditor, this);
 		getServer().getPluginManager().registerEvents(generatedQuests, this);
 		getServer().getPluginManager().registerEvents(anchorGivers, this);
@@ -229,6 +237,7 @@ public void onEnable() {
 	   questWaypoints.start();
 	   levels.start();
 	   bossFights.start();
+	   killEncounters.start();
 	   findSpots.start();
 	   generatedQuests.start();
 	   anchorGivers.start();
@@ -250,6 +259,7 @@ public void onEnable() {
 	   chestInteractionListener.undoAll(); // take-only/put-only chests still open: undo before saving
 	   ch.saveOpenInventories();
 	   if (bossFights != null) bossFights.stop(); // bosses and minions vanish
+	   if (killEncounters != null) killEncounters.stop(); // so do KILL encounter mobs
 	   if (qm != null) qm.shutdown();
 	   if (questMarkers != null) questMarkers.removeAll();
 	   if (questEditor != null) questEditor.saveDrafts(); // unsaved editor drafts survive the restart
@@ -591,6 +601,8 @@ public void onEnable() {
 			   }
 		   } else if ((sub.equals("level") || sub.equals("lvl")) && (action.equals("set") || action.equals("give"))) {
 			   getServer().getOnlinePlayers().forEach(p -> options.add(p.getName()));
+		   } else if (sub.equals("givers") && action.equals("fill")) {
+			   options.add("max");
 		   } else if (sub.equals("gen") && action.equals("generate")) {
 			   options.addAll(generatedQuests.getTemplates().keySet());
 		   }
@@ -622,6 +634,8 @@ public void onEnable() {
    public Levels getLevels() { return levels; }
    public QuestItems getQuestItems() { return questItems; }
    public BossFights getBossFights() { return bossFights; }
+   public MobGuards getMobGuards() { return mobGuards; }
+   public KillEncounters getKillEncounters() { return killEncounters; }
    public Gear getGear() { return gear; }
    public WorldGen getWorldGen() { return worldGen; }
    public QuestEditor getQuestEditor() { return questEditor; }

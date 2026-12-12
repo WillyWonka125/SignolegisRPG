@@ -55,6 +55,9 @@
 #     y: "{place.boss_y}", z: "{place.boss_z}", minions: SKELETON, abilities: [slam, summon, fire, teleport],
 #     drop: relic }           # optional: health (x normal, default 6), damage (default 1.5), radius, arena
 #   { type: FIND, item: relic, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}" }
+#   { type: KILL, entity: PILLAGER, amount: 6, world: "{place.world}", x: "{place.x}", z: "{place.z}" }
+#                             # with a spot, the quest spawns these mobs when the player comes near (radius,
+#                             # default 24) and only they count; without one, kills anywhere count
 #   { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: relic } ] }
 #   { type: GEAR, slot: weapon }   # reward: weapon, armor, tool or any; level = quest level, stronger for harder quests
 #   { type: XP, size: auto }       # XP from how much work the quest is (its complexity)

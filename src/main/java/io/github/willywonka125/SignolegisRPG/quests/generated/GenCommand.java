@@ -141,8 +141,16 @@ public class GenCommand {
 		case "install" -> {
 			int copied = gen.installBundledTemplates();
 			int loaded = gen.loadTemplates();
-			player.sendMessage(ChatColor.GREEN + "Copied " + copied + " bundled template(s) the server didn't have; "
-					+ loaded + " template(s) loaded. (Existing files were not changed.)");
+			int skipped = gen.getLastSkipped();
+			int leftOut = gen.getLastLeftOut();
+			player.sendMessage(ChatColor.GREEN + "Copied " + copied + " bundled template(s) the server didn't have. "
+					+ "Existing files were not changed.");
+			player.sendMessage(ChatColor.GREEN + "Templates in the folder: " + loaded + " loaded"
+					+ (skipped > 0 ? ChatColor.RED + ", " + skipped + " skipped" + ChatColor.GREEN : "")
+					+ (leftOut > 0 ? ", " + leftOut + " left out by quests.generated.creators" : "") + ".");
+			if (skipped > 0) {
+				player.sendMessage(ChatColor.RED + "Check the console for why each skipped template didn't load.");
+			}
 		}
 
 		case "refresh" -> {
