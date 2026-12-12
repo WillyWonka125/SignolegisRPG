@@ -51,6 +51,10 @@ public class LevelInfoCommand implements CommandExecutor {
 				.add(QuestHud.xpBar(fraction) + ChatColor.GRAY + " " + (int) Math.floor(fraction * 100) + "%")
 				.add(ChatColor.GRAY + "XP: " + ChatColor.WHITE + Levels.format(xp) + ChatColor.GRAY + " / " + Levels.format(needed))
 				.add(ChatColor.GRAY + "To level " + (level + 1) + ": " + ChatColor.AQUA + Levels.format(levels.xpToNextLevel(target)) + " XP");
+		String reward = si.getLevelRewards().nextRewardLine(level);
+		if (reward != null) {
+			out.add(reward);
+		}
 		PlayerQuestData data = si.getQuestManager().getData(target);
 		if (data.getBoostLevelsLeft() > 0) {
 			out.add(ChatColor.LIGHT_PURPLE + "Story boost: x" + Levels.trim(data.getBoostMultiplier()) + " XP for "

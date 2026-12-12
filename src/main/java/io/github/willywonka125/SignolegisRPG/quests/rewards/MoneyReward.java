@@ -36,17 +36,53 @@ public class MoneyReward implements Reward {
 		}
 	}
 
+	/** @return Vault's economy (a net.milkbowl.vault.economy.Economy), or null without Vault or an economy plugin. */
+	public static Object economy() {
+		try {
+			RegisteredServiceProvider<?> provider = Bukkit.getServicesManager().getRegistration(Class.forName(ECONOMY_CLASS));
+			return provider == null ? null : provider.getProvider();
+		} catch (ClassNotFoundException ex) {
+			return null;
+		}
+	}
+
+	/** Pays the player through an {@link #economy()}. @return Whether the economy accepted it. */
+	public static boolean deposit(Object economy, Player player, double amount) throws ReflectiveOperationException {
+		Method deposit = Class.forName(ECONOMY_CLASS).getMethod("depositPlayer", OfflinePlayer.class, double.class);
+		Object response = deposit.invoke(economy, player, amount);
+		return response == null || (boolean) response.getClass().getMethod("transactionSuccess").invoke(response);
+	}
+
+	/** @return The amount with the economy's currency name, or "N coins" if it can't say. */
+	public static String format(Object economy, double amount) {
+		try {
+			Method format = Class.forName(ECONOMY_CLASS).getMethod("format", double.class);
+			String text = (String) format.invoke(economy, amount);
+			if (text != null && !text.isBlank()) {
+				return text;
+			}
+		} catch (ReflectiveOperationException ex) {
+			// fall back to coins
+		}
+		return coins(amount);
+	}
+
+	private static String coins(double amount) {
+		// Whole numbers without ".0"
+		return (amount == Math.rint(amount) ? String.valueOf((long) amount) : String.valueOf(amount)) + " coins";
+	}
+
 	@Override
 	public void give(Player player) {
 		try {
-			Class<?> economyClass = Class.forName(ECONOMY_CLASS);
-			RegisteredServiceProvider<?> provider = Bukkit.getServicesManager().getRegistration(economyClass);
-			if (provider == null) {
+			Object economy = economy();
+			if (economy == null) {
 				logger.warning("MONEY reward for " + player.getName() + " not given: no economy plugin is registered with Vault.");
 				return;
 			}
-			Method deposit = economyClass.getMethod("depositPlayer", OfflinePlayer.class, double.class);
-			deposit.invoke(provider.getProvider(), player, amount);
+			if (!deposit(economy, player, amount)) {
+				logger.warning("MONEY reward for " + player.getName() + " not given: the economy refused it.");
+			}
 		} catch (ReflectiveOperationException ex) {
 			logger.warning("MONEY reward for " + player.getName() + " not given: " + ex);
 		}
@@ -54,7 +90,6 @@ public class MoneyReward implements Reward {
 
 	@Override
 	public String getDescription() {
-		// Whole numbers without ".0"
-		return (amount == Math.rint(amount) ? String.valueOf((long) amount) : String.valueOf(amount)) + " coins";
+		return coins(amount);
 	}
 }

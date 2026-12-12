@@ -154,6 +154,17 @@ progression:
     story: 25
   # A quest boss is worth this many times a normal mob of its level (combat.mobs.xp_*), split by damage dealt.
   boss_xp: 25
+  # Money (Vault) paid for each level gained. # DRAFT numbers
+  # Amount = money.base + money.per_level x the new level (level 10 = 120). Every "every" levels
+  # also pays milestone.money on top (level 10 = 120 + 250). every: 0 turns the bonus off.
+  level_rewards:
+    enabled: true
+    money:
+      base: 20
+      per_level: 10
+    milestone:
+      every: 5
+      money: 250
 
 # Mobs that KILL objectives with a spot spawn for the quest holder. They only target and hurt
 # players on that quest.
