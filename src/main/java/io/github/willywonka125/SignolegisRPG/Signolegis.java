@@ -102,6 +102,7 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private QuestWaypoints questWaypoints = null;
 	private Progression progression = null;
 	private Levels levels = null;
+	private io.github.willywonka125.SignolegisRPG.progression.LevelRewards levelRewards = null;
 	private QuestItems questItems = null;
 	private BossFights bossFights = null;
 	private MobGuards mobGuards = null;
@@ -191,6 +192,7 @@ public void onEnable() {
 		questWaypoints = new QuestWaypoints(this);
 		progression = new Progression(this);
 		levels = new Levels(this, progression);
+		levelRewards = new io.github.willywonka125.SignolegisRPG.progression.LevelRewards(this);
 		questItems = new QuestItems(this);
 		mobGuards = new MobGuards(this);
 		bossFights = new BossFights(this);
@@ -228,6 +230,7 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(questMarkers, this);
 		getServer().getPluginManager().registerEvents(questWaypoints, this);
 		getServer().getPluginManager().registerEvents(levels, this);
+		getServer().getPluginManager().registerEvents(levelRewards, this);
 		getServer().getPluginManager().registerEvents(questItems, this);
 		getServer().getPluginManager().registerEvents(mobGuards, this);
 		getServer().getPluginManager().registerEvents(bossFights, this);
@@ -653,6 +656,7 @@ public void onEnable() {
    public QuestWaypoints getQuestWaypoints() { return questWaypoints; }
    public Progression getProgression() { return progression; }
    public Levels getLevels() { return levels; }
+   public io.github.willywonka125.SignolegisRPG.progression.LevelRewards getLevelRewards() { return levelRewards; }
    public QuestItems getQuestItems() { return questItems; }
    public BossFights getBossFights() { return bossFights; }
    public MobGuards getMobGuards() { return mobGuards; }
