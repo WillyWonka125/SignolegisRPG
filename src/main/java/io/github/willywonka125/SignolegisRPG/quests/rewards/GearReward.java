@@ -195,6 +195,7 @@ public class GearReward implements Reward {
 			Item dropped = player.getWorld().dropItem(player.getLocation(), left);
 			dropped.setOwner(player.getUniqueId());
 		}
+		si.getGearListener().refreshWarnings(player);
 		Chat.send(player, ChatColor.GOLD + "You received " + item.getItemMeta().getDisplayName() + ChatColor.GOLD + "."
 				+ (good && !boss ? ChatColor.YELLOW + " Huh. That's actually nice." : ""));
 	}

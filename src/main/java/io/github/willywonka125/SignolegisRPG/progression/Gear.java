@@ -29,6 +29,7 @@ import io.github.willywonka125.SignolegisRPG.combat.StatBlock;
  * <li>Stats come from the kind of item (sword, axe, chestplate...) x (1 + combat.gear_growth x (level - 1)) x the
  * item's quality roll, plus one rolled bonus stat, plus its enchantments (Sharpness, Protection...).</li>
  * <li>Lore shows "Level N" and the stat lines; both are rewritten when the level changes.</li>
+ * <li>Gear above its holder's level also gets red warning lines at the end of the lore (see {@link #updateWarning}).</li>
  * </ul>
  */
 public class Gear {
@@ -37,6 +38,10 @@ public class Gear {
 	private static final String LORE_PREFIX = ChatColor.DARK_AQUA + "Level ";
 	/** Lore lines starting with this are stat lines (an invisible marker, then the text). */
 	private static final String STAT_PREFIX = ChatColor.BLUE + "" + ChatColor.RESET;
+
+	/** How the two over-level warning lines start; only removed from items flagged as having a warning. */
+	private static final String WARNING_PREFIX = ChatColor.RED + "⚠ Level ";
+	private static final String PENALTY_PREFIX = ChatColor.RED + "Stats at ";
 
 	/** What an item is, for its stats. */
 	public enum Kind {
@@ -57,6 +62,7 @@ public class Gear {
 	private final Progression progression;
 	private final NamespacedKey key;
 	private final NamespacedKey rollKey;
+	private final NamespacedKey warningKey;
 	private final Random random = new Random();
 
 	public Gear(Signolegis instance, Progression progression) {
@@ -64,6 +70,7 @@ public class Gear {
 		this.progression = progression;
 		key = new NamespacedKey(instance, "gear_level");
 		rollKey = new NamespacedKey(instance, "gear_roll");
+		warningKey = new NamespacedKey(instance, "gear_warning");
 	}
 
 	// -- Kinds and caps -----------------------------
@@ -163,6 +170,10 @@ public class Gear {
 		meta.getPersistentDataContainer().remove(key);
 		meta.getPersistentDataContainer().remove(rollKey);
 		List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+		if (meta.getPersistentDataContainer().has(warningKey, PersistentDataType.BYTE)) {
+			lore = withWarning(lore, List.of());
+			meta.getPersistentDataContainer().remove(warningKey);
+		}
 		lore.removeIf(line -> line.startsWith(LORE_PREFIX) || line.startsWith(STAT_PREFIX));
 		meta.setLore(lore.isEmpty() ? null : lore);
 		item.setItemMeta(meta);
@@ -312,5 +323,55 @@ public class Gear {
 		top.addAll(lore);
 		meta.setLore(top);
 		item.setItemMeta(meta);
+	}
+
+	// -- Over-level warning -------------------------
+
+	/** @return The warning lines for gear above the player's level, or none if it works fully. */
+	static List<String> warningLines(int gearLevel, int playerLevel, double effectiveness) {
+		if (gearLevel <= playerLevel || effectiveness >= 1) {
+			return List.of();
+		}
+		// Rounded down, so weakened gear never reads as 100%.
+		int percent = (int) Math.floor(effectiveness * 100 + 1e-6);
+		return List.of(WARNING_PREFIX + gearLevel + " gear: you're level " + playerLevel,
+				PENALTY_PREFIX + percent + "% (\u2212" + (100 - percent) + "%)");
+	}
+
+	/** @return The lore with any old warning lines replaced by these, at the end. */
+	static List<String> withWarning(List<String> lore, List<String> warning) {
+		List<String> out = new ArrayList<>(lore);
+		out.removeIf(line -> line.startsWith(WARNING_PREFIX) || line.startsWith(PENALTY_PREFIX));
+		out.addAll(warning);
+		return out;
+	}
+
+	/**
+	 * Adds, updates or removes the item's warning lines for a holder of this level. Other lore is left alone.
+	 * @return true if the item changed.
+	 */
+	public boolean updateWarning(ItemStack item, int playerLevel) {
+		if (!isGear(item) || !item.hasItemMeta()) {
+			return false;
+		}
+		ItemMeta meta = item.getItemMeta();
+		boolean flagged = meta.getPersistentDataContainer().has(warningKey, PersistentDataType.BYTE);
+		List<String> warning = warningLines(getLevel(item), playerLevel, effectiveness(item, playerLevel));
+		if (!flagged && warning.isEmpty()) {
+			return false;
+		}
+		List<String> old = meta.hasLore() ? meta.getLore() : List.of();
+		List<String> lore = withWarning(old, warning);
+		if (lore.equals(old) && flagged == !warning.isEmpty()) {
+			return false;
+		}
+		if (warning.isEmpty()) {
+			meta.getPersistentDataContainer().remove(warningKey);
+		} else {
+			meta.getPersistentDataContainer().set(warningKey, PersistentDataType.BYTE, (byte) 1);
+		}
+		meta.setLore(lore.isEmpty() ? null : lore);
+		item.setItemMeta(meta);
+		return true;
 	}
 }
