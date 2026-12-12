@@ -112,6 +112,7 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private io.github.willywonka125.SignolegisRPG.combat.CombatListener combatListener = null;
 	private FindSpots findSpots = null;
 	private Gear gear = null;
+	private final io.github.willywonka125.SignolegisRPG.combat.GearListener gearListener = new io.github.willywonka125.SignolegisRPG.combat.GearListener(this);
 	private LevelCommand levelCommand = null;
 	private WorldGen worldGen = null;
 
@@ -234,7 +235,7 @@ public void onEnable() {
 		mobEffects = new io.github.willywonka125.SignolegisRPG.combat.MobEffects(this, mobLevels);
 		getServer().getPluginManager().registerEvents(mobEffects, this);
 		getServer().getPluginManager().registerEvents(combatListener, this);
-		getServer().getPluginManager().registerEvents(new io.github.willywonka125.SignolegisRPG.combat.GearListener(this), this);
+		getServer().getPluginManager().registerEvents(gearListener, this);
 		getServer().getPluginManager().registerEvents(killEncounters, this);
 		getServer().getPluginManager().registerEvents(questEditor, this);
 		getServer().getPluginManager().registerEvents(generatedQuests, this);
@@ -657,6 +658,7 @@ public void onEnable() {
    public MobGuards getMobGuards() { return mobGuards; }
    public KillEncounters getKillEncounters() { return killEncounters; }
    public Gear getGear() { return gear; }
+   public io.github.willywonka125.SignolegisRPG.combat.GearListener getGearListener() { return gearListener; }
    public io.github.willywonka125.SignolegisRPG.combat.MobLevels getMobLevels() { return mobLevels; }
    public io.github.willywonka125.SignolegisRPG.combat.PlayerStats getPlayerStats() { return playerStats; }
    public WorldGen getWorldGen() { return worldGen; }

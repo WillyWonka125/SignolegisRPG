@@ -51,6 +51,8 @@ public class LevelCommand {
 					return;
 				}
 				levels.setLevel(target, (int) amount);
+				// Lowering a level fires no LevelUpEvent.
+				si.getGearListener().refreshWarnings(target);
 				Chat.ok(player, target.getName() + " is now level " + amount + ".");
 			} else {
 				if (amount < 1) {
@@ -124,6 +126,7 @@ public class LevelCommand {
 				Chat.error(player, "Only weapons, tools and armour have gear levels.");
 				return;
 			}
+			si.getGearListener().refreshWarnings(player);
 			Chat.ok(player, "The item in your hand is now level " + set + "."
 					+ (set < level ? ChatColor.GRAY + " Its material caps it at " + set + "." : ""));
 		}
