@@ -228,6 +228,10 @@ combat:
   # Show the damage you deal (and the target's health) in the action bar.
   damage_popup: true
   mobs:
+    # Share of natural hostile spawns kept in each zone (overworld only): 0.5 = half, 1.0 = all.
+    # Zones not listed keep all.
+    spawn_rate:
+      1: 0.5
     # A health bar after the mob's name: [5] Zombie ▮▮▮▮▮▮▮▮▮▮
     health_bar: true
     # Particles on mobs with a modifier (each has its own look), and a burst when a levelled mob dies.

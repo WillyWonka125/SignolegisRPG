@@ -473,6 +473,25 @@ public class MobLevels implements Listener {
 
 	// -- Events -------------------------------------
 
+	/** Thins out natural hostile spawns by zone (combat.mobs.spawn_rate). Overworld only. */
+	@EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+	public void onSpawnRate(CreatureSpawnEvent e) {
+		CreatureSpawnEvent.SpawnReason reason = e.getSpawnReason();
+		if (reason != CreatureSpawnEvent.SpawnReason.NATURAL && reason != CreatureSpawnEvent.SpawnReason.PATROL
+				&& reason != CreatureSpawnEvent.SpawnReason.REINFORCEMENTS) {
+			return;
+		}
+		if (!enabled() || !levelled(e.getEntity())
+				|| e.getLocation().getWorld().getEnvironment() != World.Environment.NORMAL) {
+			return;
+		}
+		int zone = progression.zoneAt(e.getLocation()).number();
+		double keep = config().getDouble("combat.mobs.spawn_rate." + zone, 1.0);
+		if (keep < 1.0 && random.nextDouble() >= keep) {
+			e.setCancelled(true);
+		}
+	}
+
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onSpawn(CreatureSpawnEvent e) {
 		// Plugin spawns (bosses, quest mobs) set their own level.
