@@ -1,0 +1,32 @@
+# Visit a farmstead and let a blessing soak into its fields for two minutes. Target: a farmstead.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 6
+  target:
+    place: site
+    subtype: [farmstead]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 10, per_100_blocks: 3 }
+
+name: "A Blessing for {place.name}"
+description: "{giver.name} has worked out a blessing for the fields at {place.name}. It needs to be spoken there, slowly, by someone who won't laugh."
+stages:
+  - description: "Go to the farmstead at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Stand in the fields and let the blessing soak in"
+    objectives:
+      soak: { type: WAIT, seconds: 120, description: "Stand in the fields and let the blessing soak in" }
+  - description: "Tell {giver.name} how the crops look"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The fields at {place.name} need a blessing, and I've written the words down. It's {place.distance} blocks {place.direction}. Stand there, read them, and try not to sound bored."
+  accept: "Read it slowly. The fields are sensitive."
+  complete: "The wheat should grow twice as fast now. Or maybe the same. The blessing is hard to measure."

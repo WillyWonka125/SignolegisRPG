@@ -6,6 +6,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.inventory.InventoryHolder;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.chests.AccessMode;
 import io.github.willywonka125.SignolegisRPG.chests.ChestRegister;
@@ -45,7 +46,7 @@ public class ChestAccessListener implements Listener {
 			// Allowed only with the chest's permission.
 			if (!e.getPlayer().hasPermission(chest.getPermissionAccessName())) {
 				e.setCancelled(true);
-				e.getPlayer().sendMessage(ChatColor.RED + "You do not have permission to open this chest.");
+				Chat.send(e.getPlayer(), ChatColor.RED + "You don't have permission to open this chest.");
 			}
 		}
 		
@@ -54,7 +55,7 @@ public class ChestAccessListener implements Listener {
 			// Groups are permissions for now: signolegis.group.<name>
 			if (!e.getPlayer().hasPermission("signolegis.group." + chest.getGroupAccessName())) {
 				e.setCancelled(true);
-				e.getPlayer().sendMessage(ChatColor.RED + "Only members of " + chest.getGroupAccessName() + " may open this chest.");
+				Chat.send(e.getPlayer(), ChatColor.RED + "Only members of " + chest.getGroupAccessName() + " may open this chest.");
 			}
 		}
 	}

@@ -5,6 +5,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.progression.Progression.Zone;
 import io.github.willywonka125.SignolegisRPG.quests.progress.PlayerQuestData;
@@ -20,7 +21,7 @@ public class LevelCommand {
 
 	/**
 	 * /sg level [player] - level, XP, power, multiplier and zone.
-	 * /sg level set &lt;player&gt; &lt;level&gt;, /sg level give &lt;player&gt; &lt;xp&gt; (no pace), /sg level zone.
+	 * /sg level set &lt;player&gt; &lt;level&gt;, /sg level give &lt;player&gt; &lt;xp&gt; (no boost), /sg level zone.
 	 */
 	public void handleLevel(Player player, String[] args) {
 		String action = args.length > 1 ? args[1].toLowerCase() : "";
@@ -29,41 +30,41 @@ public class LevelCommand {
 		switch (action) {
 		case "set", "give" -> {
 			if (args.length < 4) {
-				player.sendMessage(ChatColor.RED + "Usage: /sg level " + action + " <player> <" + (action.equals("set") ? "level" : "xp") + ">");
+				Chat.usage(player, "/sg level " + action + " <player> <" + (action.equals("set") ? "level" : "xp") + ">");
 				return;
 			}
 			Player target = Bukkit.getPlayerExact(args[2]);
 			if (target == null) {
-				player.sendMessage(ChatColor.RED + "No online player called " + args[2] + ".");
+				Chat.error(player, args[2] + " isn't online.");
 				return;
 			}
 			long amount;
 			try {
 				amount = Long.parseLong(args[3]);
 			} catch (NumberFormatException e) {
-				player.sendMessage(ChatColor.RED + args[3] + " isn't a whole number.");
+				Chat.error(player, args[3] + " isn't a whole number.");
 				return;
 			}
 			if (action.equals("set")) {
 				if (amount < 1 || amount > 100000) {
-					player.sendMessage(ChatColor.RED + "The level must be 1 to 100000.");
+					Chat.error(player, "The level must be from 1 to 100000.");
 					return;
 				}
 				levels.setLevel(target, (int) amount);
-				player.sendMessage(ChatColor.GREEN + target.getName() + " is now level " + amount + ".");
+				Chat.ok(player, target.getName() + " is now level " + amount + ".");
 			} else {
 				if (amount < 1) {
-					player.sendMessage(ChatColor.RED + "Give at least 1 XP.");
+					Chat.error(player, "Give at least 1 XP.");
 					return;
 				}
 				levels.addXp(target, amount);
-				player.sendMessage(ChatColor.GREEN + "Gave " + target.getName() + " " + Levels.format(amount) + " XP (no pace multiplier).");
+				Chat.ok(player, "Gave " + target.getName() + " " + Levels.format(amount) + " XP (no story boost).");
 			}
 		}
 		case "zone" -> {
 			Zone zone = progression.zoneAt(player.getLocation());
 			double distance = Math.hypot(player.getLocation().getX(), player.getLocation().getZ());
-			player.sendMessage(ChatColor.AQUA + zone.label() + ChatColor.GRAY + " - " + Levels.format(Math.round(distance))
+			Chat.send(player, ChatColor.AQUA + zone.label() + ChatColor.GRAY + " - " + Levels.format(Math.round(distance))
 					+ " blocks from 0,0, quests around level " + zone.questLevel() + ".");
 		}
 		default -> {
@@ -71,7 +72,7 @@ public class LevelCommand {
 			if (!action.isEmpty()) {
 				target = Bukkit.getPlayerExact(args[1]);
 				if (target == null) {
-					player.sendMessage(ChatColor.RED + "No online player called " + args[1] + ". (Also: set, give, zone)");
+					Chat.error(player, args[1] + " isn't online. Other options: set, give, zone.");
 					return;
 				}
 			}
@@ -86,13 +87,14 @@ public class LevelCommand {
 		int level = d.getLevel();
 		long need = progression.xpToNext(level);
 		Zone zone = progression.zoneAt(target.getLocation());
-		to.sendMessage(ChatColor.GOLD + target.getName() + ": level " + level + ChatColor.GRAY + " ("
-				+ Levels.format(d.getXp()) + " / " + Levels.format(need) + " XP)");
-		to.sendMessage(ChatColor.GRAY + "Power " + Levels.trim(progression.power(level)) + ", XP multiplier x"
-				+ Levels.trim(si.getLevels().getMultiplier(target))
-				+ (d.getBoostLevelsLeft() > 0 ? " (story boost x" + Levels.trim(d.getBoostMultiplier()) + " for "
-						+ d.getBoostLevelsLeft() + " more levels)" : ""));
-		to.sendMessage(ChatColor.GRAY + "In " + zone.label() + " (quests around level " + zone.questLevel() + ")");
+		Chat.block(to,
+				Chat.title(target.getName()) + ChatColor.GRAY + " - Level " + level,
+				ChatColor.GRAY + "XP: " + ChatColor.WHITE + Levels.format(d.getXp()) + " / " + Levels.format(need),
+				ChatColor.GRAY + "Power: " + ChatColor.WHITE + Levels.trim(progression.power(level)),
+				ChatColor.GRAY + "XP multiplier: " + ChatColor.WHITE + "x" + Levels.trim(si.getLevels().getMultiplier(target))
+						+ (d.getBoostLevelsLeft() > 0 ? ChatColor.LIGHT_PURPLE + " (story boost x" + Levels.trim(d.getBoostMultiplier())
+								+ " for " + d.getBoostLevelsLeft() + " more levels)" : ""),
+				ChatColor.GRAY + "Zone: " + ChatColor.AQUA + zone.label() + ChatColor.GRAY + " (quests around level " + zone.questLevel() + ")");
 	}
 
 	/** /sg gear - the held item's level and how well it works for you; /sg gear level &lt;n&gt;; /sg gear clear. */
@@ -100,7 +102,7 @@ public class LevelCommand {
 		Gear gear = si.getGear();
 		ItemStack item = player.getInventory().getItemInMainHand();
 		if (item.getType().isAir()) {
-			player.sendMessage(ChatColor.RED + "Hold an item first.");
+			Chat.error(player, "Hold an item first.");
 			return;
 		}
 		String action = args.length > 1 ? args[1].toLowerCase() : "";
@@ -110,30 +112,42 @@ public class LevelCommand {
 			try {
 				level = Integer.parseInt(args.length > 2 ? args[2] : "");
 			} catch (NumberFormatException e) {
-				player.sendMessage(ChatColor.RED + "Usage: /sg gear level <level>");
+				Chat.usage(player, "/sg gear level <level>");
 				return;
 			}
 			if (level < 1 || level > 100000) {
-				player.sendMessage(ChatColor.RED + "The level must be 1 to 100000 (use /sg gear clear to remove it).");
+				Chat.error(player, "The level must be from 1 to 100000. To remove it, use /sg gear clear.");
 				return;
 			}
-			gear.setLevel(item, level);
-			player.sendMessage(ChatColor.GREEN + "The item in your hand is now level " + level + ".");
+			int set = gear.setLevel(item, level);
+			if (set == 0) {
+				Chat.error(player, "Only weapons, tools and armour have gear levels.");
+				return;
+			}
+			Chat.ok(player, "The item in your hand is now level " + set + "."
+					+ (set < level ? ChatColor.GRAY + " Its material caps it at " + set + "." : ""));
 		}
 		case "clear" -> {
-			gear.setLevel(item, 0);
-			player.sendMessage(ChatColor.GREEN + "Removed the gear level from the item in your hand.");
+			gear.clear(item);
+			Chat.ok(player, "The item in your hand is a plain level 1 item again. Its stats re-roll when it's set up.");
 		}
 		default -> {
 			int level = gear.getLevel(item);
 			if (level <= 0) {
-				player.sendMessage(ChatColor.GRAY + "This item has no gear level. /sg gear level <n> sets one.");
+				Chat.warn(player, "That isn't gear. Only weapons, tools and armour have levels.");
 				return;
 			}
 			int playerLevel = si.getLevels().getLevel(player);
 			double eff = gear.effectiveness(item, playerLevel);
-			player.sendMessage(ChatColor.GOLD + "Gear level " + level + ChatColor.GRAY + ": " + Math.round(eff * 100)
-					+ "% effective for you (level " + playerLevel + "), power " + Levels.trim(level * eff) + ".");
+			int cap = gear.cap(item.getType());
+			Chat.Lines lines = Chat.lines().add(Chat.title("Gear level " + level + (cap == Integer.MAX_VALUE ? "" : " / " + cap))
+					+ ChatColor.GRAY + " - " + Math.round(eff * 100) + "% effective at your level (" + playerLevel + ")");
+			gear.stats(item).asMap().forEach((stat, v) -> {
+				if (v != 0) {
+					lines.add(ChatColor.GRAY + "  +" + stat.format(v * eff) + " " + stat.color() + stat.label());
+				}
+			});
+			lines.send(player);
 		}
 		}
 	}

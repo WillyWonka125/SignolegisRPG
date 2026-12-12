@@ -18,12 +18,16 @@ import org.bukkit.block.Chest;
 import org.bukkit.block.DoubleChest;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.util.DataFile;
+import io.github.willywonka125.SignolegisRPG.util.ListMenu;
+import io.github.willywonka125.SignolegisRPG.util.Text;
 
 public class ChestRegister {
 
@@ -206,10 +210,10 @@ public class ChestRegister {
 
 	public String registerChest(Block chest, String name) {
 		if (!(chest.getState() instanceof Chest || chest.getState() instanceof DoubleChest)) {
-			return "You are not looking at a chest. Material: " + chest.getBlockData().getMaterial();
+			return ChatColor.RED + "You aren't looking at a chest (that's " + Text.pretty(chest.getType().name()) + ").";
 		}
 		if (isChestRegistered(chest)) {
-			return "This chest is already registered as " + getChestName(chest);
+			return ChatColor.RED + "This chest is already registered as '" + getChestName(chest) + "'.";
 		}
 
 		//First register the chest
@@ -220,33 +224,33 @@ public class ChestRegister {
 		// Now save its inventory (this also writes data.yml)
 		Inventory inv = ((Chest) chest.getState()).getInventory();
 		saveChestInventory(key, inv);
-		return ChatColor.GREEN + "Registered chest and saved its inventory.";
+		return ChatColor.GREEN + "Registered chest '" + name + "' and saved its contents.";
 	}
 
 	public String deleteChest(Block chest) {
 		if (!(chest.getState() instanceof Chest || chest.getState() instanceof DoubleChest)) {
-			return "You are not looking at a chest. Material: " + chest.getBlockData().getMaterial();
+			return ChatColor.RED + "You aren't looking at a chest (that's " + Text.pretty(chest.getType().name()) + ").";
 		}
 		String key = findRegisteredKey(chest);
 		if (key == null) {
-			return "This chest is not registered.";
+			return ChatColor.RED + "This chest isn't registered.";
 		}
 		deleteChestByKey(key);
-		return ChatColor.GREEN + "Deleted chest.";
+		return ChatColor.GREEN + "Unregistered the chest.";
 	}
 
 	public String deleteChest(String name) {
 		List<String> keys = findKeysByName(name);
 		if (keys.isEmpty()) {
-			return ChatColor.RED + "There are no chests registered with this name.";
+			return ChatColor.RED + "No chest is registered as '" + name + "'.";
 		}
 		if (keys.size() > 1) {
-			return ChatColor.RED + "There are multiple chests registered under this name (see below). Look at the chest to delete it.\n"
-					+ String.join("; ", keys);
+			return ChatColor.RED + "" + keys.size() + " chests are registered as '" + name + "'. Look at the one to delete and run /sg dc.\n"
+					+ ChatColor.GRAY + String.join("; ", keys);
 		}
 		//There is exactly 1 chest with this name! Delete it.
 		deleteChestByKey(keys.get(0));
-		return ChatColor.GREEN + "Deleted chest " + name;
+		return ChatColor.GREEN + "Unregistered chest '" + name + "'.";
 	}
 
 	/**
@@ -322,21 +326,48 @@ public class ChestRegister {
 		return !findKeysByName(name).isEmpty();
 	}
 
-	public String listChests() {
+	/** Opens a paged menu of every registered chest. Left-click teleports to it, right-click opens its editor. */
+	public void openChestMenu(Player player) {
 		if (registeredChests.isEmpty()) {
-			return ChatColor.RED + "No registered chests.";
+			Chat.warn(player, "No chests are registered. Look at one and use /sg registerchest <name>.");
+			return;
 		}
-		StringBuilder sb = new StringBuilder();
-		sb.append("There are ").append(registeredChests.size()).append(" registered chests:");
-		sb.append("\nName | World | Coordinates");
+		List<ListMenu.Entry> entries = new ArrayList<>();
 		for (RegisteredChest chest : registeredChests.values()) {
 			String[] coords = chest.getKey().split(","); // loadAll only keeps keys with 4 parts
-			sb.append("\n").append(chest.getName()).append(" | ").append(coords[0]).append(" | ")
-			.append(coords[1]).append(", ")
-			.append(coords[2]).append(", ")
-			.append(coords[3]);
+			List<String> lore = new ArrayList<>();
+			lore.add(ChatColor.GRAY + "World: " + ChatColor.WHITE + coords[0]);
+			lore.add(ChatColor.GRAY + "At: " + ChatColor.WHITE + coords[1] + ", " + coords[2] + ", " + coords[3]);
+			lore.add(ChatColor.GRAY + "Access: " + ChatColor.WHITE + Text.pretty(chest.getAccessMode().name()));
+			if (chest.getQuestId() != null) {
+				lore.add(ChatColor.GRAY + "Quest: " + ChatColor.WHITE + chest.getQuestId());
+			}
+			lore.add("");
+			lore.add(ChatColor.DARK_GRAY + "Left-click to teleport");
+			lore.add(ChatColor.DARK_GRAY + "Right-click to edit");
+			String key = chest.getKey();
+			entries.add(new ListMenu.Entry(ListMenu.icon(Material.CHEST, ChatColor.GOLD + chest.getName(), lore), (p, click) -> {
+				RegisteredChest current = getChest(key);
+				if (current == null) {
+					p.closeInventory();
+					Chat.error(p, "That chest isn't registered anymore.");
+					return;
+				}
+				if (click.isRightClick()) {
+					p.openInventory(new ChestEditorHolder(si, current).getInventory());
+					return;
+				}
+				Location at = deserializeLoc(key);
+				if (at == null || at.getWorld() == null) {
+					p.closeInventory();
+					Chat.error(p, "World '" + coords[0] + "' isn't loaded.");
+					return;
+				}
+				p.closeInventory();
+				p.teleport(at.add(0.5, 1, 0.5));
+			}));
 		}
-		return sb.toString();
+		new ListMenu("Registered chests", entries, List.of(ChatColor.GRAY + "Left-click: teleport", ChatColor.GRAY + "Right-click: edit")).open(player);
 	}
 
 	// Utility methods

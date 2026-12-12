@@ -9,6 +9,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.EntryKind;
 import io.github.willywonka125.SignolegisRPG.util.QuestNPC;
 import io.github.willywonka125.SignolegisRPG.util.Text;
@@ -183,13 +184,13 @@ class QuestEditMenu extends EditorMenu {
 			editor.pickNpc(player, "Which NPC should offer (or stop offering) '" + d.getId() + "'?", npc -> {
 				QuestNPC trait = npc.getOrAddTrait(QuestNPC.class);
 				if (trait.addQuest(d.getId())) {
-					player.sendMessage(ChatColor.GREEN + npc.getName() + " now offers this quest.");
+					Chat.send(player, ChatColor.GREEN + npc.getName() + " now offers this quest.");
 				} else {
 					trait.removeQuest(d.getId());
 					if (trait.getQuests().isEmpty()) {
 						npc.removeTrait(QuestNPC.class);
 					}
-					player.sendMessage(ChatColor.YELLOW + npc.getName() + " no longer offers this quest.");
+					Chat.send(player, ChatColor.YELLOW + npc.getName() + " no longer offers this quest.");
 				}
 			}, reopen());
 		}

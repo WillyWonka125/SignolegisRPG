@@ -1,5 +1,6 @@
 package io.github.willywonka125.SignolegisRPG.worldgen;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.worldgen.Metrics.Phase;
 import io.github.willywonka125.SignolegisRPG.worldgen.plan.Settlement;
 import java.io.File;
@@ -363,7 +364,7 @@ final class Benchmark extends BukkitRunnable {
     }
 
     private void say(String msg) {
-        if (sender != null) sender.sendMessage(msg);
+        if (sender != null) Chat.send(sender, msg);
         else plugin.getLogger().info(msg);
     }
 }

@@ -28,6 +28,7 @@ import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.quests.Objective;
 import io.github.willywonka125.SignolegisRPG.quests.Quest;
@@ -185,7 +186,7 @@ public class KillEncounters implements Listener {
 		if (bystander != null) {
 			if (!waitingTold.containsKey(key)) {
 				waitingTold.put(key, now + 60_000);
-				p.sendMessage(ChatColor.GRAY + "Something stirs nearby, but holds back while " + bystander.getName()
+				Chat.send(p, ChatColor.GRAY + "Something stirs nearby, but holds back while " + bystander.getName()
 						+ " is around.");
 			}
 			return;
@@ -206,8 +207,8 @@ public class KillEncounters implements Listener {
 		}
 		en.nextSpawn = now + 3000;
 		spot.getWorld().playSound(spot, Sound.EVENT_RAID_HORN, 0.6f, 1.4f);
-		p.sendMessage(ChatColor.RED + Text.strip(obj.getDescription()) + ChatColor.GRAY
-				+ ": they're here! Leaving for " + leaveTimeout() + " seconds sends them away.");
+		Chat.send(p, ChatColor.RED + Text.strip(obj.getDescription()) + ChatColor.GRAY
+				+ ": they're here. Leaving for " + leaveTimeout() + " seconds sends them away.");
 	}
 
 	/** @return null to keep going, or why it's over ("" = quietly). */
@@ -352,6 +353,9 @@ public class KillEncounters implements Listener {
 				break;
 			}
 			QuestMobs.prepare(le);
+			if (si.getMobLevels().enabled()) {
+				si.getMobLevels().applyNatural(le); // the level a mob of its kind would have here
+			}
 			le.getPersistentDataContainer().set(guards.questMobKey(), PersistentDataType.STRING, en.key);
 			at.getWorld().spawnParticle(Particle.LARGE_SMOKE, at.clone().add(0, 1, 0), 12, 0.3, 0.6, 0.3, 0.01);
 			en.mobs.add(le);
@@ -379,7 +383,7 @@ public class KillEncounters implements Listener {
 		cooldowns.put(en.key, System.currentTimeMillis() + ("they scattered".equals(why) ? 60_000 : 10_000));
 		Player holder = Bukkit.getPlayer(en.holder);
 		if (!why.isEmpty() && holder != null) {
-			holder.sendMessage(ChatColor.RED + Text.strip(en.obj.getDescription()) + ": " + why
+			Chat.send(holder, ChatColor.RED + Text.strip(en.obj.getDescription()) + ": " + why
 					+ ". Come back to try again.");
 		}
 	}

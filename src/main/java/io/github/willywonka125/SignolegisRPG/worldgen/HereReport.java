@@ -1,5 +1,6 @@
 package io.github.willywonka125.SignolegisRPG.worldgen;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.worldgen.api.AnchorInfo;
 import io.github.willywonka125.SignolegisRPG.worldgen.api.AnchorRole;
 import io.github.willywonka125.SignolegisRPG.worldgen.api.CountrysideInfo;
@@ -71,7 +72,7 @@ final class HereReport {
         lines.add(ChatColor.DARK_GRAY + "Surveys queued: " + plugin.surveys().queuedSurveys()
                 + ", deferred chunk builds queued: " + plugin.surveys().queuedBuilds()
                 + ", pending chunks: " + plugin.store(world).pendingCount());
-        lines.forEach(sender::sendMessage);
+        Chat.block(sender, lines);
     }
 
     // ------------------------------------------------------------------ features

@@ -16,6 +16,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.quests.Reward;
 import io.github.willywonka125.SignolegisRPG.util.Text;
@@ -24,7 +25,8 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  * GEAR: a generated weapon, armour piece or tool, made fresh for each player.
  * <pre>{ type: GEAR, slot: weapon }      # weapon, armor, tool or any (default any)
  * { type: GEAR, slot: armor, name: "&6Warden's Mantle" }</pre>
- * Its gear level is the quest's level. Material by quest level (iron, then diamond from 20, netherite from 60).
+ * Its gear level is the quest's level. Material by quest level: one whose cap reaches it (stone/chainmail up to
+ * 10-15, iron to 30, diamond to 60, then netherite).
  * How many enchantments it gets (1-4) and how strong they are grow with the quest's complexity and level.
  * Optional: name (else generated, e.g. "Emberforged Sword of the Deep"), material (a fixed item instead of slot).
  */
@@ -85,7 +87,13 @@ public class GearReward implements Reward {
 		if (piece.equals("BOW") || piece.equals("CROSSBOW") || piece.equals("MACE") || piece.equals("TRIDENT")) {
 			return Material.valueOf(piece);
 		}
-		String tier = questLevel >= 60 ? "NETHERITE" : questLevel >= 20 ? "DIAMOND" : "IRON";
+		// A material that can reach the quest's level (see combat.material_caps).
+		String tier = questLevel > 60 ? "NETHERITE" : questLevel > 30 ? "DIAMOND" : questLevel > 15 ? "IRON" : questLevel > 10 ? "CHAINMAIL" : "STONE";
+		if (tier.equals("CHAINMAIL") && !piece.matches("HELMET|CHESTPLATE|LEGGINGS|BOOTS")) {
+			tier = "GOLDEN";
+		} else if (tier.equals("STONE") && piece.matches("HELMET|CHESTPLATE|LEGGINGS|BOOTS")) {
+			tier = "CHAINMAIL";
+		}
 		Material m = Material.matchMaterial(tier + "_" + piece);
 		return m != null ? m : Material.IRON_SWORD;
 	}
@@ -138,7 +146,7 @@ public class GearReward implements Reward {
 			Item dropped = player.getWorld().dropItem(player.getLocation(), left);
 			dropped.setOwner(player.getUniqueId());
 		}
-		player.sendMessage(ChatColor.GOLD + "You received " + item.getItemMeta().getDisplayName() + ChatColor.GOLD + ".");
+		Chat.send(player, ChatColor.GOLD + "You received " + item.getItemMeta().getDisplayName() + ChatColor.GOLD + ".");
 	}
 
 	@Override

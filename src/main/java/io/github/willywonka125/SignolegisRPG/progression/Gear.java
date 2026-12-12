@@ -2,70 +2,315 @@ package io.github.willywonka125.SignolegisRPG.progression;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
 
 import org.bukkit.ChatColor;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.combat.Stat;
+import io.github.willywonka125.SignolegisRPG.combat.StatBlock;
 
 /**
- * Gear levels. An item's level is stored in its hidden item data (signolegis:gear_level), so renaming it or
- * editing its lore doesn't change it. A "Level N" lore line shows it to players. Items without a level count as
- * level 0 (always 100% effective).
+ * Gear levels and gear stats.
+ * <ul>
+ * <li>Every weapon, tool and armour piece has a level, stored in hidden item data (signolegis:gear_level).
+ * Gear without one counts as level 1 (a freshly crafted item).</li>
+ * <li>Material caps the level (combat.material_caps): leather/wood 5, stone 10, gold/chainmail 15, iron 30,
+ * diamond 60, netherite no cap.</li>
+ * <li>Stats come from the kind of item (sword, axe, chestplate...) x (1 + combat.gear_growth x (level - 1)) x the
+ * item's quality roll, plus one rolled bonus stat, plus its enchantments (Sharpness, Protection...).</li>
+ * <li>Lore shows "Level N" and the stat lines; both are rewritten when the level changes.</li>
+ * </ul>
  */
 public class Gear {
 
-	/** Lore lines starting with this are the gear level line (replaced when the level changes). */
+	/** Lore lines starting with this are the gear level line. */
 	private static final String LORE_PREFIX = ChatColor.DARK_AQUA + "Level ";
+	/** Lore lines starting with this are stat lines (an invisible marker, then the text). */
+	private static final String STAT_PREFIX = ChatColor.BLUE + "" + ChatColor.RESET;
 
-	private final Progression progression;
-	private final NamespacedKey key;
+	/** What an item is, for its stats. */
+	public enum Kind {
+		SWORD(true, false), AXE(true, false), MACE(true, false), TRIDENT(true, false), SPEAR(true, false),
+		BOW(true, true), CROSSBOW(true, true), TOOL(true, false),
+		HELMET(false, false), CHESTPLATE(false, false), LEGGINGS(false, false), BOOTS(false, false);
 
-	public Gear(Signolegis instance, Progression progression) {
-		this.progression = progression;
-		key = new NamespacedKey(instance, "gear_level");
+		public final boolean hand;
+		public final boolean ranged;
+
+		Kind(boolean hand, boolean ranged) {
+			this.hand = hand;
+			this.ranged = ranged;
+		}
 	}
 
-	/** @return The item's gear level, 0 if it has none. */
+	private final Signolegis si;
+	private final Progression progression;
+	private final NamespacedKey key;
+	private final NamespacedKey rollKey;
+	private final Random random = new Random();
+
+	public Gear(Signolegis instance, Progression progression) {
+		si = instance;
+		this.progression = progression;
+		key = new NamespacedKey(instance, "gear_level");
+		rollKey = new NamespacedKey(instance, "gear_roll");
+	}
+
+	// -- Kinds and caps -----------------------------
+
+	/** @return The item's kind, or null if it isn't gear. */
+	public static Kind kindOf(Material m) {
+		if (m == null) {
+			return null;
+		}
+		String n = m.name();
+		if (n.endsWith("_SWORD")) return Kind.SWORD;
+		if (n.endsWith("_AXE")) return Kind.AXE;
+		if (n.endsWith("_SPEAR")) return Kind.SPEAR;
+		if (n.endsWith("_PICKAXE") || n.endsWith("_SHOVEL") || n.endsWith("_HOE")) return Kind.TOOL;
+		if (n.endsWith("_HELMET") || m == Material.TURTLE_HELMET) return Kind.HELMET;
+		if (n.endsWith("_CHESTPLATE")) return Kind.CHESTPLATE;
+		if (n.endsWith("_LEGGINGS")) return Kind.LEGGINGS;
+		if (n.endsWith("_BOOTS")) return Kind.BOOTS;
+		return switch (n) {
+			case "MACE" -> Kind.MACE;
+			case "TRIDENT" -> Kind.TRIDENT;
+			case "BOW" -> Kind.BOW;
+			case "CROSSBOW" -> Kind.CROSSBOW;
+			default -> null;
+		};
+	}
+
+	public static boolean isGear(ItemStack item) {
+		return item != null && kindOf(item.getType()) != null;
+	}
+
+	/** @return The highest level this material can reach (combat.material_caps), or Integer.MAX_VALUE. */
+	public int cap(Material m) {
+		ConfigurationSection caps = si.getConfig().getConfigurationSection("combat.material_caps");
+		if (caps == null) {
+			return Integer.MAX_VALUE;
+		}
+		String prefix = m.name().contains("_") ? m.name().substring(0, m.name().indexOf('_')).toLowerCase(Locale.ROOT) : "";
+		if (m == Material.TURTLE_HELMET) {
+			prefix = "iron";
+		}
+		return caps.contains(prefix) ? Math.max(1, caps.getInt(prefix)) : Integer.MAX_VALUE;
+	}
+
+	// -- Level --------------------------------------
+
+	/** @return The item's gear level: its stored level, 1 for gear without one, 0 for anything else. */
 	public int getLevel(ItemStack item) {
-		if (item == null || !item.hasItemMeta()) {
+		if (!isGear(item)) {
 			return 0;
 		}
-		Integer level = item.getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.INTEGER);
-		return level == null ? 0 : level;
+		Integer level = item.hasItemMeta() ? item.getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.INTEGER) : null;
+		return level == null ? 1 : level;
+	}
+
+	/** @return true if the item has a stored level (it was set up: crafted, rewarded, picked up...). */
+	public boolean isSetUp(ItemStack item) {
+		return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.INTEGER);
 	}
 
 	/**
-	 * Sets the item's gear level and its lore line. 0 or less removes both.
-	 * @return False if the item can't hold data (air).
+	 * Sets the item's gear level (capped by its material), rolls its stats if it has none yet, and rewrites its lore.
+	 * @return The level actually set, or 0 if the item isn't gear.
 	 */
-	public boolean setLevel(ItemStack item, int level) {
-		if (item == null || item.getType().isAir()) {
-			return false;
+	public int setLevel(ItemStack item, int level) {
+		if (!isGear(item)) {
+			return 0;
 		}
 		ItemMeta meta = item.getItemMeta();
 		if (meta == null) {
-			return false;
+			return 0;
 		}
-		List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-		lore.removeIf(line -> line.startsWith(LORE_PREFIX));
-		if (level > 0) {
-			meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, level);
-			lore.add(0, LORE_PREFIX + level);
-		} else {
-			meta.getPersistentDataContainer().remove(key);
+		int set = Math.max(1, Math.min(level, cap(item.getType())));
+		meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, set);
+		if (!meta.getPersistentDataContainer().has(rollKey, PersistentDataType.STRING)) {
+			meta.getPersistentDataContainer().set(rollKey, PersistentDataType.STRING, roll(kindOf(item.getType())));
 		}
-		meta.setLore(lore.isEmpty() ? null : lore);
 		item.setItemMeta(meta);
-		return true;
+		updateLore(item);
+		return set;
 	}
 
-	/** @return How well this item works for a player of that level, 0-1 (1 for items without a level). */
+	/** Gives gear that was never set up level 1 and its rolls (crafting, pickup). @return true if it changed. */
+	public boolean setUp(ItemStack item) {
+		if (!isGear(item) || isSetUp(item)) {
+			return false;
+		}
+		return setLevel(item, 1) > 0;
+	}
+
+	/** Removes the level, rolls and stat lore (the item goes back to a plain level 1 item). */
+	public void clear(ItemStack item) {
+		if (item == null || !item.hasItemMeta()) {
+			return;
+		}
+		ItemMeta meta = item.getItemMeta();
+		meta.getPersistentDataContainer().remove(key);
+		meta.getPersistentDataContainer().remove(rollKey);
+		List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+		lore.removeIf(line -> line.startsWith(LORE_PREFIX) || line.startsWith(STAT_PREFIX));
+		meta.setLore(lore.isEmpty() ? null : lore);
+		item.setItemMeta(meta);
+	}
+
+	/** @return How well this item works for a player of that level, 0-1. */
 	public double effectiveness(ItemStack item, int playerLevel) {
 		int level = getLevel(item);
 		return level <= 0 ? 1.0 : progression.gearEffectiveness(level, playerLevel);
+	}
+
+	// -- Stats --------------------------------------
+
+	/** The stats of a level 1 item of this kind (before quality). */
+	private static StatBlock base(Kind k) {
+		StatBlock b = new StatBlock();
+		switch (k) {
+			case SWORD -> b.set(Stat.ATTACK, 6).set(Stat.CRIT_CHANCE, 0.03);
+			case AXE -> b.set(Stat.ATTACK, 8);
+			case MACE -> b.set(Stat.ATTACK, 7);
+			case TRIDENT, SPEAR -> b.set(Stat.ATTACK, 7);
+			case BOW -> b.set(Stat.ATTACK, 6);
+			case CROSSBOW -> b.set(Stat.ATTACK, 7).set(Stat.CRIT_CHANCE, 0.02);
+			case TOOL -> b.set(Stat.ATTACK, 2);
+			case HELMET -> b.set(Stat.DEFENSE, 3);
+			case CHESTPLATE -> b.set(Stat.DEFENSE, 6);
+			case LEGGINGS -> b.set(Stat.DEFENSE, 5);
+			case BOOTS -> b.set(Stat.DEFENSE, 3);
+		}
+		return b;
+	}
+
+	/** Random parts of an item, rolled once: "quality=1.03;crit_chance=0.04" (quality 0.9-1.15 and one bonus stat). */
+	private String roll(Kind k) {
+		double quality = 0.9 + random.nextDouble() * 0.25;
+		Stat bonus;
+		double amount;
+		if (k.hand) {
+			if (random.nextBoolean()) {
+				bonus = Stat.CRIT_CHANCE;
+				amount = 0.02 + random.nextDouble() * 0.04;
+			} else {
+				bonus = Stat.CRIT_DAMAGE;
+				amount = 0.10 + random.nextDouble() * 0.20;
+			}
+		} else {
+			switch (k == Kind.BOOTS || k == Kind.LEGGINGS ? random.nextInt(3) : random.nextInt(2)) {
+				case 0 -> { bonus = Stat.CRIT_CHANCE; amount = 0.01 + random.nextDouble() * 0.02; }
+				case 1 -> { bonus = Stat.CRIT_DAMAGE; amount = 0.05 + random.nextDouble() * 0.10; }
+				default -> { bonus = Stat.SPEED; amount = 0.02 + random.nextDouble() * 0.04; }
+			}
+		}
+		return String.format(Locale.ROOT, "quality=%.3f;%s=%.3f", quality, bonus.name().toLowerCase(Locale.ROOT), amount);
+	}
+
+	private String rawRoll(ItemStack item) {
+		return item.hasItemMeta() ? item.getItemMeta().getPersistentDataContainer().get(rollKey, PersistentDataType.STRING) : null;
+	}
+
+	/** @return The item's quality (0.9-1.15), 1 for items without rolls. */
+	private double quality(ItemStack item) {
+		String raw = rawRoll(item);
+		if (raw != null) {
+			for (String part : raw.split(";")) {
+				if (part.startsWith("quality=")) {
+					try {
+						return Double.parseDouble(part.substring(8));
+					} catch (NumberFormatException ignored) {
+						// fall through
+					}
+				}
+			}
+		}
+		return 1.0;
+	}
+
+	/**
+	 * @return The item's stats at full effectiveness: base x level growth x quality, its bonus roll, and its
+	 * enchantments turned into stats. Empty for non-gear.
+	 */
+	public StatBlock stats(ItemStack item) {
+		StatBlock out = new StatBlock();
+		Kind k = item == null ? null : kindOf(item.getType());
+		if (k == null) {
+			return out;
+		}
+		double growth = 1 + si.getConfig().getDouble("combat.gear_growth", 0.10) * (getLevel(item) - 1);
+		out.add(base(k), growth * quality(item));
+		out.add(StatBlock.parse(rawRoll(item)), 1);
+		// Enchantments as stats.
+		Map<Enchantment, Integer> ench = item.getEnchantments();
+		ench.forEach((e, lvl) -> {
+			String name = e.getKey().getKey();
+			switch (name) {
+				case "sharpness" -> out.set(Stat.ATTACK, out.get(Stat.ATTACK) * (1 + 0.06 * lvl));
+				case "power" -> out.set(Stat.ATTACK, out.get(Stat.ATTACK) * (1 + 0.08 * lvl));
+				case "impaling", "density", "breach", "piercing", "quick_charge" ->
+						out.set(Stat.ATTACK, out.get(Stat.ATTACK) * (1 + 0.04 * lvl));
+				case "sweeping_edge" -> out.add(Stat.CRIT_DAMAGE, 0.05 * lvl);
+				case "protection" -> out.set(Stat.DEFENSE, out.get(Stat.DEFENSE) * (1 + 0.08 * lvl));
+				case "fire_protection", "blast_protection", "projectile_protection", "feather_falling" ->
+						out.set(Stat.DEFENSE, out.get(Stat.DEFENSE) * (1 + 0.04 * lvl));
+				case "soul_speed", "swift_sneak", "depth_strider" -> out.add(Stat.SPEED, 0.02 * lvl);
+				default -> { }
+			}
+		});
+		return out;
+	}
+
+	/** @return Extra damage multiplier from Smite / Bane of Arthropods against this kind of target. */
+	public static double slayerBonus(ItemStack weapon, boolean undead, boolean arthropod) {
+		if (weapon == null) {
+			return 1;
+		}
+		double b = 1;
+		for (Map.Entry<Enchantment, Integer> e : weapon.getEnchantments().entrySet()) {
+			String name = e.getKey().getKey().getKey();
+			if (undead && name.equals("smite") || arthropod && name.equals("bane_of_arthropods")) {
+				b += 0.12 * e.getValue();
+			}
+		}
+		return b;
+	}
+
+	// -- Lore ---------------------------------------
+
+	/** Rewrites the "Level N" and stat lines (at the top of the lore). */
+	public void updateLore(ItemStack item) {
+		if (!isGear(item)) {
+			return;
+		}
+		ItemMeta meta = item.getItemMeta();
+		if (meta == null) {
+			return;
+		}
+		List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+		lore.removeIf(line -> line.startsWith(LORE_PREFIX) || line.startsWith(STAT_PREFIX));
+		List<String> top = new ArrayList<>();
+		int level = getLevel(item);
+		int cap = cap(item.getType());
+		top.add(LORE_PREFIX + level + (cap == Integer.MAX_VALUE ? "" : ChatColor.DARK_GRAY + " / " + cap));
+		for (Map.Entry<Stat, Double> e : stats(item).asMap().entrySet()) {
+			if (e.getValue() != 0) {
+				top.add(STAT_PREFIX + ChatColor.GRAY + "+" + e.getKey().format(e.getValue()) + " " + e.getKey().color() + e.getKey().label());
+			}
+		}
+		top.addAll(lore);
+		meta.setLore(top);
+		item.setItemMeta(meta);
 	}
 }

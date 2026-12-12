@@ -18,6 +18,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.quests.progress.PlayerQuestData;
 import io.github.willywonka125.SignolegisRPG.util.QuestNPC;
@@ -132,7 +133,7 @@ public class QuestNotifier implements Listener {
 		}
 		String intro = join ? "You have " + fresh.size() + " new quest" + (fresh.size() == 1 ? "" : "s") + " available: "
 				: "New quest" + (fresh.size() == 1 ? "" : "s") + " available: ";
-		player.sendMessage(ChatColor.GOLD + "✦ " + intro + list);
+		Chat.send(player, ChatColor.GOLD + intro + list);
 		player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.2f);
 	}
 

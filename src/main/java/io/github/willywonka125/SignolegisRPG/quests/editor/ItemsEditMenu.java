@@ -14,6 +14,7 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.quests.QuestMenuItems;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
@@ -142,7 +143,7 @@ class ItemsEditMenu extends EditorMenu {
 			}
 		}
 		if (items().size() >= MAX_ITEMS) {
-			player.sendMessage(ChatColor.RED + "That's the most items one list can have.");
+			Chat.send(player, ChatColor.RED + "That's the most items one list can have.");
 			return;
 		}
 		items().add(item);

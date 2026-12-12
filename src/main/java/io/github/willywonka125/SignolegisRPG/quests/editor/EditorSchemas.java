@@ -129,9 +129,9 @@ public final class EditorSchemas {
 
 		reward("XP", Material.EXPERIENCE_BOTTLE, "Give level XP, scaled by the quest's level.", Map.of("size", "standard"),
 				new Field("size", FieldKind.CHOICE, "Size", false,
-						"Share of a level's XP: quick 10%, standard 25%, long 75%, story 150%; auto = from the quest's complexity.",
+						"Scaled by quest level: quick, standard, long, story (config points); auto = from the quest's complexity.",
 						List.of("auto", "quick", "standard", "long", "story")),
-				new Field("amount", FieldKind.INT, "Fixed amount", false, "Instead of a size. Capped at one level's XP."));
+				new Field("amount", FieldKind.INT, "Fixed amount", false, "Instead of a size."));
 		reward("ITEMS", Material.CHEST, "Give items (extra ones drop at the player's feet).", Map.of(),
 				new Field("items", FieldKind.ITEMS, "Items", true, "Click items in your inventory to add them."));
 		reward("COMMAND", Material.COMMAND_BLOCK, "Run a console command; {player} = the player's name.", Map.of(),

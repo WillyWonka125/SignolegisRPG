@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
 import io.github.willywonka125.SignolegisRPG.util.Menu;
@@ -95,7 +96,7 @@ public class QuestGiverMenu implements Menu {
 		}
 		String reason = qm.whyCannotStart(player, quest);
 		if (reason != null) {
-			player.sendMessage(ChatColor.RED + reason);
+			Chat.send(player, ChatColor.RED + reason);
 			return;
 		}
 		// Close first (next tick: closing inside a click event is unreliable), then the NPC makes the offer in chat.

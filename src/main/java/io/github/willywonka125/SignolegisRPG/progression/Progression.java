@@ -123,22 +123,7 @@ public class Progression {
 		return gearLevel * gearEffectiveness(gearLevel, playerLevel);
 	}
 
-	// -- Pace and quest XP --------------------------
-
-	/** @return The XP multiplier for a player of this level (pace table; the last row below carries on). */
-	public double pace(int level) {
-		double multiplier = 1.0;
-		int bestFrom = Integer.MIN_VALUE;
-		for (Map<?, ?> m : config().getMapList("progression.pace")) {
-			int from = m.get("from") instanceof Number n ? n.intValue() : 1;
-			double mult = m.get("multiplier") instanceof Number n ? n.doubleValue() : 1.0;
-			if (level >= from && from >= bestFrom) {
-				bestFrom = from;
-				multiplier = mult;
-			}
-		}
-		return multiplier;
-	}
+	// -- XP formulas (not tied to the player's level) --
 
 	/** @return The story boost this quest starts, or null. */
 	public StoryBoost storyBoost(String questId) {
@@ -152,45 +137,42 @@ public class Progression {
 		return null;
 	}
 
-	/** @return The share of a level's XP for this quest size, or -1 if the size is unknown. */
-	public double sizeShare(String size) {
+	/** @return The complexity points a quest size stands for, or -1 if the size is unknown. */
+	public double sizePoints(String size) {
 		String key = size.toLowerCase(Locale.ROOT);
 		if (!SIZES.contains(key)) {
 			return -1;
 		}
-		double[] defaults = { 0.10, 0.25, 0.75, 1.5 };
+		double[] defaults = { 2, 5, 12, 25 };
 		return config().getDouble("progression.quest_xp." + key, defaults[SIZES.indexOf(key)]);
 	}
 
-	/**
-	 * @return The XP a quest reward gives before pace: share of a level's XP at the quest's level.
-	 * Capped at one level of XP, except story quests.
-	 */
+	/** @return quest_xp.base x quest level ^ quest_xp.exponent x points. */
+	public long questXpForPoints(int questLevel, double points) {
+		double base = config().getDouble("progression.quest_xp.base", 15);
+		double exponent = config().getDouble("progression.quest_xp.exponent", 1.3);
+		return Math.max(1, Math.round(base * Math.pow(Math.max(1, questLevel), exponent) * Math.max(0.5, points)));
+	}
+
+	/** @return XP of a quest reward of this size (quick, standard, long, story) at the quest's level. */
 	public long questXp(int questLevel, String size) {
-		double share = Math.max(0, sizeShare(size));
-		long levelXp = xpToNext(questLevel);
-		long xp = Math.round(levelXp * share);
-		return "story".equalsIgnoreCase(size) ? xp : Math.min(xp, levelXp);
+		return questXpForPoints(questLevel, Math.max(0, sizePoints(size)));
 	}
 
-	/**
-	 * @return XP for size "auto": progression.quest_xp.per_point (share of a level) x the quest's complexity,
-	 * at least the "quick" share, capped at one level of XP.
-	 */
+	/** @return XP for size "auto": from the quest's complexity points. */
 	public long complexityXp(int questLevel, double complexity) {
-		double perPoint = config().getDouble("progression.quest_xp.per_point", 0.05);
-		double share = Math.max(sizeShare("quick"), perPoint * Math.max(0, complexity));
-		long levelXp = xpToNext(questLevel);
-		return Math.min(levelXp, Math.round(levelXp * share));
+		return questXpForPoints(questLevel, Math.max(sizePoints("quick"), complexity));
 	}
 
-	/** @return The XP a boss is worth in total, split between the players who hurt it (progression.boss_xp share of a level). */
-	public long bossXp(int questLevel) {
-		return Math.round(xpToNext(questLevel) * config().getDouble("progression.boss_xp", 0.30));
+	/** @return XP of a mob of this level and strength (1 = an ordinary zombie): xp_base x level ^ xp_exponent x strength. */
+	public long mobXp(int mobLevel, double strength) {
+		double base = config().getDouble("combat.mobs.xp_base", 2);
+		double exponent = config().getDouble("combat.mobs.xp_exponent", 1.3);
+		return Math.max(1, Math.round(base * Math.pow(Math.max(1, mobLevel), exponent) * Math.max(0, strength)));
 	}
 
-	/** @return A fixed amount, capped at one level of XP at the quest's level. */
-	public long cappedXp(int questLevel, long amount) {
-		return Math.min(amount, xpToNext(questLevel));
+	/** @return The XP a boss is worth in total, split between the players who hurt it. */
+	public long bossXp(int bossLevel) {
+		return mobXp(bossLevel, config().getDouble("progression.boss_xp", 25));
 	}
 }

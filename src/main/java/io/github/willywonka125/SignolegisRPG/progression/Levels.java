@@ -15,6 +15,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.progression.Progression.StoryBoost;
 import io.github.willywonka125.SignolegisRPG.progression.Progression.Zone;
@@ -23,7 +24,7 @@ import io.github.willywonka125.SignolegisRPG.quests.progress.PlayerQuestData;
 
 /**
  * Players' SignolegisRPG levels (separate from vanilla XP, which enchanting and anvils keep using).
- * Level and XP are saved in each player's playerdata file. Giving XP applies the pace multiplier and any
+ * Level and XP are saved in each player's playerdata file. Giving XP applies any
  * story boost, then handles level-ups (message, sound, {@link LevelUpEvent}). Also redraws the sidebar
  * when a player walks into another zone.
  */
@@ -62,27 +63,27 @@ public class Levels implements Listener {
 		return Math.min(1.0, (double) getXp(player) / progression.xpToNext(getLevel(player)));
 	}
 
-	/** @return The multiplier the player's XP gains get right now (pace x story boost). */
+	/** @return The multiplier the player's XP gains get right now (a story boost, else 1). */
 	public double getMultiplier(Player player) {
 		PlayerQuestData d = data(player);
-		return progression.pace(d.getLevel()) * (d.getBoostLevelsLeft() > 0 ? d.getBoostMultiplier() : 1.0);
+		return d.getBoostLevelsLeft() > 0 ? d.getBoostMultiplier() : 1.0;
 	}
 
 	/**
-	 * Gives XP with the pace multiplier and story boost applied, and handles level-ups.
+	 * Gives XP with the story boost applied, and handles level-ups.
 	 * @return The XP actually given.
 	 */
 	public long giveXp(Player player, long baseXp) {
 		double multiplier = getMultiplier(player);
 		long xp = Math.round(baseXp * multiplier);
 		if (multiplier != 1.0 && xp > 0) {
-			tell(player, ChatColor.GRAY + "   (x" + trim(multiplier) + " pace: " + format(xp) + " XP)");
+			tell(player, ChatColor.GRAY + "   (x" + trim(multiplier) + " story boost: " + format(xp) + " XP)");
 		}
 		addXp(player, xp);
 		return xp;
 	}
 
-	/** Adds XP exactly as given (no pace), handling level-ups. For admin commands. */
+	/** Adds XP exactly as given (no boost), handling level-ups. For admin commands. */
 	public void addXp(Player player, long xp) {
 		if (xp <= 0) {
 			return;
@@ -132,7 +133,7 @@ public class Levels implements Listener {
 	private void tell(Player player, String message) {
 		Bukkit.getScheduler().runTask(si, () -> {
 			if (player.isOnline()) {
-				player.sendMessage(message);
+				Chat.send(player, message);
 			}
 		});
 	}
@@ -147,7 +148,7 @@ public class Levels implements Listener {
 			return;
 		}
 		data(player).setBoost(boost.multiplier(), boost.levels());
-		player.sendMessage(ChatColor.LIGHT_PURPLE + "Story boost: x" + trim(boost.multiplier()) + " XP for your next "
+		Chat.send(player, ChatColor.LIGHT_PURPLE + "Story boost: x" + trim(boost.multiplier()) + " XP for your next "
 				+ boost.levels() + " levels.");
 	}
 
@@ -173,7 +174,7 @@ public class Levels implements Listener {
 			Zone zone = progression.zoneAt(player.getLocation());
 			Integer before = lastZone.put(player.getUniqueId(), zone.number());
 			if (before != null && before != zone.number()) {
-				player.sendMessage(ChatColor.AQUA + "You entered " + zone.label() + ChatColor.GRAY
+				Chat.send(player, ChatColor.AQUA + "You entered " + zone.label() + ChatColor.GRAY
 						+ " (quests around level " + zone.questLevel() + ").");
 				si.getQuestManager().getHud().update(player);
 			}

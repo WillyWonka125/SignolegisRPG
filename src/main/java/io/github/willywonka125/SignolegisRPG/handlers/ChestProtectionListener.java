@@ -20,6 +20,7 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.inventory.InventoryHolder;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.chests.ChestRegister;
 import io.github.willywonka125.SignolegisRPG.chests.RegisteredChest;
@@ -56,7 +57,7 @@ public class ChestProtectionListener implements Listener {
 		if (chest.isProtected()) {
 			// Protected: keep the whole chest (both halves) in place.
 			e.setCancelled(true);
-			e.getPlayer().sendMessage(ChatColor.RED + "This chest is protected. Unregister it first with /sg dc.");
+			Chat.send(e.getPlayer(), ChatColor.RED + "This chest is protected. Unregister it first with /sg dc.");
 			return;
 		}
 
@@ -68,14 +69,14 @@ public class ChestProtectionListener implements Listener {
 		if (survivingKey == null) {
 			cr.deleteChestByKey(key);
 			clearContents(e.getBlock());
-			e.getPlayer().sendMessage(ChatColor.GREEN + "Destroyed a registered chest.");
+			Chat.send(e.getPlayer(), ChatColor.GREEN + "Destroyed a registered chest.");
 			return;
 		}
 
 		// 2. Double chest with a double-chest template: the remaining single chest couldn't hold it, so block either half.
 		if (cr.getTemplateSize(key) > 27) {
 			e.setCancelled(true);
-			e.getPlayer().sendMessage(ChatColor.RED + "This chest is registered as a Double Chest and must be unregistered before it can be broken.");
+			Chat.send(e.getPlayer(), ChatColor.RED + "This double chest is registered. Unregister it with /sg dc before breaking it.");
 			return;
 		}
 
@@ -83,10 +84,10 @@ public class ChestProtectionListener implements Listener {
 		if (brokenKey.equals(key)) {
 			if (!cr.moveChest(key, survivingKey)) {
 				e.setCancelled(true);
-				e.getPlayer().sendMessage(ChatColor.RED + "Failed to move this chest.");
+				Chat.send(e.getPlayer(), ChatColor.RED + "Couldn't move this chest's registration. See the console.");
 				return;
 			}
-			e.getPlayer().sendMessage(ChatColor.YELLOW + "Registered chest '" + chest.getName() + "' moved to the remaining half.");
+			Chat.send(e.getPlayer(), ChatColor.YELLOW + "Registered chest '" + chest.getName() + "' moved to the half that's left.");
 		}
 
 		// 4. The other half was broken: the registered half survives, nothing else to do.

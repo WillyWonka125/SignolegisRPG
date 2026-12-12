@@ -13,11 +13,11 @@ import io.github.willywonka125.SignolegisRPG.quests.Reward;
 
 /**
  * XP: SignolegisRPG level XP (not vanilla XP). Scaled by the quest's level (quest setting "level", default 1).
- * <pre>{ type: XP, size: standard }   # quick 10%, standard 25%, long 75%, story 150% of a level's XP
- * { type: XP, size: auto }       # from the quest's complexity: progression.quest_xp.per_point x points
+ * <pre>{ type: XP, size: standard }   # quick, standard, long or story: progression.quest_xp points
+ * { type: XP, size: auto }       # points = the quest's complexity
  * { type: XP, amount: 500 }        # a fixed amount</pre>
- * Both are capped at one level's XP at the quest's level, except size: story. The player's pace multiplier and
- * story boost are applied when it's given. The quest's level reaches this reward as "quest_level".
+ * XP = quest_xp.base x quest level ^ quest_xp.exponent x points; not tied to the player's level. A story
+ * boost is applied when it's given. The quest's level reaches this reward as "quest_level".
  */
 public class XpReward implements Reward {
 
@@ -50,13 +50,13 @@ public class XpReward implements Reward {
 		}
 	}
 
-	/** @return XP before the player's pace multiplier. */
+	/** @return XP before the player's story boost. */
 	private long baseXp() {
 		Progression p = si.getProgression();
 		if ("auto".equals(size)) {
 			return p.complexityXp(questLevel, complexity);
 		}
-		return size != null ? p.questXp(questLevel, size) : p.cappedXp(questLevel, amount);
+		return size != null ? p.questXp(questLevel, size) : amount;
 	}
 
 	@Override

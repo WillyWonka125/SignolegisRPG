@@ -33,6 +33,7 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 
 /**
@@ -132,7 +133,7 @@ public class QuestItems implements Listener {
 			dropped.setOwner(player.getUniqueId());
 			dropped.setUnlimitedLifetime(true);
 		}
-		player.sendMessage(ChatColor.GOLD + "You got " + def.name() + ChatColor.GOLD + ".");
+		Chat.send(player, ChatColor.GOLD + "You got " + def.name() + ChatColor.GOLD + ".");
 		return true;
 	}
 
@@ -204,7 +205,7 @@ public class QuestItems implements Listener {
 	public void onDrop(PlayerDropItemEvent e) {
 		if (isQuestItem(e.getItemDrop().getItemStack())) {
 			e.setCancelled(true);
-			e.getPlayer().sendMessage(ChatColor.RED + "You can't drop a quest item.");
+			Chat.send(e.getPlayer(), ChatColor.RED + "You can't drop a quest item.");
 		}
 	}
 

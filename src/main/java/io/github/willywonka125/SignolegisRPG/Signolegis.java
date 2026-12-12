@@ -42,7 +42,12 @@ import io.github.willywonka125.SignolegisRPG.progression.Progression;
 import io.github.willywonka125.SignolegisRPG.quests.QuestNotifier;
 import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
 import io.github.willywonka125.SignolegisRPG.quests.editor.QuestEditor;
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.util.PendingCommand;
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.HoverEvent;
+import net.md_5.bungee.api.chat.TextComponent;
+import net.md_5.bungee.api.chat.hover.content.Text;
 import io.github.willywonka125.SignolegisRPG.util.ChestStateFile;
 import io.github.willywonka125.SignolegisRPG.util.DataFile;
 import io.github.willywonka125.SignolegisRPG.util.GeneralUtil;
@@ -101,14 +106,15 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private BossFights bossFights = null;
 	private MobGuards mobGuards = null;
 	private KillEncounters killEncounters = null;
+	private io.github.willywonka125.SignolegisRPG.combat.PlayerStats playerStats = null;
+	private io.github.willywonka125.SignolegisRPG.combat.MobLevels mobLevels = null;
+	private io.github.willywonka125.SignolegisRPG.combat.CombatListener combatListener = null;
 	private FindSpots findSpots = null;
 	private Gear gear = null;
 	private LevelCommand levelCommand = null;
 	private WorldGen worldGen = null;
 
 	// Theme!
-	ChatColor primaryColor = ChatColor.AQUA;
-	ChatColor secondaryColor = ChatColor.GREEN;
 	ChatColor notYetColor = ChatColor.DARK_RED;
 	ChatColor errorColor = ChatColor.RED;
 	
@@ -189,6 +195,9 @@ public void onEnable() {
 		killEncounters = new KillEncounters(this, mobGuards);
 		findSpots = new FindSpots(this);
 		gear = new Gear(this, progression);
+		playerStats = new io.github.willywonka125.SignolegisRPG.combat.PlayerStats(this);
+		mobLevels = new io.github.willywonka125.SignolegisRPG.combat.MobLevels(this, progression);
+		combatListener = new io.github.willywonka125.SignolegisRPG.combat.CombatListener(this, playerStats, mobLevels);
 		levelCommand = new LevelCommand(this);
 		q = new Quests(this);
 		gu = new GeneralUtil(this);
@@ -201,6 +210,7 @@ public void onEnable() {
 		//Register Commands
 		getCommand("quests").setExecutor(q);
 		getCommand("quests").setTabCompleter(q);
+		getCommand("stats").setExecutor(new io.github.willywonka125.SignolegisRPG.combat.StatsCommand(this, playerStats));
 		getCommand("signo").setTabCompleter(this);
 		getLogger().info("SignolegisRPG is starting");
 		getServer().getPluginManager().registerEvents(ch, this);
@@ -218,6 +228,9 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(questItems, this);
 		getServer().getPluginManager().registerEvents(mobGuards, this);
 		getServer().getPluginManager().registerEvents(bossFights, this);
+		getServer().getPluginManager().registerEvents(mobLevels, this);
+		getServer().getPluginManager().registerEvents(combatListener, this);
+		getServer().getPluginManager().registerEvents(new io.github.willywonka125.SignolegisRPG.combat.GearListener(this), this);
 		getServer().getPluginManager().registerEvents(killEncounters, this);
 		getServer().getPluginManager().registerEvents(questEditor, this);
 		getServer().getPluginManager().registerEvents(generatedQuests, this);
@@ -237,6 +250,7 @@ public void onEnable() {
 	   questWaypoints.start();
 	   levels.start();
 	   bossFights.start();
+	   playerStats.start();
 	   killEncounters.start();
 	   findSpots.start();
 	   generatedQuests.start();
@@ -287,32 +301,33 @@ public void onEnable() {
 
    
    public String[] help = {
-		   primaryColor + "/sg h,help,?" + secondaryColor + " - Display this help menu.",
-		   primaryColor + "/sg ll,listlores" + secondaryColor + " - List all registered lore books.",
-		   primaryColor + "/sg rl,registerlore <name>" + secondaryColor +" - Register a lore book with [name].",
-		   primaryColor + "/sg gl,getlore <name>" + secondaryColor + " - Retrieves a registered lore.",
-		   primaryColor + "/sg dl,deletelore <name>" + secondaryColor + " - Deletes a registered lore.",
-		   primaryColor + "/sg rc,registerchest <chestname>" + secondaryColor +" - Register the chest you are looking at.",
-		   primaryColor + "/sg dc,deletechest [name]" + secondaryColor + " - Delete (unregister) the chest you are looking at, or chest [name].",
-		   primaryColor + "/sg lc,listchests" + secondaryColor + " - List all registered chests.",
-		   primaryColor + "/sg ce,chesteditor" + secondaryColor + " - Opens the chest edit menu for the chest you're looking at.",
-		   primaryColor + "/sg rr,resetrefills" + secondaryColor + " - Restart the refills (counts, timers, schedule) of the chest you're looking at.",
-		   primaryColor + "/sg q,quest" + secondaryColor + " - Quest admin: edit, reload, list, here, start, reset.",
-		   primaryColor + "/sg nq,npcquest" + secondaryColor + " - Quests offered by the selected NPC: add, remove, pool, list.",
-		   primaryColor + "/sg gen" + secondaryColor + " - Generated quests: templates, generate, offers, list, refresh.",
-		   primaryColor + "/sg givers" + secondaryColor + " - Quest givers at generated towns/sites: here, fill, reset, clear, list.",
-		   primaryColor + "/sg level [player]" + secondaryColor + " - Level, XP, power and zone. Also: set, give, zone.",
-		   primaryColor + "/sg gear [level <n>|clear]" + secondaryColor + " - Gear level of the item in your hand.",
-		   primaryColor + "/sg fb,feedback <text>" + secondaryColor + " - Write a note to feedback.txt in the plugin folder (with time and position).",
-		   primaryColor + "/sg reload" + secondaryColor + " - Reload config.yml, data.yml (chests, lores), chest_state.yml, the quests and worldgen.yml.",
-		   primaryColor + "/swg" + secondaryColor + " - World generator: tp, find, here, locate, dungeon, volcano, randomtp, mapexport, reload."
+		   Chat.title("Signolegis admin commands"),
+		   Chat.cmd("/sg help", "Show this list."),
+		   Chat.cmd("/sg ll, listlores", "Browse registered lore books."),
+		   Chat.cmd("/sg rl, registerlore <name>", "Register the book in your hand."),
+		   Chat.cmd("/sg gl, getlore <name>", "Get a copy of a lore book."),
+		   Chat.cmd("/sg dl, deletelore <name>", "Delete a lore book."),
+		   Chat.cmd("/sg rc, registerchest <name>", "Register the chest you're looking at."),
+		   Chat.cmd("/sg dc, deletechest [name]", "Unregister the chest you're looking at, or one by name."),
+		   Chat.cmd("/sg lc, listchests", "Browse registered chests."),
+		   Chat.cmd("/sg ce, chesteditor", "Edit the chest you're looking at."),
+		   Chat.cmd("/sg rr, resetrefills", "Restart the refills of the chest you're looking at."),
+		   Chat.cmd("/sg q, quest", "Quest admin: edit, reload, list, here, start, reset."),
+		   Chat.cmd("/sg nq, npcquest", "Quests the selected NPC offers: add, remove, pool, list."),
+		   Chat.cmd("/sg gen", "Generated quests: templates, generate, offers, list, refresh."),
+		   Chat.cmd("/sg givers", "Quest givers in generated places: here, fill, reset, clear, list."),
+		   Chat.cmd("/sg level [player]", "Level, XP, power and zone. Also: set, give, zone."),
+		   Chat.cmd("/sg gear [level <n>|clear]", "Gear level of the item in your hand."),
+		   Chat.cmd("/sg fb, feedback <text>", "Add a note to feedback.txt, with time and position."),
+		   Chat.cmd("/sg reload", "Reload config, data, chest state, quests and worldgen.yml."),
+		   Chat.cmd("/swg", "World generator commands.")
    };
    
    
    @Override
    public boolean onCommand(CommandSender sender, Command cmd, String commandlabel, String[] args) {
        if (!(sender instanceof Player player)) {
-           sender.sendMessage("The Signolegis plugin can only be used by players.");
+           Chat.error(sender, "Only players can use this command.");
            return true;
        }
 
@@ -322,66 +337,60 @@ public void onEnable() {
        switch (sub) {
            case "registerlore", "rl" -> {
                if (args.length < 2) {
-                   player.sendMessage(ChatColor.RED + "You must specify a name!");
+                   Chat.usage(player, "/sg registerlore <name>");
                    return true;
                }
                ItemStack book = player.getInventory().getItemInMainHand();
                if (book.getType() != Material.WRITTEN_BOOK) {
-                   player.sendMessage(ChatColor.RED + "The item in your hand is not a book!");
+                   Chat.error(player, "Hold a written book to register it.");
                    return true;
                }
                r.registerLore(getArgs(args, 1), book, player); // Supports names with spaces
            }
 
-           case "listlores", "ll" -> player.sendMessage(r.listLores());
+           case "listlores", "ll" -> r.openLoreMenu(player);
 
            case "getlore", "gl" -> {
                if (args.length < 2) {
-                   player.sendMessage(ChatColor.RED + "You must specify a name! (Names can have spaces :D)");
+                   Chat.usage(player, "/sg getlore <name>");
                    return true;
                }
                String loreName = getArgs(args, 1);
                if (!r.isLoreRegistered(loreName)) {
-                   player.sendMessage(ChatColor.RED + "No lore registered with that name.");
+                   Chat.error(player, "No lore book is called '" + loreName + "'. See /sg listlores.");
                    return true;
                }
                player.getInventory().addItem(r.getLore(loreName));
-               player.sendMessage(ChatColor.GREEN + "Given lore " + loreName);
+               Chat.ok(player, "Gave you a copy of " + loreName + ".");
            }
            
            // Utilizes PendingCommand
            case "deletelore", "dl" -> {
     		   if (args.length < 2) {
-                   player.sendMessage(ChatColor.RED + "You must specify a name! (Names can have spaces :D)");
+                   Chat.usage(player, "/sg deletelore <name>");
                    return true;
                }
     		   
     		   String loreName = getArgs(args, 1);
     		   if (!r.isLoreRegistered(loreName)) {
-    			   player.sendMessage(ChatColor.RED + "No lore registered with that name.");
+    			   Chat.error(player, "No lore book is called '" + loreName + "'. See /sg listlores.");
                    return true;
     		   }
 
     		   Runnable action = () -> {
-    			   player.sendMessage(r.deleteLore(loreName));
+    			   Chat.send(player, r.deleteLore(loreName));
     		   };
-    		   PendingCommand pcmd = pendingCommands.put(player.getUniqueId(), 
-    				   new PendingCommand(player.getUniqueId(), System.currentTimeMillis(), action, "delete lore " + loreName));
-    		   if (pcmd != null) {
-    			   player.sendMessage(primaryColor + "Previous action " + secondaryColor + pcmd.getDescription() + primaryColor + " was replaced.");
-    		   }
-    		   player.sendMessage(ChatColor.RED + "You are about to delete a lore. This cannot be undone.");
-    		   player.sendMessage(ChatColor.RED + "To confirm, run /sg confirm.");
+    		   queueConfirm(player, action, "delete lore " + loreName, "Delete lore book '" + loreName + "'? This can't be undone.");
     		   return true;
            }
 
            case "registerchest", "rc" -> {
                if (args.length < 2) {
-                   player.sendMessage(ChatColor.RED + "More arguments needed. Usage: /sg rc <chestname with spaces>");
+                   Chat.usage(player, "/sg registerchest <name>");
                    return true;
                }
                Block target = player.getTargetBlock(null, 100);
-               player.sendMessage(cr.registerChest(target, getArgs(args, 1)));
+               Chat.send(player, cr.registerChest(target, getArgs(args, 1)));
            }
 
            //Utilizes PendingCommand
@@ -394,17 +403,16 @@ public void onEnable() {
         		   String name = getArgs(args, 1);
         		   List<String> keys = cr.findKeysByName(name);
         		   if (keys.isEmpty()) {
-        			   player.sendMessage(ChatColor.RED + "There are no chests registered with name " + name + ".");
+        			   Chat.error(player, "No chest is registered as '" + name + "'.");
         			   return true;
         		   } else if (keys.size() > 1) {
-        			   String string = ChatColor.RED + "There are multiple chests registered with name " + name + ":\n";
-        			   string += String.join("; ", keys);
-        			   player.sendMessage(string);
-        			   player.sendMessage(ChatColor.RED + "Look at the chest you want to delete, and run /sg dc");
+        			   Chat.block(player, ChatColor.RED + "" + keys.size() + " chests are registered as '" + name + "':",
+        					   ChatColor.GRAY + String.join("; ", keys),
+        					   ChatColor.RED + "Look at the one to delete and run /sg dc.");
         			   return true;
         		   } else {
         			   action = () -> {
-        				   player.sendMessage(cr.deleteChest(name));
+        				   Chat.send(player, cr.deleteChest(name));
         			   };
         			   description = "delete chest "+ name + " at " + keys.get(0);
         		   }
@@ -412,44 +420,38 @@ public void onEnable() {
         		   //No name given, instead try to delete chest player is looking at.
         		   Block target = player.getTargetBlock(null, 100);
         		   if (target.getType() != Material.CHEST && target.getType() != Material.TRAPPED_CHEST) {
-        			   player.sendMessage(ChatColor.RED + "You are not looking at a chest.");
+        			   Chat.error(player, "You aren't looking at a chest.");
         			   return true;
         		   }
         		   if (!cr.isChestRegistered(target)) {
-        			   player.sendMessage(ChatColor.RED + "This chest is not registered.");
+        			   Chat.error(player, "This chest isn't registered.");
         			   return true;
         		   }
         		   // When we get to this point, we know the chest is registered.
         		   String registeredChestName = cr.getChestName(target);
         		   action = () -> {
-        			   player.sendMessage(cr.deleteChest(target));
+        			   Chat.send(player, cr.deleteChest(target));
         		   };
         		   description = "delete chest " + registeredChestName;
         	   }
-    		   PendingCommand pcmd = pendingCommands.put(player.getUniqueId(), 
-    				   new PendingCommand(player.getUniqueId(), System.currentTimeMillis(), action, description));
-    		   if (pcmd != null) {
-    			   player.sendMessage(primaryColor + "Previous action " + secondaryColor + pcmd.getDescription() + primaryColor + " was replaced.");
-    		   }
-    		   player.sendMessage(ChatColor.RED + "You are about to delete a chest. This cannot be undone.");
-    		   player.sendMessage(ChatColor.RED + "To confirm, run /sg confirm.");
+    		   queueConfirm(player, action, description, "Unregister this chest? Its saved contents are deleted. This can't be undone.");
     		   return true;
 
            }
            
            case "listchests", "lc" -> {
-        	   player.sendMessage(cr.listChests());
+        	   cr.openChestMenu(player);
            }
            
            case "chesteditor", "ce" -> {
         	   Block target = player.getTargetBlock(null, 100);
     		   if (target.getType() != Material.CHEST && target.getType() != Material.TRAPPED_CHEST) {
-    			   player.sendMessage(ChatColor.RED + "You are not looking at a chest.");
+    			   Chat.error(player, "You aren't looking at a chest.");
     			   return true;
     		   }
     		   String key = cr.findRegisteredKey(target);
     		   if (key == null) { 
-    			   player.sendMessage(ChatColor.RED + "This chest is not registered."); 
+    			   Chat.error(player, "This chest isn't registered."); 
     			   return true;
     			   }
     		   ChestEditorHolder editMenu = new ChestEditorHolder(this, cr.getChest(key));
@@ -460,18 +462,18 @@ public void onEnable() {
         	   Block target = player.getTargetBlock(null, 100);
         	   String key = cr.findRegisteredKey(target);
         	   if (key == null) {
-        		   player.sendMessage(ChatColor.RED + "You are not looking at a registered chest.");
+        		   Chat.error(player, "You aren't looking at a registered chest.");
         		   return true;
         	   }
         	   int owners = csf.resetRefills(key);
-        	   player.sendMessage(ChatColor.GREEN + "Restarted the refills of '" + cr.getChest(key).getName() + "' for "
+        	   Chat.ok(player, "Restarted refills of '" + cr.getChest(key).getName() + "' for "
         			   + owners + " owner(s). Stored contents were kept.");
            }
 
            case "feedback", "fb" -> {
         	   String text = getArgs(args, 1);
         	   if (text.isEmpty()) {
-        		   player.sendMessage(ChatColor.RED + "Usage: /sg feedback <what you noticed>");
+        		   Chat.usage(player, "/sg feedback <what you noticed>");
         		   return true;
         	   }
         	   org.bukkit.Location loc = player.getLocation();
@@ -482,10 +484,10 @@ public void onEnable() {
         	   try {
         		   java.nio.file.Files.writeString(file.toPath(), line, java.nio.charset.StandardCharsets.UTF_8,
         				   java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-        		   player.sendMessage(ChatColor.GREEN + "Feedback saved to feedback.txt.");
+        		   Chat.ok(player, "Saved to feedback.txt.");
         	   } catch (java.io.IOException ex) {
         		   getLogger().log(Level.WARNING, "Could not write feedback.txt", ex);
-        		   player.sendMessage(ChatColor.RED + "Could not save the feedback; see the console.");
+        		   Chat.error(player, "Couldn't save the feedback. See the console.");
         	   }
            }
 
@@ -505,17 +507,17 @@ public void onEnable() {
         	   
         	   //Check if a PendingCommand can be found for the player's UUID
         	   if (pcmd == null) {
-        		   player.sendMessage(ChatColor.DARK_RED + "You have no pending commands.");
+        		   Chat.error(player, "Nothing is waiting to be confirmed.");
         		   return true;
         	   }
    
         	   //Check timestamp first
         	   if (System.currentTimeMillis() - pcmd.getTimestamp() > CONFIRM_TIMEOUT_MS) {
-        		   player.sendMessage(ChatColor.DARK_RED + "Command expired. Please try again.");
+        		   Chat.error(player, "That confirmation expired. Run the command again.");
         		   return true;
         	   }
         	   
-        	   player.sendMessage(primaryColor + "Confirmed: " + secondaryColor + pcmd.getDescription());
+        	   Chat.ok(player, "Confirmed: " + ChatColor.WHITE + pcmd.getDescription());
         	   pcmd.getCommand().run();
         	   return true;
            }
@@ -529,15 +531,16 @@ public void onEnable() {
         	   df.reloadDataFile();
         	   csf.reload();
         	   cr.loadAll();
-        	   player.sendMessage(ChatColor.GREEN + "Reloaded config.yml, data.yml and chest_state.yml ("
-        			   + cr.getChests().size() + " chests).");
-        	   questAdmin.handleQuest(player, new String[] { "quest", "reload" });
+        	   String quests = questAdmin.reloadQuests();
         	   worldGen.reloadGenConfig();
-        	   player.sendMessage(ChatColor.GREEN + "Reloaded worldgen.yml (only affects newly generated chunks).");
-        	   player.sendMessage(ChatColor.GRAY + "The swg settings (swg.enabled, swg.worlds) need a server restart.");
+        	   Chat.block(player,
+        			   ChatColor.GREEN + "Reloaded config.yml, data.yml and chest_state.yml (" + cr.getChests().size() + " chests).",
+        			   ChatColor.GREEN + quests,
+        			   ChatColor.GREEN + "Reloaded worldgen.yml. Only new chunks use the changes.",
+        			   ChatColor.GRAY + "swg.enabled and swg.worlds need a server restart.");
            }
 
-           default -> player.sendMessage(help); // Future support for multiple pages
+           default -> Chat.block(player, help);
        }
 
        return true;
@@ -554,11 +557,20 @@ public void onEnable() {
    public void queueConfirm(HumanEntity player, Runnable action, String description, String warning) {
 	   PendingCommand pcmd = pendingCommands.put(player.getUniqueId(),
 			   new PendingCommand(player.getUniqueId(), System.currentTimeMillis(), action, description));
+	   Chat.Lines lines = Chat.lines();
 	   if (pcmd != null) {
-		   player.sendMessage(primaryColor + "Previous action " + secondaryColor + pcmd.getDescription() + primaryColor + " was replaced.");
+		   lines.add(ChatColor.GRAY + "Replaced your earlier request to " + pcmd.getDescription() + ".");
 	   }
-	   player.sendMessage(ChatColor.RED + warning);
-	   player.sendMessage(ChatColor.RED + "To confirm, run /sg confirm.");
+	   lines.add(ChatColor.RED + warning);
+	   TextComponent confirm = new TextComponent("[Confirm]");
+	   confirm.setColor(net.md_5.bungee.api.ChatColor.RED);
+	   confirm.setBold(true);
+	   confirm.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/sg confirm"));
+	   confirm.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text("Click to " + description)));
+	   TextComponent tail = new TextComponent(" or type /sg confirm within " + CONFIRM_TIMEOUT_MS / 1000 + "s.");
+	   tail.setColor(net.md_5.bungee.api.ChatColor.GRAY);
+	   lines.add(confirm, tail);
+	   lines.send(player);
    }
 
    // -- Tab completion -----------------------------
@@ -637,8 +649,11 @@ public void onEnable() {
    public MobGuards getMobGuards() { return mobGuards; }
    public KillEncounters getKillEncounters() { return killEncounters; }
    public Gear getGear() { return gear; }
+   public io.github.willywonka125.SignolegisRPG.combat.MobLevels getMobLevels() { return mobLevels; }
+   public io.github.willywonka125.SignolegisRPG.combat.PlayerStats getPlayerStats() { return playerStats; }
    public WorldGen getWorldGen() { return worldGen; }
    public QuestEditor getQuestEditor() { return questEditor; }
+   public GenCommand getGenCommand() { return genCommand; }
    public DataFile getDataFile() { return df; }
    public LoreRegister getRegister() { return r; }
    public ChestRegister getChestRegister () { return cr; }

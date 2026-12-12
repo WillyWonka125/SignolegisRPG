@@ -23,6 +23,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.chests.ChestRegister;
 import io.github.willywonka125.SignolegisRPG.chests.InteractionMode;
@@ -124,7 +125,7 @@ public class ChestInteractionListener implements Listener {
 		List<Integer> counts = new ArrayList<>();
 		count(player, kinds, counts);
 		sessions.put(player.getUniqueId(), new Session(mode, kinds, counts));
-		player.sendMessage(ChatColor.GRAY + (mode == InteractionMode.TAKE
+		Chat.send(player, ChatColor.GRAY + (mode == InteractionMode.TAKE
 				? "Take-only chest: anything you put in goes back to you when you close it."
 				: "Put-only chest: anything you take out goes back in when you close it."));
 	}
@@ -180,7 +181,7 @@ public class ChestInteractionListener implements Listener {
 			}
 		}
 		if (changed) {
-			player.sendMessage(ChatColor.YELLOW + (session.mode() == InteractionMode.TAKE
+			Chat.send(player, ChatColor.YELLOW + (session.mode() == InteractionMode.TAKE
 					? "You can only take from this chest: what you put in was given back."
 					: "You can only put into this chest: what you took out was put back."));
 		}

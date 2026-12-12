@@ -1,0 +1,32 @@
+# Enter a graveyard and put down six zombies that are making the place hum. Target: a graveyard.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 6
+  target:
+    place: site
+    subtype: [graveyard]
+    min_distance: 100
+    max_distance: 1000
+  reward_amounts:
+    money: { base: 12, per_100_blocks: 3 }
+
+name: "The Humming at {place.name}"
+description: "The graveyard at {place.name} has been humming all week, and some of the residents have started getting up. {giver.name} wants them put back down."
+stages:
+  - description: "Go to the graveyard at {place.name}"
+    objectives:
+      visit: { type: ENTER, place: site, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Put down six zombies at {place.name}"
+    objectives:
+      zombies: { type: KILL, entity: ZOMBIE, amount: 6, world: "{place.world}", x: "{place.x}", z: "{place.z}" }
+  - description: "Tell {giver.name} it's quiet"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "The graveyard at {place.name} hums at night, and now the dead are wandering about. It's {place.direction} from here. Six zombies, and I'll finally get some sleep."
+  accept: "Don't dig up the graves. Dig up the zombies."
+  complete: "The humming has stopped. I can sleep now, which is the real reward."

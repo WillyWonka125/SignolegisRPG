@@ -55,7 +55,7 @@ public final class QuestMenuItems {
 	}
 
 	/** Adds the quest's description (if any), word-wrapped. */
-	static void addDescription(List<String> lore, Quest quest) {
+	public static void addDescription(List<String> lore, Quest quest) {
 		String description = Text.color(quest.getDescription());
 		if (description == null || description.isBlank()) {
 			return;
@@ -66,7 +66,7 @@ public final class QuestMenuItems {
 	}
 
 	/** Adds "Rewards:" and one line per listed reward (rewards without a description are hidden). */
-	static void addRewards(List<String> lore, Quest quest) {
+	public static void addRewards(List<String> lore, Quest quest) {
 		List<String> lines = new ArrayList<>();
 		for (Reward reward : quest.getRewards()) {
 			if (reward.getDescription() != null) {

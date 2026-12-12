@@ -39,6 +39,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.progression.Levels;
 import io.github.willywonka125.SignolegisRPG.quests.Objective;
@@ -55,7 +56,8 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  * <ul>
  * <li>One boss per holder and objective. Anyone can help; the boss's XP is split by damage dealt, and only the
  * holder gets the drop and the progress.</li>
- * <li>Health and damage are x the objective's settings x (1 + bosses.level_scale x (quest level - 1)).</li>
+ * <li>The boss is a levelled mob (quest level + 3, see MobLevels) with x the objective's health and damage;
+ * minions are at the quest's level.</li>
  * <li>Minion waves at 66% and 33% health; below 33% it uses abilities more often.</li>
  * <li>The fight resets (boss and minions vanish) if the holder dies, logs out, or stays outside the arena for
  * bosses.arena_timeout seconds. The holder can come back and try again.</li>
@@ -126,10 +128,6 @@ public class BossFights implements Listener {
 		return Math.max(5, si.getConfig().getInt("bosses.arena_timeout", 30));
 	}
 
-	private double levelScale(int level) {
-		return 1 + Math.max(0, si.getConfig().getDouble("bosses.level_scale", 0.05)) * (level - 1);
-	}
-
 	/** @return Number of bosses being fought right now (for /sg info-style commands). */
 	public int count() {
 		return fights.size();
@@ -179,7 +177,7 @@ public class BossFights implements Listener {
 		if (spot == null || Math.abs(p.getLocation().getY() - spot.getY()) > obj.getRadius() + 8) {
 			return; // e.g. walking over a dungeon's boss room on the surface
 		}
-		Fight f = new Fight(key, p.getUniqueId(), obj, spot, levelScale(obj.getQuestLevel()));
+		Fight f = new Fight(key, p.getUniqueId(), obj, spot, 1.0);
 		f.boss = spawnBoss(f);
 		if (f.boss == null) {
 			cooldowns.put(key, now + 30_000);
@@ -192,9 +190,9 @@ public class BossFights implements Listener {
 		spot.getWorld().playSound(spot, Sound.ENTITY_WITHER_SPAWN, 1f, 1.2f);
 		spot.getWorld().spawnParticle(Particle.LARGE_SMOKE, spot.clone().add(0, 1, 0), 40, 1, 1, 1, 0.02);
 		for (Player near : playersInArena(f)) {
-			near.sendMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + Text.strip(f.obj.getName()) + ChatColor.RED + " awakens!");
+			Chat.send(near, ChatColor.DARK_RED + "" + ChatColor.BOLD + Text.strip(f.obj.getName()) + ChatColor.RED + " awakens!");
 		}
-		p.sendMessage(ChatColor.GRAY + "Stay within " + obj.getArena() + " blocks. Dying, or leaving for " + arenaTimeout()
+		Chat.send(p, ChatColor.GRAY + "Stay within " + obj.getArena() + " blocks. Dying, or leaving for " + arenaTimeout()
 				+ " seconds, resets the fight.");
 	}
 
@@ -215,7 +213,7 @@ public class BossFights implements Listener {
 			f.outsideSince = -1;
 		} else if (f.outsideSince < 0) {
 			f.outsideSince = now;
-			holder.sendMessage(ChatColor.RED + "You left the arena! Go back within " + arenaTimeout() + " seconds or the fight resets.");
+			Chat.send(holder, ChatColor.RED + "You left the arena. Go back within " + arenaTimeout() + " seconds or the fight resets.");
 		} else if (now - f.outsideSince > arenaTimeout() * 1000L) {
 			return "you stayed out of the arena";
 		}
@@ -241,7 +239,7 @@ public class BossFights implements Listener {
 		if (f.phase == 0 && frac <= 0.66 || f.phase == 1 && frac <= 0.33) {
 			f.phase++;
 			for (Player p : inArena) {
-				p.sendMessage(ChatColor.RED + Text.strip(f.obj.getName()) + (f.phase == 2 ? " is enraged!" : " calls for help!"));
+				Chat.send(p, ChatColor.RED + Text.strip(f.obj.getName()) + (f.phase == 2 ? " is enraged!" : " calls for help!"));
 			}
 			spawnMinions(f, 2 + Math.min(4, Math.max(0, fighters.size() - 1)));
 			f.boss.getWorld().playSound(f.boss.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 1f, 1f);
@@ -344,7 +342,8 @@ public class BossFights implements Listener {
 			e.remove();
 			return null;
 		}
-		prepare(le, f.obj.getHealth() * f.scale);
+		prepare(le, 1);
+		si.getMobLevels().apply(le, f.obj.getQuestLevel() + 3, null, f.obj.getHealth(), f.obj.getDamage(), false);
 		le.setCustomName(f.obj.getName());
 		le.setCustomNameVisible(true);
 		le.setGlowing(true);
@@ -373,7 +372,8 @@ public class BossFights implements Listener {
 				e.remove();
 				return;
 			}
-			prepare(le, f.scale);
+			prepare(le, 1);
+			si.getMobLevels().apply(le, f.obj.getQuestLevel(), null, 1, 1, true);
 			le.getPersistentDataContainer().set(minionKey, PersistentDataType.STRING, f.key);
 			at.getWorld().spawnParticle(Particle.SMOKE, at.clone().add(0, 1, 0), 15, 0.3, 0.5, 0.3, 0.02);
 			f.minions.add(le);
@@ -415,7 +415,7 @@ public class BossFights implements Listener {
 					c.getWorld().spawnParticle(Particle.EXPLOSION, c, 6, 2, 0.2, 2, 0);
 					for (Player p : fighters(f, playersInArena(f))) {
 						if (p.getLocation().distanceSquared(c) <= 25) {
-							hurt(p, boss, 3 * f.obj.getDamage() * f.scale);
+							hurt(p, boss, 3); // scaled by the boss's level and damage like its normal hits
 							Vector away = p.getLocation().toVector().subtract(c.toVector()).setY(0);
 							if (away.lengthSquared() < 0.01) {
 								away = new Vector(1, 0, 0);
@@ -438,7 +438,7 @@ public class BossFights implements Listener {
 				for (Player p : inArena) {
 					if (p.getLocation().distanceSquared(at) <= 36) {
 						p.setFireTicks(Math.max(p.getFireTicks(), 80));
-						hurt(p, boss, 1.5 * f.obj.getDamage() * f.scale);
+						hurt(p, boss, 1.5);
 					}
 				}
 			}
@@ -505,7 +505,7 @@ public class BossFights implements Listener {
 		cooldowns.put(f.key, System.currentTimeMillis() + 10_000);
 		Player holder = Bukkit.getPlayer(f.holder);
 		if (!why.isEmpty() && holder != null) {
-			holder.sendMessage(ChatColor.RED + "The fight with " + Text.strip(f.obj.getName()) + " is lost: " + why
+			Chat.send(holder, ChatColor.RED + "The fight with " + Text.strip(f.obj.getName()) + " is lost: " + why
 					+ ". Come back to try again.");
 		}
 	}
@@ -540,7 +540,7 @@ public class BossFights implements Listener {
 		at.getWorld().playSound(at, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
 		String name = Text.strip(f.obj.getName());
 		// XP split by damage dealt.
-		long pool = si.getProgression().bossXp(f.obj.getQuestLevel());
+		long pool = si.getProgression().bossXp(f.obj.getQuestLevel() + 3);
 		double total = f.damage.values().stream().mapToDouble(Double::doubleValue).sum();
 		for (Map.Entry<UUID, Double> d : f.damage.entrySet()) {
 			Player p = Bukkit.getPlayer(d.getKey());
@@ -549,7 +549,7 @@ public class BossFights implements Listener {
 			}
 			double share = d.getValue() / total;
 			long xp = Math.round(pool * share);
-			p.sendMessage(ChatColor.GOLD + name + " is defeated! " + ChatColor.GRAY + "You dealt " + Math.round(share * 100)
+			Chat.send(p, ChatColor.GOLD + name + " is defeated! " + ChatColor.GRAY + "You dealt " + Math.round(share * 100)
 					+ "% of the damage: " + ChatColor.AQUA + "+" + Levels.format(xp) + " XP");
 			si.getLevels().giveXp(p, xp);
 		}
@@ -558,7 +558,7 @@ public class BossFights implements Listener {
 			return;
 		}
 		if (!f.damage.containsKey(f.holder)) {
-			holder.sendMessage(ChatColor.GOLD + name + " is defeated!");
+			Chat.send(holder, ChatColor.GOLD + name + " is defeated!");
 		}
 		if (f.obj.getDrop() != null) {
 			String questId = f.obj.getKey().substring(0, f.obj.getKey().lastIndexOf(':'));
@@ -605,25 +605,6 @@ public class BossFights implements Listener {
 		Player by = playerBehind(e.getDamager());
 		if (by != null) {
 			f.damage.merge(by.getUniqueId(), Math.min(e.getFinalDamage(), boss.getHealth()), Double::sum);
-		}
-	}
-
-	/** Bosses and minions hit harder. (Who they may hurt at all is up to MobGuards.) */
-	@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-	public void onBossHits(EntityDamageByEntityEvent e) {
-		Entity source = e.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Entity s ? s : e.getDamager();
-		boolean isBoss = source.getPersistentDataContainer().has(bossKey, PersistentDataType.STRING);
-		boolean isMinion = source.getPersistentDataContainer().has(minionKey, PersistentDataType.STRING);
-		if (!isBoss && !isMinion) {
-			return;
-		}
-		if (abilityDamage) {
-			return;
-		}
-		String key = source.getPersistentDataContainer().get(isBoss ? bossKey : minionKey, PersistentDataType.STRING);
-		Fight f = fights.get(key);
-		if (f != null) {
-			e.setDamage(e.getDamage() * f.scale * (isBoss ? f.obj.getDamage() : 1));
 		}
 	}
 

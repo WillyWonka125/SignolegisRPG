@@ -14,6 +14,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
 import io.github.willywonka125.SignolegisRPG.integration.places.Places;
 import io.github.willywonka125.SignolegisRPG.quests.Npcs;
@@ -160,7 +161,7 @@ class EntryEditMenu extends EditorMenu {
 			entry.values.put("x", loc.getBlockX());
 			entry.values.put("y", loc.getBlockY());
 			entry.values.put("z", loc.getBlockZ());
-			player.sendMessage(ChatColor.GREEN + "Location set to where you stand.");
+			Chat.send(player, ChatColor.GREEN + "Location set to where you stand.");
 			draw();
 		}
 		case CHOICE -> {
@@ -197,14 +198,14 @@ class EntryEditMenu extends EditorMenu {
 	private void pickPlace() {
 		Places places = editor.getPlugin().getPlaces();
 		if (!places.isAvailable()) {
-			player.sendMessage(ChatColor.RED + "Generated places aren't available: " + places.describe());
+			Chat.send(player, ChatColor.RED + "Generated places aren't available: " + places.describe());
 			return;
 		}
 		Location loc = player.getLocation();
 		List<PlaceRef> here = new ArrayList<>(places.placesAt(loc));
 		places.buildingAt(loc).ifPresent(here::add);
 		if (here.isEmpty()) {
-			player.sendMessage(ChatColor.RED + "You aren't standing in a generated place (town, dungeon, site, building...).");
+			Chat.send(player, ChatColor.RED + "You aren't in a generated place like a town, dungeon, site or building.");
 			return;
 		}
 		int current = -1;
@@ -222,7 +223,7 @@ class EntryEditMenu extends EditorMenu {
 		entry.values.put("x", p.x());
 		entry.values.put("z", p.z());
 		entry.values.put("name", p.name());
-		player.sendMessage(ChatColor.GREEN + "Place set to " + p.name() + " (" + Text.pretty(p.kind().name()).toLowerCase(Locale.ROOT) + ")."
+		Chat.send(player, ChatColor.GREEN + "Place set to " + p.name() + " (" + Text.pretty(p.kind().name()).toLowerCase(Locale.ROOT) + ")."
 				+ (here.size() > 1 ? ChatColor.GRAY + " You're in " + here.size() + " places: click again for the next." : ""));
 		draw();
 	}

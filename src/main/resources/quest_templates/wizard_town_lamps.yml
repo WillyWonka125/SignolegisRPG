@@ -1,0 +1,29 @@
+# Walk into a town and check whether its lamps are lit, then report back. Target: a town or city.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 6
+  target:
+    place: settlement
+    subtype: [town, city]
+    min_distance: 200
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 12, per_100_blocks: 2 }
+
+name: "Are the Lamps Lit in {place.name}?"
+description: "{giver.name} has a bad feeling about {place.name}. Nobody there has answered a letter in a month, and {giver.name} would like to know why."
+stages:
+  - description: "Walk into {place.name}"
+    objectives:
+      visit: { type: ENTER, place: settlement, id: "{place.id}", world: "{place.world}", x: "{place.x}", z: "{place.z}", name: "{place.name}" }
+  - description: "Tell {giver.name} what you found"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: standard }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "Nobody in {place.name} has answered a letter in a month. It's {place.distance} blocks {place.direction}. Go and see if they're alive, and whether they've lit the lamps."
+  accept: "If the mayor asks, you're a surveyor. Nobody believes the surveyors either."
+  complete: "Alive, then. Just forgetful. Some people don't write back on principle."

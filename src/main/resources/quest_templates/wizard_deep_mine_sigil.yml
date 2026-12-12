@@ -1,0 +1,48 @@
+# Deep template: a copper sigil was dropped under the rails of a mine, and a cave spider has moved in with it; find the sigil, beat the spider, bring the sigil back. Target: a mine. See README.txt.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 5
+  target:
+    place: site
+    subtype: [mine]
+    min_distance: 150
+    max_distance: 1500
+  reward_amounts:
+    money: { base: 30, per_100_blocks: 3 }
+
+name: "The Sigil under {place.name}"
+description: "A copper sigil fell down the shafts at {place.name}. Something big has moved in with it, and {giver.name} wants the sigil back."
+quest_items:
+  sigil:
+    material: COPPER_INGOT
+    name: "&6{relic.name}"
+    lore: ["&7A copper disc with a spiral cut into it.", "&7It ticks when you stand near rails."]
+stages:
+  - description: "Search the shafts of {place.name} for the sigil"
+    objectives:
+      find: { type: FIND, item: sigil, world: "{place.world}", x: "{place.hide_x}", y: "{place.hide_y}", z: "{place.hide_z}", hint: "Under the rails, where the cart always stops." }
+  - description: "Defeat {boss.name}"
+    objectives:
+      boss:
+        type: BOSS
+        entity: CAVE_SPIDER
+        name: "&4{boss.name}"
+        world: "{place.world}"
+        x: "{place.boss_x}"
+        y: "{place.boss_y}"
+        z: "{place.boss_z}"
+        minions: SILVERFISH
+        abilities: [slam, teleport]
+  - description: "Bring the sigil back to {giver.name}"
+    objectives:
+      return: { type: DELIVER, npc: "{giver.npc}", items: [ { quest_item: sigil } ] }
+rewards:
+  - { type: XP, size: auto }
+  - { type: GEAR, slot: tool }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "A copper sigil fell down the shafts at {place.name}. Something big has moved into the tunnels with it. The sigil is {place.distance} blocks {place.direction}, if you want to be brave about it."
+  accept: "The spiders down there don't like light. Carry a lot of it."
+  in_progress: "Have you got the sigil yet, or just a lot of spider webs?"
+  complete: "It ticks. That means it works. Take this pick, the last one who had it was a dwarf and he was very rude about it."

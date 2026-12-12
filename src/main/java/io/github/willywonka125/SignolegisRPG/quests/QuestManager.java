@@ -13,6 +13,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
 import io.github.willywonka125.SignolegisRPG.quests.progress.PlayerQuestData;
@@ -205,7 +206,7 @@ public class QuestManager {
 		} else {
 			String reason = whyCannotStart(player, quest);
 			if (reason != null) {
-				player.sendMessage(ChatColor.RED + reason);
+				Chat.send(player, ChatColor.RED + reason);
 				return false;
 			}
 		}
@@ -217,7 +218,7 @@ public class QuestManager {
 		data.setNotified(quest.getId(), true); // the player found it; don't announce it later
 		store.save(player.getUniqueId());
 
-		player.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "Quest started: " + ChatColor.RESET + ChatColor.YELLOW + Text.color(quest.getName()));
+		Chat.send(player, ChatColor.GOLD + "" + ChatColor.BOLD + "Quest started: " + ChatColor.RESET + ChatColor.YELLOW + Text.color(quest.getName()));
 		sendDialogue(player, quest, aq, "accept");
 		player.playSound(player.getLocation(), Sound.UI_TOAST_IN, 1f, 1f);
 		Bukkit.getPluginManager().callEvent(new QuestStartEvent(player, quest));
@@ -235,7 +236,7 @@ public class QuestManager {
 		}
 		store.save(player.getUniqueId());
 		Quest quest = qr.getQuest(questId);
-		player.sendMessage(ChatColor.RED + "Quest abandoned: " + (quest != null ? Text.color(quest.getName()) : questId));
+		Chat.send(player, ChatColor.RED + "Quest abandoned: " + (quest != null ? Text.color(quest.getName()) : questId));
 		hud.update(player);
 		Bukkit.getPluginManager().callEvent(new QuestAbandonEvent(player, questId, quest));
 		return true;
@@ -254,7 +255,7 @@ public class QuestManager {
 		}
 		store.save(player.getUniqueId());
 		Quest quest = qr.getQuest(questId);
-		player.sendMessage(ChatColor.GOLD + "Quest ended: " + ChatColor.YELLOW + (quest != null ? Text.color(quest.getName()) : questId)
+		Chat.send(player, ChatColor.GOLD + "Quest ended: " + ChatColor.YELLOW + (quest != null ? Text.color(quest.getName()) : questId)
 				+ ChatColor.GRAY + " - " + message);
 		hud.update(player);
 		Bukkit.getPluginManager().callEvent(new QuestAbandonEvent(player, questId, quest));
@@ -280,7 +281,7 @@ public class QuestManager {
 				new net.md_5.bungee.api.chat.hover.content.Text("Start '" + Text.strip(quest.getName()) + "'")));
 		TextComponent line = new TextComponent(ChatColor.YELLOW + "Quest: " + Text.color(quest.getName()) + "  ");
 		line.addExtra(accept);
-		player.spigot().sendMessage(line);
+		Chat.send(player, line);
 	}
 
 	/** Remembers that an NPC offered this quest, so /quests accept &lt;id&gt; can accept it. */
@@ -425,7 +426,7 @@ public class QuestManager {
 			aq.advanceStage(System.currentTimeMillis());
 			getData(player).setDirty(true);
 			store.save(player.getUniqueId()); // milestone: save now, not at the next autosave
-			player.sendMessage(ChatColor.GREEN + "Stage complete!");
+			Chat.send(player, ChatColor.GREEN + "Stage complete!");
 			player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
 			showStage(player, quest, aq);
 			// Loop: the new stage's live objectives may already be met.
@@ -438,7 +439,7 @@ public class QuestManager {
 		data.recordCompletion(quest.getId(), System.currentTimeMillis());
 		store.save(player.getUniqueId());
 
-		player.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "Quest complete: " + ChatColor.RESET + ChatColor.YELLOW + Text.color(quest.getName()));
+		Chat.send(player, ChatColor.GOLD + "" + ChatColor.BOLD + "Quest complete: " + ChatColor.RESET + ChatColor.YELLOW + Text.color(quest.getName()));
 		sendDialogue(player, quest, aq, "complete");
 		player.sendTitle(ChatColor.GOLD + "Quest Complete", Text.color(quest.getName()), 10, 50, 20);
 		player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
@@ -447,7 +448,7 @@ public class QuestManager {
 			try {
 				reward.give(player);
 				if (reward.getDescription() != null) {
-					player.sendMessage(ChatColor.GREEN + " + " + Text.color(reward.getDescription()));
+					Chat.send(player, ChatColor.GREEN + " + " + Text.color(reward.getDescription()));
 				}
 			} catch (RuntimeException ex) {
 				si.getLogger().warning("Quest '" + quest.getId() + "': a reward failed for " + player.getName() + ": " + ex);
@@ -496,10 +497,10 @@ public class QuestManager {
 		if (stage == null) {
 			return;
 		}
-		player.sendMessage(ChatColor.YELLOW + "Stage " + (aq.getStage() + 1) + "/" + quest.getStages().size() + ": "
+		Chat.send(player, ChatColor.YELLOW + "Stage " + (aq.getStage() + 1) + "/" + quest.getStages().size() + ": "
 				+ ChatColor.WHITE + Text.color(stage.getDescription()));
 		for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {
-			player.sendMessage(objectiveLine(player, aq, e.getKey(), e.getValue()));
+			Chat.send(player, objectiveLine(player, aq, e.getKey(), e.getValue()));
 		}
 	}
 

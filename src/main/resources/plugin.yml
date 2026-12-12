@@ -20,6 +20,9 @@ commands:
     description: Teleport to the nearest city
     usage: /city
     permission: swg.city
+  stats:
+    description: Your combat stats (others' with signolegis.admin)
+    usage: /stats [player]
   quests:
     description: Signolegis quests command
     usage: /quests

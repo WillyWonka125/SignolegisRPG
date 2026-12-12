@@ -15,6 +15,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.quests.QuestMenuItems;
 import io.github.willywonka125.SignolegisRPG.util.Menu;
@@ -43,7 +44,7 @@ public class ChestEditorHolder implements Menu {
 	public void handleClick(HumanEntity who, int slot, ClickType click) {
 		RegisteredChest chest = cr.getChest(key);
 		if (chest == null) {
-			who.sendMessage(ChatColor.RED + "This chest is no longer registered.");
+			Chat.send(who, ChatColor.RED + "This chest is no longer registered.");
 			Bukkit.getScheduler().runTask(si, () -> who.closeInventory());
 			return;
 		}
@@ -146,7 +147,7 @@ public class ChestEditorHolder implements Menu {
 	private void reopen(Player player) {
 		RegisteredChest chest = cr.getChest(key);
 		if (chest == null) {
-			player.sendMessage(ChatColor.RED + "This chest is no longer registered.");
+			Chat.send(player, ChatColor.RED + "This chest is no longer registered.");
 			return;
 		}
 		player.openInventory(new ChestEditorHolder(si, chest).getInventory());
@@ -161,7 +162,7 @@ public class ChestEditorHolder implements Menu {
 			// Look the chest up again: it may have been reloaded or unregistered since the click.
 			RegisteredChest current = cr.getChest(key);
 			if (current == null) {
-				who.sendMessage(ChatColor.RED + "Chest '" + name + "' is no longer registered.");
+				Chat.send(who, ChatColor.RED + "Chest '" + name + "' is no longer registered.");
 				return;
 			}
 			// Close (and save) open copies first, so nobody keeps editing contents that are about to be deleted.
@@ -169,7 +170,7 @@ public class ChestEditorHolder implements Menu {
 			current.setContents(Contents.SHARED);
 			cr.saveChest(current);
 			si.getChestStateFile().deleteChest(key);
-			who.sendMessage(ChatColor.GREEN + "Chest '" + name + "' is now SHARED. Its stored contents were deleted.");
+			Chat.send(who, ChatColor.GREEN + "Chest '" + name + "' is now SHARED. Its stored contents were deleted.");
 		};
 		// Closing an inventory inside its own click event is unreliable: do it next tick.
 		Bukkit.getScheduler().runTask(si, () -> who.closeInventory());

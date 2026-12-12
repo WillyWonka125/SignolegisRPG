@@ -1,0 +1,25 @@
+# Gather sixteen redstone dust for a clock that keeps running wrong. No target.
+template:
+  creator: Claude
+  pools: [wizard]
+  weight: 7
+  cooldown: 1d
+  reward_amounts:
+    money: 11
+
+name: "The Clock That Runs Fast"
+description: "{giver.name}'s clock has gone mad and runs twice as fast as the sun. Sixteen redstone dust should calm it down."
+stages:
+  - description: "Gather sixteen redstone dust"
+    objectives:
+      dust: { type: COLLECT, items: [ { material: REDSTONE, amount: 16 } ] }
+  - description: "Hand the dust to {giver.name}"
+    objectives:
+      report: { type: TALK, npc: "{giver.npc}" }
+rewards:
+  - { type: XP, size: quick }
+  - { type: MONEY, amount: "{reward.money}" }
+dialogue:
+  offer: "My clock thinks it's a dog. It runs about and wags. I need sixteen redstone dust to put it back to sleep."
+  accept: "Dust in a pile, not in your pockets. It gets everywhere."
+  complete: "Ticking at the right speed again. The sun is annoyed, but it'll survive."

@@ -19,6 +19,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
 import net.citizensnpcs.api.event.NPCRightClickEvent;
@@ -147,13 +148,13 @@ public class QuestEditor implements Listener {
 	public void edit(Player player, String id) {
 		QuestDraft current = getDraft(player);
 		if (current != null && current.getId().equals(id)) {
-			player.sendMessage(ChatColor.YELLOW + "Resuming your unsaved changes to '" + id + "'.");
+			Chat.send(player, ChatColor.YELLOW + "Resuming your unsaved changes to '" + id + "'.");
 			new QuestEditMenu(this, player).show();
 			return;
 		}
 		File file = qr.getFile(id);
 		if (!file.exists()) {
-			player.sendMessage(ChatColor.RED + "There is no quest file for '" + id + "' (quests/" + id + ".yml).");
+			Chat.send(player, ChatColor.RED + "There's no quest file at quests/" + id + ".yml.");
 			return;
 		}
 		start(player, QuestDraft.load(id, file));
@@ -176,7 +177,7 @@ public class QuestEditor implements Listener {
 		QuestDraft old = drafts.put(player.getUniqueId(), draft);
 		if (old != null && !old.getId().equals(draft.getId())) {
 			forgetDraft(player.getUniqueId(), old);
-			player.sendMessage(ChatColor.YELLOW + "Your unsaved changes to '" + old.getId() + "' were dropped.");
+			Chat.send(player, ChatColor.YELLOW + "Your unsaved changes to '" + old.getId() + "' were dropped.");
 		}
 		warnOtherEditors(player, draft.getId());
 		new QuestEditMenu(this, player).show();
@@ -188,7 +189,7 @@ public class QuestEditor implements Listener {
 			if (!e.getKey().equals(player.getUniqueId()) && e.getValue().getId().equals(id)) {
 				Player other = Bukkit.getPlayer(e.getKey());
 				String name = other != null ? other.getName() : "someone";
-				player.sendMessage(ChatColor.GOLD + "Note: " + name + " is also editing '" + id + "'. Whoever saves last overwrites the other's changes.");
+				Chat.send(player, ChatColor.GOLD + name + " is also editing '" + id + "'. Whoever saves last overwrites the other's changes.");
 			}
 		}
 	}
@@ -196,15 +197,15 @@ public class QuestEditor implements Listener {
 	/** @return true if the id is free for a new quest (and valid); otherwise tells the player why not. */
 	public boolean checkNewId(Player player, String id) {
 		if (!QuestRegister.ID_PATTERN.matcher(id).matches()) {
-			player.sendMessage(ChatColor.RED + "Quest ids may only use a-z, 0-9 and _ (e.g. lost_ring).");
+			Chat.send(player, ChatColor.RED + "Quest ids can only use a-z, 0-9 and _, like lost_ring.");
 			return false;
 		}
 		if (id.startsWith(QuestRegister.GENERATED_PREFIX)) {
-			player.sendMessage(ChatColor.RED + "Ids starting with " + QuestRegister.GENERATED_PREFIX + " are kept for generated quests.");
+			Chat.send(player, ChatColor.RED + "Ids starting with " + QuestRegister.GENERATED_PREFIX + " are kept for generated quests.");
 			return false;
 		}
 		if (qr.getFile(id).exists() || qr.isQuest(id)) {
-			player.sendMessage(ChatColor.RED + "A quest with id '" + id + "' already exists.");
+			Chat.send(player, ChatColor.RED + "A quest with id '" + id + "' already exists.");
 			return false;
 		}
 		return true;
@@ -222,24 +223,25 @@ public class QuestEditor implements Listener {
 		String id = draft.getId();
 		List<String> problems = qr.check(id, draft.toYaml());
 		if (!problems.isEmpty()) {
-			player.sendMessage(ChatColor.RED + "Not saved. Fix these first:");
+			Chat.Lines lines = Chat.lines().add(ChatColor.RED + "Not saved. Fix these first:");
 			for (int i = 0; i < problems.size() && i < 8; i++) {
 				String problem = problems.get(i);
 				if (problem.startsWith("Quest (")) {
 					problem = problem.substring("Quest ".length()); // the player knows which quest
 				}
-				player.sendMessage(ChatColor.RED + " - " + ChatColor.GRAY + problem);
+				lines.add(ChatColor.RED + " - " + ChatColor.GRAY + problem);
 			}
 			if (problems.size() > 8) {
-				player.sendMessage(ChatColor.GRAY + " ...and " + (problems.size() - 8) + " more (see the console).");
+				lines.add(ChatColor.GRAY + " ...and " + (problems.size() - 8) + " more. The console has the full list.");
 			}
+			lines.send(player);
 			return false;
 		}
 		try {
 			draft.save(qr.getFile(id));
 		} catch (IOException ex) {
 			si.getLogger().log(Level.SEVERE, "Could not save quests/" + id + ".yml", ex);
-			player.sendMessage(ChatColor.RED + "Could not write the file; see the console.");
+			Chat.send(player, ChatColor.RED + "Couldn't write the file. See the console.");
 			return false;
 		}
 		qr.reloadQuest(id);
@@ -247,7 +249,7 @@ public class QuestEditor implements Listener {
 		si.getQuestManager().validateAll(); // players mid-quest: fix stages/progress that no longer exist
 		drafts.remove(player.getUniqueId());
 		forgetDraft(player.getUniqueId(), draft);
-		player.sendMessage(ChatColor.GREEN + "Saved quest '" + id + "'. It is live now.");
+		Chat.send(player, ChatColor.GREEN + "Saved quest '" + id + "'. It's live now.");
 		return true;
 	}
 
@@ -256,7 +258,7 @@ public class QuestEditor implements Listener {
 		QuestDraft draft = drafts.remove(player.getUniqueId());
 		if (draft != null) {
 			forgetDraft(player.getUniqueId(), draft);
-			player.sendMessage(ChatColor.YELLOW + "Discarded your changes to '" + draft.getId() + "'.");
+			Chat.send(player, ChatColor.YELLOW + "Discarded your changes to '" + draft.getId() + "'.");
 		}
 	}
 
@@ -271,12 +273,12 @@ public class QuestEditor implements Listener {
 			deletedFolder.mkdirs();
 			File target = new File(deletedFolder, id + "-" + System.currentTimeMillis() + ".yml");
 			if (file.exists() && !file.renameTo(target)) {
-				player.sendMessage(ChatColor.RED + "Could not move quests/" + id + ".yml; nothing was deleted.");
+				Chat.send(player, ChatColor.RED + "Couldn't move quests/" + id + ".yml, so nothing was deleted.");
 				return;
 			}
 			qr.unloadQuest(id);
-			player.sendMessage(ChatColor.GREEN + "Deleted quest '" + id + "'. The file was moved to quests/deleted/" + target.getName() + ".");
-		}, "delete quest " + id, "Delete quest '" + id + "'? Its file is moved to quests/deleted/; NPCs that offer it will list it as not loaded.");
+			Chat.send(player, ChatColor.GREEN + "Deleted quest '" + id + "'. The file was moved to quests/deleted/" + target.getName() + ".");
+		}, "delete quest " + id, "Delete quest '" + id + "'? Its file moves to quests/deleted/. NPCs that offer it will list it as not loaded.");
 	}
 
 	// -- Chat prompts and NPC picking ---------------
@@ -292,8 +294,8 @@ public class QuestEditor implements Listener {
 		prompts.put(player.getUniqueId(), new Prompt(onInput, reopen));
 		Bukkit.getScheduler().runTask(si, () -> {
 			player.closeInventory();
-			player.sendMessage(ChatColor.GOLD + "» " + ChatColor.YELLOW + question);
-			player.sendMessage(ChatColor.GRAY + "Type it in chat (& color codes work), or type 'cancel' to go back.");
+			Chat.block(player, ChatColor.YELLOW + question,
+					ChatColor.GRAY + "Type it in chat (& color codes work), or type 'cancel' to go back.");
 		});
 	}
 
@@ -344,7 +346,7 @@ public class QuestEditor implements Listener {
 		}
 		String error = prompt.onInput().apply(text.trim());
 		if (error != null) {
-			player.sendMessage(ChatColor.RED + error + ChatColor.GRAY + " Try again, or type 'cancel'.");
+			Chat.send(player, ChatColor.RED + error + ChatColor.GRAY + " Try again, or type 'cancel'.");
 			return;
 		}
 		prompts.remove(player.getUniqueId());

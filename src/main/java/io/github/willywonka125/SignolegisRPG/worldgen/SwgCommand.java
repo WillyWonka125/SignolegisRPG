@@ -1,5 +1,6 @@
 package io.github.willywonka125.SignolegisRPG.worldgen;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.worldgen.api.PoiInfo;
 import io.github.willywonka125.SignolegisRPG.worldgen.api.PoiKind;
 import io.github.willywonka125.SignolegisRPG.worldgen.config.GenConfig;
@@ -39,7 +40,7 @@ final class SwgCommand implements TabExecutor {
         switch (sub) {
             case "find" -> {
                 if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /swg find <type>. Types: " + String.join(", ", allFindTypes()));
+                    Chat.usage(sender, "/swg find <type>" + ChatColor.GRAY + " (types: " + String.join(", ", allFindTypes()) + ")");
                     return true;
                 }
                 String type = args[1].toLowerCase(Locale.ROOT);
@@ -47,7 +48,7 @@ final class SwgCommand implements TabExecutor {
                 if (type.equals("volcano")) return onCommand(sender, command, label, new String[]{"volcano"});
                 if (type.equals("world_tree")) {
                     if (!(sender instanceof Player player) || !plugin.isManaged(player.getWorld())) {
-                        sender.sendMessage(ChatColor.RED + "Run this in-game, in a world made with the SignolegisRPG generator.");
+                        Chat.send(sender, ChatColor.RED + "Run this in-game, in a world made with the SignolegisRPG generator.");
                     } else {
                         findWorldTree(player);
                     }
@@ -57,11 +58,11 @@ final class SwgCommand implements TabExecutor {
                     return onCommand(sender, command, label, new String[]{"tp", type});
                 }
                 if (!GenConfig.COUNTRYSIDE_TYPES.contains(type)) {
-                    sender.sendMessage(ChatColor.RED + "Unknown type '" + type + "'. Types: " + String.join(", ", allFindTypes()));
+                    Chat.send(sender, ChatColor.RED + "Unknown type '" + type + "'. Types: " + String.join(", ", allFindTypes()));
                     return true;
                 }
                 if (!(sender instanceof Player player) || !plugin.isManaged(player.getWorld())) {
-                    sender.sendMessage(ChatColor.RED + "Run this in-game, in a world made with the SignolegisRPG generator.");
+                    Chat.send(sender, ChatColor.RED + "Run this in-game, in a world made with the SignolegisRPG generator.");
                     return true;
                 }
                 findCountryside(player, type);
@@ -86,59 +87,59 @@ final class SwgCommand implements TabExecutor {
                 List<World> worlds = new ArrayList<>();
                 for (World w : plugin.getServer().getWorlds()) if (plugin.isManaged(w)) worlds.add(w);
                 if (worlds.isEmpty()) {
-                    sender.sendMessage(ChatColor.RED + "No worlds use this generator.");
+                    Chat.send(sender, ChatColor.RED + "No worlds use this generator.");
                     return true;
                 }
                 for (World w : worlds) {
-                    plugin.markers().exportAsync(w, r -> sender.sendMessage(r == null
-                            ? ChatColor.RED + "Map export failed for " + w.getName() + " (see console)."
+                    plugin.markers().exportAsync(w, r -> Chat.send(sender, r == null
+                            ? ChatColor.RED + "Map export failed for " + w.getName() + ". See the console."
                             : ChatColor.GREEN + "Map markers for " + w.getName() + ": " + r.settlements() + " settlements, "
                             + r.sites() + " countryside sites, " + r.pois() + " generated POIs over " + r.regions()
                             + " region files" + ChatColor.GRAY + " -> " + r.file().getPath()));
                 }
-                sender.sendMessage(ChatColor.GRAY + "Exporting map markers (open the world in MC Map Viewer to see them)...");
+                Chat.info(sender, "Exporting map markers. Open the world in MC Map Viewer to see them.");
                 return true;
             }
             case "reload" -> {
                 plugin.reloadGenConfig();
-                sender.sendMessage(ChatColor.GREEN + "worldgen.yml reloaded. Changes apply to newly generated chunks only.");
+                Chat.ok(sender, "Reloaded worldgen.yml. Only new chunks use the changes.");
                 return true;
             }
             case "dungeon" -> {
                 if (!(sender instanceof Player player)) {
-                    sender.sendMessage("Run this in-game.");
+                    Chat.error(sender, "Run this in-game.");
                     return true;
                 }
                 World world = player.getWorld();
                 if (!plugin.isManaged(world)) {
-                    sender.sendMessage(ChatColor.RED + "This world doesn't use the SignolegisRPG world generator.");
+                    Chat.send(sender, ChatColor.RED + "This world doesn't use the SignolegisRPG world generator.");
                     return true;
                 }
                 Location loc = player.getLocation();
                 var d = plugin.publicApi().nearestDungeon(world, loc.getBlockX(), loc.getBlockZ(), x -> true);
                 if (d.isEmpty()) {
-                    sender.sendMessage(ChatColor.YELLOW + "No dungeon found nearby.");
+                    Chat.send(sender, ChatColor.YELLOW + "No dungeon found nearby.");
                     return true;
                 }
                 var di = d.get();
                 Location target = di.entranceRoom().toLocation(world);
                 target.setYaw(loc.getYaw());
                 player.teleport(target);
-                sender.sendMessage(ChatColor.GREEN + "Teleported into " + di.name() + ChatColor.GRAY + " (tier " + di.tier()
+                Chat.send(sender, ChatColor.GREEN + "Teleported into " + di.name() + ChatColor.GRAY + " (tier " + di.tier()
                         + ", " + di.rooms().size() + " rooms, boss room at " + di.bossSpawn().x() + " " + di.bossSpawn().y()
                         + " " + di.bossSpawn().z() + ")");
                 return true;
             }
             case "volcano" -> {
                 if (!(sender instanceof Player player) || !plugin.isManaged(player.getWorld())) {
-                    sender.sendMessage(ChatColor.RED + "Run this in-game, in a world made with the SignolegisRPG generator.");
+                    Chat.send(sender, ChatColor.RED + "Run this in-game, in a world made with the SignolegisRPG generator.");
                     return true;
                 }
                 World world = player.getWorld();
                 Location loc = player.getLocation();
                 var v = plugin.publicApi().nearestVolcano(world, loc.getBlockX(), loc.getBlockZ(), 100000, x -> true);
                 if (v.isEmpty()) {
-                    sender.sendMessage(ChatColor.YELLOW + (plugin.genConfig().volcanoesEnabled
+                    Chat.send(sender, ChatColor.YELLOW + (plugin.genConfig().volcanoesEnabled
                             ? "No volcano found within 100000 blocks." : "Volcanoes are disabled in worldgen.yml."));
                     return true;
                 }
@@ -148,7 +149,7 @@ final class SwgCommand implements TabExecutor {
                 target.setYaw(loc.getYaw());
                 player.teleport(target);
                 int dist = (int) vi.distance(loc.getX(), loc.getZ());
-                sender.sendMessage(ChatColor.GOLD + "Teleported to " + vi.name() + (below ? " (magma chamber)" : " (rim shrine)")
+                Chat.send(sender, ChatColor.GOLD + "Teleported to " + vi.name() + (below ? " (magma chamber)" : " (rim shrine)")
                         + ChatColor.GRAY + " - tier " + vi.tier() + ", " + vi.tubeEntrances().size() + " lava tubes, "
                         + dist + " blocks from where you were. Use /swg volcano chamber to go below.");
                 return true;
@@ -159,19 +160,19 @@ final class SwgCommand implements TabExecutor {
             }
             case "locate", "tp" -> {
                 if (!(sender instanceof Player player)) {
-                    sender.sendMessage("Run this in-game.");
+                    Chat.error(sender, "Run this in-game.");
                     return true;
                 }
                 World world = player.getWorld();
                 if (!SettlementChunkGenerator.isOurs(world)) {
-                    sender.sendMessage(ChatColor.RED + "This world doesn't use the SignolegisRPG world generator.");
+                    Chat.send(sender, ChatColor.RED + "This world doesn't use the SignolegisRPG world generator.");
                     return true;
                 }
                 SettlementPlanner planner = plugin.planner(world.getSeed());
                 Location loc = player.getLocation();
                 String type = args.length > 1 ? args[1] : null;
                 if (type != null && plugin.genConfig().types.stream().noneMatch(t -> t.name().equalsIgnoreCase(type))) {
-                    sender.sendMessage(ChatColor.RED + "Unknown type '" + type + "'. Types: " + typeNames());
+                    Chat.send(sender, ChatColor.RED + "Unknown type '" + type + "'. Types: " + typeNames());
                     return true;
                 }
                 HeightStore store = plugin.store(world);
@@ -191,32 +192,32 @@ final class SwgCommand implements TabExecutor {
                     if (s != null && store.height(s.id()) == HeightStore.CANCELLED) s = null;
                 }
                 if (s == null) {
-                    sender.sendMessage(ChatColor.YELLOW + "No " + (type == null ? "settlement" : type) + " found nearby.");
+                    Chat.send(sender, ChatColor.YELLOW + "No " + (type == null ? "settlement" : type) + " found nearby.");
                     return true;
                 }
                 if (sub.equals("tp")) {
                     teleportTo(player, s);
-                    sender.sendMessage(ChatColor.GREEN + "Teleported to " + describe(s, null));
+                    Chat.send(sender, ChatColor.GREEN + "Teleported to " + describe(s, null));
                 } else {
-                    sender.sendMessage(ChatColor.GREEN + "Nearest: " + describe(s, loc) + status(world, s));
+                    Chat.send(sender, ChatColor.GREEN + "Nearest: " + describe(s, loc) + status(world, s));
                 }
                 return true;
             }
             default -> {
-                sender.sendMessage(ChatColor.GOLD + "/swg reload" + ChatColor.GRAY + " - reload worldgen.yml");
-                sender.sendMessage(ChatColor.GOLD + "/swg locate [type]" + ChatColor.GRAY + " - nearest settlement");
-                sender.sendMessage(ChatColor.GOLD + "/swg tp [type]" + ChatColor.GRAY + " - teleport to nearest settlement");
-                sender.sendMessage(ChatColor.GOLD + "/swg city" + ChatColor.GRAY + " (or /city) - teleport to the nearest city");
-                sender.sendMessage(ChatColor.GOLD + "/swg dungeon" + ChatColor.GRAY + " - teleport into the nearest dungeon");
-                sender.sendMessage(ChatColor.GOLD + "/swg volcano [chamber]" + ChatColor.GRAY
-                        + " - teleport to the nearest volcano's rim shrine (or into its magma chamber)");
-                sender.sendMessage(ChatColor.GOLD + "/swg find <type>" + ChatColor.GRAY + " - teleport to the nearest of any type: "
-                        + String.join(", ", allFindTypes()));
-                sender.sendMessage(ChatColor.GOLD + "/swg randomtp <settlement type|any> <distance> [tolerance]" + ChatColor.GRAY
-                        + " - random settlement about that far from 0,0");
-                sender.sendMessage(ChatColor.GOLD + "/swg here [x y z [world]]" + ChatColor.GRAY + " - everything generated you're in or near");
-                sender.sendMessage(ChatColor.GOLD + "/swg mapexport" + ChatColor.GRAY + " - write swg-markers.json for MC Map Viewer now");
-                sender.sendMessage(ChatColor.GRAY + "Types: " + typeNames());
+                Chat.block(sender,
+                        Chat.title("World generator"),
+                        Chat.cmd("/swg reload", "Reload worldgen.yml."),
+                        Chat.cmd("/swg locate [type]", "Show the nearest settlement."),
+                        Chat.cmd("/swg tp [type]", "Teleport to the nearest settlement."),
+                        Chat.cmd("/swg city", "Teleport to the nearest city. Also /city."),
+                        Chat.cmd("/swg dungeon", "Teleport into the nearest dungeon."),
+                        Chat.cmd("/swg volcano [chamber]", "Teleport to the nearest volcano's rim shrine, or its magma chamber."),
+                        Chat.cmd("/swg find <type>", "Teleport to the nearest of any type."),
+                        Chat.cmd("/swg randomtp <type|any> <distance> [tolerance]", "Random settlement about that far from 0,0."),
+                        Chat.cmd("/swg here [x y z [world]]", "Everything generated you're in or near."),
+                        Chat.cmd("/swg mapexport", "Write swg-markers.json for MC Map Viewer."),
+                        ChatColor.GRAY + "Settlement types: " + typeNames(),
+                        ChatColor.GRAY + "Find types: " + String.join(", ", allFindTypes()));
                 return true;
             }
         }
@@ -229,23 +230,23 @@ final class SwgCommand implements TabExecutor {
             World w = args.length >= 5 ? plugin.getServer().getWorld(args[4])
                     : sender instanceof Player p ? p.getWorld() : plugin.getServer().getWorlds().get(0);
             if (w == null) {
-                sender.sendMessage(ChatColor.RED + "Unknown world '" + args[4] + "'.");
+                Chat.send(sender, ChatColor.RED + "Unknown world '" + args[4] + "'.");
                 return;
             }
             try {
                 at = new Location(w, Integer.parseInt(args[1]), Integer.parseInt(args[2]), Integer.parseInt(args[3]));
             } catch (NumberFormatException e) {
-                sender.sendMessage(ChatColor.RED + "Usage: /swg here [<x> <y> <z> [world]]");
+                Chat.usage(sender, "/swg here [<x> <y> <z> [world]]");
                 return;
             }
         } else if (sender instanceof Player p) {
             at = p.getLocation();
         } else {
-            sender.sendMessage(ChatColor.RED + "From the console, use: /swg here <x> <y> <z> [world]");
+            Chat.usage(sender, "/swg here <x> <y> <z> [world]" + ChatColor.GRAY + " (coordinates are needed from the console)");
             return;
         }
         if (!SettlementChunkGenerator.isOurs(at.getWorld())) {
-            sender.sendMessage(ChatColor.RED + "This world doesn't use the SignolegisRPG world generator.");
+            Chat.send(sender, ChatColor.RED + "This world doesn't use the SignolegisRPG world generator.");
             return;
         }
         new HereReport(plugin, sender, at).send();
@@ -274,12 +275,12 @@ final class SwgCommand implements TabExecutor {
         World world = player.getWorld();
         Location loc = player.getLocation();
         if (!plugin.genConfig().worldTreesEnabled) {
-            player.sendMessage(ChatColor.YELLOW + "World trees are disabled in worldgen.yml.");
+            Chat.send(player, ChatColor.YELLOW + "World trees are disabled in worldgen.yml.");
             return;
         }
         var t = plugin.planner(world.getSeed()).worldTrees().nearest(loc.getBlockX(), loc.getBlockZ(), 60000, x -> true);
         if (t == null) {
-            player.sendMessage(ChatColor.YELLOW + "No world tree found within 60000 blocks.");
+            Chat.send(player, ChatColor.YELLOW + "No world tree found within 60000 blocks.");
             return;
         }
         world.getChunkAt(t.x() >> 4, t.z() >> 4); // generates the trunk (and records its point of interest)
@@ -296,7 +297,7 @@ final class SwgCommand implements TabExecutor {
         target.setYaw((float) Math.toDegrees(Math.atan2(-(t.x() + 0.5 - target.getX()), t.z() + 0.5 - target.getZ())));
         player.teleport(target);
         int dist = (int) Math.hypot(t.x() - loc.getX(), t.z() - loc.getZ());
-        player.sendMessage(ChatColor.GREEN + "Teleported to " + t.name() + ChatColor.GRAY + " (world tree, "
+        Chat.send(player, ChatColor.GREEN + "Teleported to " + t.name() + ChatColor.GRAY + " (world tree, "
                 + (t.topY() - (int) target.getY()) + " blocks tall, " + dist + " blocks from where you were)");
     }
 
@@ -322,26 +323,26 @@ final class SwgCommand implements TabExecutor {
             target.setYaw(loc.getYaw());
             player.teleport(target);
             int dist = (int) Math.hypot(s.centerX() - loc.getX(), s.centerZ() - loc.getZ());
-            player.sendMessage(ChatColor.GREEN + "Teleported to " + s.name() + ChatColor.GRAY + " (" + type + ", "
+            Chat.send(player, ChatColor.GREEN + "Teleported to " + s.name() + ChatColor.GRAY + " (" + type + ", "
                     + dist + " blocks from where you were)");
             return;
         }
-        player.sendMessage(ChatColor.YELLOW + "No " + type + " found within " + maxBlocks + " blocks.");
+        Chat.send(player, ChatColor.YELLOW + "No " + type + " found within " + maxBlocks + " blocks.");
     }
 
     /** /swg randomtp <type|any> <distance> [tolerance] */
     private void randomTeleport(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player) || !plugin.isManaged(player.getWorld())) {
-            sender.sendMessage(ChatColor.RED + "Run this in-game, in a world made with the SignolegisRPG generator.");
+            Chat.send(sender, ChatColor.RED + "Run this in-game, in a world made with the SignolegisRPG generator.");
             return;
         }
         if (args.length < 3) {
-            sender.sendMessage(ChatColor.RED + "Usage: /swg randomtp <" + typeNames().replace(", ", "|") + "|any> <distance> [tolerance]");
+            Chat.usage(sender, "/swg randomtp <" + typeNames().replace(", ", "|") + "|any> <distance> [tolerance]");
             return;
         }
         String type = args[1].toLowerCase(Locale.ROOT);
         if (!type.equals("any") && plugin.genConfig().types.stream().noneMatch(t -> t.name().equalsIgnoreCase(type))) {
-            sender.sendMessage(ChatColor.RED + "Unknown settlement type '" + type + "'. Types: " + typeNames() + ", any");
+            Chat.send(sender, ChatColor.RED + "Unknown settlement type '" + type + "'. Types: " + typeNames() + ", any");
             return;
         }
         int dist, tol;
@@ -349,7 +350,7 @@ final class SwgCommand implements TabExecutor {
             dist = Math.abs(Integer.parseInt(args[2]));
             tol = args.length > 3 ? Math.abs(Integer.parseInt(args[3])) : Math.max(300, dist / 10);
         } catch (NumberFormatException e) {
-            sender.sendMessage(ChatColor.RED + "Distance and tolerance must be whole numbers of blocks.");
+            Chat.send(sender, ChatColor.RED + "Distance and tolerance must be whole numbers of blocks.");
             return;
         }
         World world = player.getWorld();
@@ -377,11 +378,11 @@ final class SwgCommand implements TabExecutor {
             if (flatten && plugin.surveys().surveyNow(world, s) == HeightStore.CANCELLED) continue;
             teleportTo(player, s);
             int d = (int) Math.hypot(s.centerBlockX(), s.centerBlockZ());
-            sender.sendMessage(ChatColor.GREEN + "Teleported to " + describe(s, null) + ChatColor.GRAY + " - " + d
+            Chat.send(sender, ChatColor.GREEN + "Teleported to " + describe(s, null) + ChatColor.GRAY + " - " + d
                     + " blocks from 0,0 (" + cands.size() + " candidates between " + inner + " and " + outer + ")");
             return;
         }
-        sender.sendMessage(ChatColor.YELLOW + "No " + (type.equals("any") ? "settlement" : type) + " found between "
+        Chat.send(sender, ChatColor.YELLOW + "No " + (type.equals("any") ? "settlement" : type) + " found between "
                 + inner + " and " + outer + " blocks from 0,0. Try a larger tolerance.");
     }
 

@@ -1,5 +1,6 @@
 package io.github.willywonka125.SignolegisRPG.util;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 
 import org.bukkit.ChatColor;
@@ -21,7 +22,7 @@ public class GeneralUtil implements Listener {
 		if (e.getMessage().toLowerCase().contains("staff")) {
 			if (!e.getPlayer().hasPermission("signolegis.bypassfilter")) {
 				e.setCancelled(true);
-				e.getPlayer().sendMessage(ChatColor.RED + "Asking for staff gets you nowhere.");
+				Chat.send(e.getPlayer(), ChatColor.RED + "Asking for staff gets you nowhere.");
 			}
 		}
 		/*
