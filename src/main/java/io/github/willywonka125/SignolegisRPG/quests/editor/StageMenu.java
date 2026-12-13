@@ -80,7 +80,7 @@ class StageMenu extends EditorMenu {
 				lore.add(ChatColor.DARK_GRAY + "Shift + right-click to clear");
 			}
 			if (i == 0) {
-				lore.add(ChatColor.DARK_GRAY + "Conversations and choices: in the quest file");
+				lore.add(ChatColor.DARK_GRAY + "Conversations: open a Talk or Deliver objective");
 			}
 			button(FIRST_LINE_SLOT + i, line == null ? Material.BOOK : Material.WRITABLE_BOOK,
 					ChatColor.YELLOW + "Line: " + Text.pretty(Stage.DIALOGUE_KEYS[i]), lore);

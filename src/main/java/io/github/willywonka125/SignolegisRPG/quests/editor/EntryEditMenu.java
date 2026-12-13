@@ -33,6 +33,7 @@ class EntryEditMenu extends EditorMenu {
 
 	private static final int TYPE_SLOT = 4;
 	private static final int FIRST_FIELD_SLOT = 19;
+	private static final int CONVERSATION_SLOT = 40;
 
 	private final EntryKind kind;
 	private final QuestDraft.Entry entry;
@@ -84,7 +85,21 @@ class EntryEditMenu extends EditorMenu {
 				slot += 2; // keep a border column on both sides
 			}
 		}
+		if (talks()) {
+			List<String> lore = new ArrayList<>(ConversationMenu.preview(entry));
+			if (lore.isEmpty()) {
+				lore.addAll(wrapped("None: clicking the NPC just counts it."));
+			}
+			lore.add("");
+			lore.add(ChatColor.DARK_GRAY + "Click to edit");
+			button(CONVERSATION_SLOT, Material.WRITABLE_BOOK, ChatColor.GOLD + "Conversation", lore);
+		}
 		backButton();
+	}
+
+	/** @return true if this is an objective that can have a conversation. */
+	private boolean talks() {
+		return kind == EntryKind.OBJECTIVE && (entry.getType().equals("TALK") || entry.getType().equals("DELIVER"));
 	}
 
 	@Override
@@ -94,6 +109,10 @@ class EntryEditMenu extends EditorMenu {
 		}
 		if (slot == BACK_SLOT) {
 			back.run();
+			return;
+		}
+		if (slot == CONVERSATION_SLOT && talks()) {
+			new ConversationMenu(editor, player, entry, this::show).show();
 			return;
 		}
 		Field field = fieldSlots.get(slot);
