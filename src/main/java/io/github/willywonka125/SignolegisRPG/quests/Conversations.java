@@ -23,7 +23,7 @@ import net.md_5.bungee.api.chat.TextComponent;
 /**
  * Runs conversations on TALK / DELIVER objectives (see {@link Conversation}). Right-clicking the NPC starts one;
  * [Next] in chat or another right-click shows the next line; choices are clicked in chat. When it ends, the
- * objective counts (DELIVER takes its items then). Conversations are kept in memory only: walking away, logging
+ * objective counts (for DELIVER, once the items are handed in on the DeliveryScreen that opens then). Conversations are kept in memory only: walking away, logging
  * out or waiting too long drops it, and the next click starts it over.
  */
 public class Conversations {
@@ -271,8 +271,19 @@ public class Conversations {
 				QuestManager.speak(player, speakerName(player, talk, null), "You still need to bring me " + d.describeMissing(player) + ".");
 				return;
 			}
-			d.takeItems(player);
+			String questId = talk.questId, objectiveId = talk.objectiveId;
+			qm.getDeliveries().open(player, questId, talk.stage, objectiveId, speakerName(player, talk, null), () -> {
+				ActiveQuest now = qm.getData(player).getActive(questId);
+				if (now != null) {
+					complete(player, now, questId, objectiveId, choice);
+				}
+			});
+			return;
 		}
+		complete(player, aq, talk.questId, talk.objectiveId, choice);
+	}
+
+	private void complete(Player player, ActiveQuest aq, String questId, String objectiveId, Conversation.Choice choice) {
 		if (choice != null) {
 			choice.set().forEach(aq::setFlag);
 			if (choice.gotoStage() != null) {
@@ -280,7 +291,7 @@ public class Conversations {
 			}
 			qm.getData(player).setDirty(true);
 		}
-		qm.completeObjective(player, talk.questId, talk.objectiveId);
+		qm.completeObjective(player, questId, objectiveId);
 	}
 
 	/** @return The name shown for a line's speaker (null = the conversation's NPC). */

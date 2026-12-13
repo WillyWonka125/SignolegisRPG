@@ -217,6 +217,9 @@ public class QuestItems implements Listener {
 		if (top == InventoryType.CRAFTING || top == InventoryType.CREATIVE) {
 			return; // only the player's own inventory is open
 		}
+		if (DeliveryScreen.isScreen(e.getView().getTopInventory())) {
+			return; // handing in; anything not taken comes straight back
+		}
 		ItemStack hotbar = e.getHotbarButton() >= 0 ? e.getWhoClicked().getInventory().getItem(e.getHotbarButton()) : null;
 		boolean involved = isQuestItem(e.getCurrentItem()) || isQuestItem(e.getCursor()) || isQuestItem(hotbar)
 				|| (e.getClick().name().contains("OFFHAND") && isQuestItem(e.getWhoClicked().getInventory().getItemInOffHand()));
@@ -228,7 +231,8 @@ public class QuestItems implements Listener {
 	@EventHandler(ignoreCancelled = true)
 	public void onDrag(InventoryDragEvent e) {
 		InventoryType top = e.getView().getTopInventory().getType();
-		if (top != InventoryType.CRAFTING && top != InventoryType.CREATIVE && isQuestItem(e.getOldCursor())) {
+		if (top != InventoryType.CRAFTING && top != InventoryType.CREATIVE && isQuestItem(e.getOldCursor())
+				&& !DeliveryScreen.isScreen(e.getView().getTopInventory())) {
 			e.setCancelled(true);
 		}
 	}

@@ -32,7 +32,8 @@ import net.citizensnpcs.api.npc.NPC;
  * Right-clicking a Citizens NPC:
  * <ol>
  * <li>A conversation with this NPC (on a TALK / DELIVER objective) starts or continues; that's all the click does.</li>
- * <li>Otherwise TALK / DELIVER objectives for this NPC progress. If one did, that's all the click does.</li>
+ * <li>Otherwise TALK objectives for this NPC progress, or a DELIVER objective's hand-in screen opens. If so,
+ * that's all the click does.</li>
  * <li>Otherwise, if the NPC is a quest giver (QuestNPC trait): its quests, plus today's generated offers if
  * it has a pool (and generated quests the player took from it). With one quest, it's offered in chat (with
  * a clickable [Accept]); with several, a menu opens.</li>
@@ -75,20 +76,11 @@ public class QuestNPCListener implements Listener {
 		if (qm.getConversations().onClick(player, npc)) {
 			return;
 		}
-		boolean progressed = qm.addProgress(player, TalkObjective.class, o -> o.getNpcId() == npcId ? 1 : 0);
+		if (qm.addProgress(player, TalkObjective.class, o -> o.getNpcId() == npcId ? 1 : 0)) {
+			return;
+		}
 		List<DeliverObjective> missing = new ArrayList<>();
-		progressed |= qm.addProgress(player, DeliverObjective.class, o -> {
-			if (o.getNpcId() != npcId) {
-				return 0;
-			}
-			if (!o.hasItems(player)) {
-				missing.add(o);
-				return 0;
-			}
-			o.takeItems(player);
-			return 1;
-		});
-		if (progressed) {
+		if (si.getDeliveryScreen().openFor(player, npcId, npc.getName(), missing)) {
 			return;
 		}
 		for (DeliverObjective o : missing) {

@@ -116,6 +116,7 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private io.github.willywonka125.SignolegisRPG.combat.CombatListener combatListener = null;
 	private FindSpots findSpots = null;
 	private Gear gear = null;
+	private io.github.willywonka125.SignolegisRPG.quests.DeliveryScreen deliveryScreen = null;
 	private io.github.willywonka125.SignolegisRPG.visual.ItemAnimator itemAnimator;
 	private final io.github.willywonka125.SignolegisRPG.progression.EnchantMenu enchantMenu = new io.github.willywonka125.SignolegisRPG.progression.EnchantMenu(this);
 	private final io.github.willywonka125.SignolegisRPG.progression.GearUpgrades gearUpgrades = new io.github.willywonka125.SignolegisRPG.progression.GearUpgrades(this);
@@ -193,6 +194,7 @@ public void onEnable() {
 		giversCommand = new GiversCommand(this);
 		questListener = new QuestListener(this);
 		questNPCListener = new QuestNPCListener(this);
+		deliveryScreen = new io.github.willywonka125.SignolegisRPG.quests.DeliveryScreen(this);
 		questNotifier = new QuestNotifier(this);
 		questMarkers = new QuestMarkers(this);
 		questWaypoints = new QuestWaypoints(this);
@@ -252,6 +254,7 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(skillAbilities, this);
 		getServer().getPluginManager().registerEvents(new io.github.willywonka125.SignolegisRPG.skills.CraftingSkills(this, skills), this);
 		getServer().getPluginManager().registerEvents(enchantMenu, this);
+		getServer().getPluginManager().registerEvents(deliveryScreen, this);
 		getServer().getPluginManager().registerEvents(levelRewards, this);
 		getServer().getPluginManager().registerEvents(questItems, this);
 		getServer().getPluginManager().registerEvents(mobGuards, this);
@@ -330,6 +333,7 @@ public void onEnable() {
    }
 
    public void onDisable() {
+	   if (deliveryScreen != null) deliveryScreen.closeAll(); // items in open hand-in screens go back
 	   if (worldGen != null) worldGen.disable(); // saves survey and place data
 	   if (df == null) {
 		   return; // onEnable stopped early (e.g. Citizens missing), so there is nothing to save
@@ -579,6 +583,7 @@ public void onEnable() {
            case "confirm" -> confirm(player);
            
            case "reload" -> {
+        	   deliveryScreen.closeAll(); // what they ask for may be about to change
         	   // Close per-player/per-group chests first (saving them), so nothing open goes stale.
         	   for (RegisteredChest chest : cr.getChests()) {
         		   ch.closeVirtual(chest.getKey());
@@ -728,6 +733,8 @@ public void onEnable() {
    public MobGuards getMobGuards() { return mobGuards; }
    public KillEncounters getKillEncounters() { return killEncounters; }
    public Gear getGear() { return gear; }
+
+   public io.github.willywonka125.SignolegisRPG.quests.DeliveryScreen getDeliveryScreen() { return deliveryScreen; }
    public io.github.willywonka125.SignolegisRPG.progression.EnchantMenu getEnchantMenu() { return enchantMenu; }
    public io.github.willywonka125.SignolegisRPG.progression.GearUpgrades getGearUpgrades() { return gearUpgrades; }
    public io.github.willywonka125.SignolegisRPG.combat.GearListener getGearListener() { return gearListener; }

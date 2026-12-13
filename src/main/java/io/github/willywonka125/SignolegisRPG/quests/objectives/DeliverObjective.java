@@ -12,7 +12,7 @@ import io.github.willywonka125.SignolegisRPG.quests.Objective;
 import io.github.willywonka125.SignolegisRPG.quests.QuestWorth;
 
 /**
- * DELIVER: right-click a Citizens NPC while carrying items; the items are taken (counted).
+ * DELIVER: right-click a Citizens NPC while carrying items, then hand them in with the DeliveryScreen.
  * <pre>{ type: DELIVER, npc: 12, items: [ { material: WHEAT, amount: 16 } ] }</pre>
  * Optional: description.
  */
@@ -35,6 +35,10 @@ public class DeliverObjective implements Objective {
 		return npc;
 	}
 
+	public List<ItemSpec> getItems() {
+		return items;
+	}
+
 	/** @return true if the player carries all the items. */
 	public boolean hasItems(Player player) {
 		for (ItemSpec item : items) {
@@ -43,13 +47,6 @@ public class DeliverObjective implements Objective {
 			}
 		}
 		return true;
-	}
-
-	/** Takes the items from the player. Check {@link #hasItems} first. */
-	public void takeItems(Player player) {
-		for (ItemSpec item : items) {
-			item.remove(player.getInventory());
-		}
 	}
 
 	/** @return What the player is still missing, e.g. "4 Wheat". */

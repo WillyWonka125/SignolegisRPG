@@ -15,6 +15,7 @@
 - You can have up to **5 generated quests** active at once.
 - Open `/quests` to see your quest log. Left-click a quest there to show it on your screen.
 - Objectives can be: kill mobs, collect or deliver items, talk to someone, visit a place, find a hidden item, wait, reach a level, or fight a **boss**.
+- To **deliver** items, talk to the person while carrying them. A chest opens: put the items in (or click **Auto-fill**), then click **Deliver**. Anything extra comes back to you.
 - Mobs for a kill quest spawn just for you, and only fight players on that quest.
 - If you leave the fight area for more than 30 seconds, the mobs leave.
 

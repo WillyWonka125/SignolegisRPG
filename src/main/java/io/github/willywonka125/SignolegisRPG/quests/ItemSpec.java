@@ -171,6 +171,11 @@ public final class ItemSpec {
 		return w.endsWith("s") && !w.endsWith("ss") ? w.substring(0, w.length() - 1) : w;
 	}
 
+	/** @return How picky this is, for matching pickier specs first: quest item, name/lore, material, group. */
+	int strictness() {
+		return questTag != null ? 3 : name != null || lore != null ? 2 : tag == null ? 1 : 0;
+	}
+
 	/** @return The item's material (for quest items, what it looks like). */
 	public Material getMaterial() {
 		return material;

@@ -56,6 +56,11 @@ public class QuestManager {
 		conversations = new Conversations(this, qr);
 	}
 
+	/** @return The hand-in screen for DELIVER objectives. */
+	DeliveryScreen getDeliveries() {
+		return si.getDeliveryScreen();
+	}
+
 	/** @return Conversations on TALK / DELIVER objectives. */
 	public Conversations getConversations() {
 		return conversations;
@@ -350,8 +355,7 @@ public class QuestManager {
 	 * Adds progress to counted objectives of one type in the current stage of every active quest.
 	 * <p>
 	 * Example (a kill): {@code addProgress(p, KillObjective.class, o -> o.matches(type) ? 1 : 0)}.
-	 * The function is only called for objectives that aren't complete yet, so it may have side effects
-	 * (DELIVER takes the items there).
+	 * The function is only called for objectives that aren't complete yet, so it may have side effects.
 	 * @return true if any objective progressed.
 	 */
 	public <T extends Objective> boolean addProgress(Player player, Class<T> type, ToIntFunction<T> amount) {
