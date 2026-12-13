@@ -156,7 +156,16 @@ class EntryEditMenu extends EditorMenu {
 			}
 			draw();
 		}
-		case NPC -> editor.pickNpc(player, "Which NPC?", npc -> entry.values.put(key, npc.getId()), reopen());
+		case NPC -> {
+			QuestDraft d = draft();
+			if (d != null && d.isTemplate()) {
+				// Templates have no fixed NPCs: the quest giver is filled in when the quest is made.
+				entry.values.put(key, "{giver.npc}");
+				draw();
+			} else {
+				editor.pickNpc(player, "Which NPC?", npc -> entry.values.put(key, npc.getId()), reopen());
+			}
+		}
 		case ENTITY -> editor.prompt(player, "Type the mob type (e.g. zombie, skeleton, cave_spider).", text -> {
 			try {
 				EntityType type = EntityType.valueOf(text.toUpperCase().replace(' ', '_'));
@@ -243,7 +252,7 @@ class EntryEditMenu extends EditorMenu {
 	private static String clickHint(Field field) {
 		return switch (field.kind()) {
 			case BOOL -> "Click to switch";
-			case NPC -> "Click, then right-click the NPC";
+			case NPC -> draft() != null && draft().isTemplate() ? "Click to use the quest giver" : "Click, then right-click the NPC";
 			case ITEMS -> "Click to edit the items";
 			case QUEST -> "Click to pick the quest";
 			case LOCATION -> "Click to use where you stand";
@@ -294,7 +303,7 @@ class EntryEditMenu extends EditorMenu {
 					+ " (" + entry.values.get("world") + " " + entry.values.get("x") + ", " + entry.values.get("z") + ")";
 			case CHOICE -> Text.pretty(String.valueOf(value));
 			case ITEMS -> itemsText((List<?>) value);
-			case NPC -> value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
+			case NPC -> "{giver.npc}".equals(value) ? "The quest giver" : value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
 			case DURATION -> value instanceof Number n ? Text.formatDuration(n.longValue()) : String.valueOf(value);
 			case BOOL -> Boolean.TRUE.equals(value) ? "Yes" : "No";
 			case ENTITY -> Text.pretty(String.valueOf(value));
