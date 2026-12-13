@@ -128,7 +128,6 @@ public class ChestHandler implements Listener {
 		if (chest == null) {
 			return;
 		}
-		Bukkit.broadcastMessage(ChatColor.BLUE + "Registered chest '" + ChatColor.GOLD + chest.getName() + ChatColor.BLUE + "' was opened!");
 
 		if (chest.getContents() == Contents.SHARED) {
 			// Never refill while someone else has it open: they could take the new items too (duplication).
