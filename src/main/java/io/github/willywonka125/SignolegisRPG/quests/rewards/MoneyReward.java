@@ -90,6 +90,7 @@ public class MoneyReward implements Reward {
 
 	@Override
 	public String getDescription() {
-		return coins(amount);
+		Object economy = economy();
+		return economy != null ? format(economy, amount) : coins(amount);
 	}
 }
