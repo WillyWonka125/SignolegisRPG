@@ -258,14 +258,15 @@ public class QuestEditor implements Listener {
 			forgetDraft(player.getUniqueId(), old);
 			Chat.send(player, ChatColor.YELLOW + "Your unsaved changes to '" + old.getId() + "' were dropped.");
 		}
-		warnOtherEditors(player, draft.getId());
+		warnOtherEditors(player, draft);
 		new QuestEditMenu(this, player).show();
 	}
 
 	/** Two admins editing the same quest: whoever saves last overwrites the other. */
-	private void warnOtherEditors(Player player, String id) {
+	private void warnOtherEditors(Player player, QuestDraft draft) {
+		String id = draft.getId();
 		for (Map.Entry<UUID, QuestDraft> e : drafts.entrySet()) {
-			if (!e.getKey().equals(player.getUniqueId()) && e.getValue().getId().equals(id) && !e.getValue().isTemplate()) {
+			if (!e.getKey().equals(player.getUniqueId()) && e.getValue().getId().equals(id) && e.getValue().isTemplate() == draft.isTemplate()) {
 				Player other = Bukkit.getPlayer(e.getKey());
 				String name = other != null ? other.getName() : "someone";
 				Chat.send(player, ChatColor.GOLD + name + " is also editing '" + id + "'. Whoever saves last overwrites the other's changes.");

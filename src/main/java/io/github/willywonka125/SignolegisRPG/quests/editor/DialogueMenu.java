@@ -41,7 +41,8 @@ class DialogueMenu extends EditorMenu {
 			lore.add(ChatColor.GRAY + EXPLANATIONS[i]);
 			lore.add("");
 			if (line == null) {
-				lore.add(ChatColor.DARK_GRAY + "(not set)");
+				boolean needed = d.isTemplate() && (key.equals("offer") || key.equals("complete"));
+				lore.add(needed ? ChatColor.RED + "Not set (needed to save a template)" : ChatColor.DARK_GRAY + "(not set)");
 			} else {
 				lore.addAll(wrapped(Text.color(line)));
 			}

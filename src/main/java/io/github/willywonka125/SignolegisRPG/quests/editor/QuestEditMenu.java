@@ -56,7 +56,7 @@ class QuestEditMenu extends EditorMenu {
 				"",
 				ChatColor.GRAY + "Changes are only live after Save.",
 				ChatColor.GRAY + "Closing the menu keeps them; reopen with",
-				ChatColor.GRAY + "/sg quest edit " + d.getId());
+				ChatColor.GRAY + "/sg quest " + (d.isTemplate() ? "template " : "edit ") + d.getId());
 
 		button(NAME_SLOT, Material.NAME_TAG, ChatColor.YELLOW + "Name",
 				ChatColor.WHITE + Text.color(d.name), "", ChatColor.DARK_GRAY + "Click to change");
@@ -64,46 +64,52 @@ class QuestEditMenu extends EditorMenu {
 		descLore.add("");
 		descLore.add(ChatColor.DARK_GRAY + "Click to change");
 		button(DESCRIPTION_SLOT, Material.PAPER, ChatColor.YELLOW + "Description", descLore);
-		button(COMPLETIONS_SLOT, Material.REPEATER, ChatColor.YELLOW + "Max completions",
-				ChatColor.WHITE + (d.maxCompletions == 0 ? "Unlimited" : String.valueOf(d.maxCompletions)),
-				"", ChatColor.DARK_GRAY + "Left-click +1, right-click -1",
-				ChatColor.DARK_GRAY + "Shift = 5 at a time; 0 = unlimited");
-		button(COOLDOWN_SLOT, Material.CLOCK, ChatColor.YELLOW + "Cooldown",
-				ChatColor.WHITE + (d.cooldown == 0 ? "None" : Text.formatDuration(d.cooldown)),
-				ChatColor.GRAY + "Wait before it can be repeated.",
-				"", ChatColor.DARK_GRAY + "Click to change");
+		// Templates have their own limits under Template settings; generated quests ignore these.
+		if (!d.isTemplate()) {
+			button(COMPLETIONS_SLOT, Material.REPEATER, ChatColor.YELLOW + "Max completions",
+					ChatColor.WHITE + (d.maxCompletions == 0 ? "Unlimited" : String.valueOf(d.maxCompletions)),
+					"", ChatColor.DARK_GRAY + "Left-click +1, right-click -1",
+					ChatColor.DARK_GRAY + "Shift = 5 at a time; 0 = unlimited");
+			button(COOLDOWN_SLOT, Material.CLOCK, ChatColor.YELLOW + "Cooldown",
+					ChatColor.WHITE + (d.cooldown == 0 ? "None" : Text.formatDuration(d.cooldown)),
+					ChatColor.GRAY + "Wait before it can be repeated.",
+					"", ChatColor.DARK_GRAY + "Click to change");
+		}
 		if (d.isTemplate()) {
-			button(GIVERS_SLOT, Material.COMMAND_BLOCK, ChatColor.YELLOW + "Template settings",
-					ChatColor.GRAY + "Pools, weight, target place,",
-					ChatColor.GRAY + "reward amounts, creator...",
+			button(COOLDOWN_SLOT, Material.COMMAND_BLOCK, ChatColor.YELLOW + "Template settings",
+					ChatColor.GRAY + "Cooldown, max completions, pools,",
+					ChatColor.GRAY + "target place, reward amounts...",
 					"", ChatColor.DARK_GRAY + "Click to edit");
 		} else {
 			button(GIVERS_SLOT, Material.VILLAGER_SPAWN_EGG, ChatColor.YELLOW + "Quest NPCs", giversLore(d));
 		}
 
-		button(ANNOUNCE_SLOT, Material.BELL, ChatColor.YELLOW + "Announce when available",
-				ChatColor.WHITE + (d.announce ? "Yes" : "No"),
-				ChatColor.GRAY + "Tell players once when they can",
-				ChatColor.GRAY + "start it (if an NPC offers it).",
-				"", ChatColor.DARK_GRAY + "Click to switch");
-		List<String> repeatLore = new ArrayList<>();
-		repeatLore.add(ChatColor.WHITE + (d.announceRepeat ? "Yes" : "No"));
-		repeatLore.addAll(wrapped("Tell players again each time the cooldown runs out."));
-		if (d.announceRepeat && (!d.announce || d.cooldown == 0 || d.maxCompletions == 1)) {
-			repeatLore.add(ChatColor.GOLD + "Only works with announcing on, a cooldown, and more than 1 completion.");
+		// Generated quests are never announced or hidden.
+		if (!d.isTemplate()) {
+			button(ANNOUNCE_SLOT, Material.BELL, ChatColor.YELLOW + "Announce when available",
+					ChatColor.WHITE + (d.announce ? "Yes" : "No"),
+					ChatColor.GRAY + "Tell players once when they can",
+					ChatColor.GRAY + "start it (if an NPC offers it).",
+					"", ChatColor.DARK_GRAY + "Click to switch");
+			List<String> repeatLore = new ArrayList<>();
+			repeatLore.add(ChatColor.WHITE + (d.announceRepeat ? "Yes" : "No"));
+			repeatLore.addAll(wrapped("Tell players again each time the cooldown runs out."));
+			if (d.announceRepeat && (!d.announce || d.cooldown == 0 || d.maxCompletions == 1)) {
+				repeatLore.add(ChatColor.GOLD + "Only works with announcing on, a cooldown, and more than 1 completion.");
+			}
+			repeatLore.add("");
+			repeatLore.add(ChatColor.DARK_GRAY + "Click to switch");
+			button(ANNOUNCE_REPEAT_SLOT, Material.NOTE_BLOCK, ChatColor.YELLOW + "Announce again after cooldown", repeatLore);
+			List<String> hiddenLore = new ArrayList<>();
+			hiddenLore.add(d.hidden ? ChatColor.WHITE + "Yes" : ChatColor.WHITE + "No");
+			hiddenLore.addAll(wrapped("Yes = NPCs don't show this quest to a player until they meet its requirements."));
+			if (d.hidden && d.prerequisites.isEmpty()) {
+				hiddenLore.add(ChatColor.GOLD + "No requirements yet, so it's never hidden.");
+			}
+			hiddenLore.add("");
+			hiddenLore.add(ChatColor.DARK_GRAY + "Click to switch");
+			button(HIDDEN_SLOT, d.hidden ? Material.ENDER_EYE : Material.ENDER_PEARL, ChatColor.YELLOW + "Hidden until requirements are met", hiddenLore);
 		}
-		repeatLore.add("");
-		repeatLore.add(ChatColor.DARK_GRAY + "Click to switch");
-		button(ANNOUNCE_REPEAT_SLOT, Material.NOTE_BLOCK, ChatColor.YELLOW + "Announce again after cooldown", repeatLore);
-		List<String> hiddenLore = new ArrayList<>();
-		hiddenLore.add(d.hidden ? ChatColor.WHITE + "Yes" : ChatColor.WHITE + "No");
-		hiddenLore.addAll(wrapped("Yes = NPCs don't show this quest to a player until they meet its requirements."));
-		if (d.hidden && d.prerequisites.isEmpty()) {
-			hiddenLore.add(ChatColor.GOLD + "No requirements yet, so it's never hidden.");
-		}
-		hiddenLore.add("");
-		hiddenLore.add(ChatColor.DARK_GRAY + "Click to switch");
-		button(HIDDEN_SLOT, d.hidden ? Material.ENDER_EYE : Material.ENDER_PEARL, ChatColor.YELLOW + "Hidden until requirements are met", hiddenLore);
 		button(REQUIREMENTS_SLOT, Material.IRON_BARS, ChatColor.YELLOW + "Requirements",
 				ChatColor.WHITE + "" + d.prerequisites.size() + " requirement(s)",
 				ChatColor.GRAY + "What a player needs to start it.", "", ChatColor.DARK_GRAY + "Click to edit");
@@ -138,8 +144,8 @@ class QuestEditMenu extends EditorMenu {
 				isArmed(DISCARD_SLOT) ? ChatColor.RED + "" + ChatColor.BOLD + "Click again to discard!" : ChatColor.GRAY + "Click twice to throw your changes away.");
 		button(SAVE_SLOT, Material.EMERALD_BLOCK, ChatColor.GREEN + "" + ChatColor.BOLD + "Save",
 				ChatColor.GRAY + (d.isTemplate() ? "Checks the template, then installs it." : "Checks the quest, then makes it live."),
-				ChatColor.GRAY + "Players on this quest keep their progress",
-				ChatColor.GRAY + "on objectives that still exist.");
+				ChatColor.GRAY + (d.isTemplate() ? "Quests already made from it" : "Players on this quest keep their progress"),
+				ChatColor.GRAY + (d.isTemplate() ? "don't change." : "on objectives that still exist."));
 	}
 
 	private List<String> giversLore(QuestDraft d) {
@@ -180,6 +186,9 @@ class QuestEditMenu extends EditorMenu {
 			return null;
 		}, reopen());
 		case COMPLETIONS_SLOT -> {
+			if (d.isTemplate()) {
+				return;
+			}
 			int step = click.isShiftClick() ? 5 : 1;
 			d.maxCompletions = Math.max(0, d.maxCompletions + (click.isRightClick() ? -step : step));
 			draw();
@@ -197,20 +206,22 @@ class QuestEditMenu extends EditorMenu {
 			d.level = Math.max(1, d.level + (click.isRightClick() ? -step : step));
 			draw();
 		}
-		case COOLDOWN_SLOT -> editor.prompt(player, "Type the cooldown: seconds, or e.g. 30m, 12h, 1d. 0 = none.", text -> {
-			long seconds = Text.parseDuration(text);
-			if (seconds < 0) {
-				return "That's not a time (examples: 90, 30m, 12h, 1d).";
-			}
-			d.cooldown = seconds;
-			return null;
-		}, reopen());
-		case GIVERS_SLOT -> {
+		case COOLDOWN_SLOT -> {
 			if (d.isTemplate()) {
 				new TemplateSettingsMenu(editor, player).show();
 				return;
 			}
-			if (d.isNew()) {
+			editor.prompt(player, "Type the cooldown: seconds, or e.g. 30m, 12h, 1d. 0 = none.", text -> {
+				long seconds = Text.parseDuration(text);
+				if (seconds < 0) {
+					return "That's not a time (examples: 90, 30m, 12h, 1d).";
+				}
+				d.cooldown = seconds;
+				return null;
+			}, reopen());
+		}
+		case GIVERS_SLOT -> {
+			if (d.isTemplate() || d.isNew()) {
 				return;
 			}
 			editor.pickNpc(player, "Which NPC should offer (or stop offering) '" + d.getId() + "'?", npc -> {
@@ -227,16 +238,22 @@ class QuestEditMenu extends EditorMenu {
 			}, reopen());
 		}
 		case ANNOUNCE_SLOT -> {
-			d.announce = !d.announce;
-			draw();
+			if (!d.isTemplate()) { // no button on templates
+				d.announce = !d.announce;
+				draw();
+			}
 		}
 		case ANNOUNCE_REPEAT_SLOT -> {
-			d.announceRepeat = !d.announceRepeat;
-			draw();
+			if (!d.isTemplate()) {
+				d.announceRepeat = !d.announceRepeat;
+				draw();
+			}
 		}
 		case HIDDEN_SLOT -> {
-			d.hidden = !d.hidden;
-			draw();
+			if (!d.isTemplate()) {
+				d.hidden = !d.hidden;
+				draw();
+			}
 		}
 		case REQUIREMENTS_SLOT -> new EntryListMenu(editor, player, EntryKind.CONDITION).show();
 		case STAGES_SLOT -> new StageListMenu(editor, player).show();

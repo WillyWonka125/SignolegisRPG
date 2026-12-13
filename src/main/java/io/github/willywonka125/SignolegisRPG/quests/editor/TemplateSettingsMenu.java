@@ -25,7 +25,9 @@ class TemplateSettingsMenu extends EditorMenu {
 
 	private static final int CREATOR = 10, WEIGHT = 11, POOLS = 12, SHARED = 13, COOLDOWN = 14, MAX_COMPLETIONS = 15;
 	private static final int PLACE = 19, SUBTYPE = 20, MIN_DIST = 21, MAX_DIST = 22, MIN_TIER = 23, MAX_TIER = 24, RUINED_SLOT = 25, SKIP_GIVER = 28;
-	private static final int AMOUNTS = 31;
+	private static final int OTHER_NPC = 29, AMOUNTS = 31;
+	/** Only dungeons and volcanoes have tiers; only settlements can be ruined. */
+	private static final List<String> TIERED = List.of("dungeon", "volcano");
 
 	TemplateSettingsMenu(QuestEditor editor, Player player) {
 		super(editor, player, 54, "Template settings");
@@ -45,6 +47,7 @@ class TemplateSettingsMenu extends EditorMenu {
 		inv.clear();
 		ConfigurationSection t = t(d);
 		button(CREATOR, Material.PLAYER_HEAD, ChatColor.YELLOW + "Creator", ChatColor.WHITE + t.getString("creator", "human"),
+				ChatColor.GRAY + "Who wrote it. config.yml can turn", ChatColor.GRAY + "a creator's templates off.",
 				ChatColor.DARK_GRAY + "Click to switch human/claude");
 		button(WEIGHT, Material.ANVIL, ChatColor.YELLOW + "Weight", ChatColor.WHITE + String.valueOf(t.getInt("weight", 10)),
 				ChatColor.GRAY + "How often it's picked vs. others.", ChatColor.DARK_GRAY + "Left +1, right -1, shift = 10");
@@ -52,32 +55,60 @@ class TemplateSettingsMenu extends EditorMenu {
 				ChatColor.GRAY + "Which givers offer it.", ChatColor.DARK_GRAY + "Click to pick");
 		button(SHARED, Material.BEACON, ChatColor.YELLOW + "Shared", ChatColor.WHITE + (t.getBoolean("shared") ? "Yes" : "No"),
 				ChatColor.GRAY + "Yes = first player to finish claims it.", ChatColor.DARK_GRAY + "Click to switch");
-		button(COOLDOWN, Material.CLOCK, ChatColor.YELLOW + "Cooldown", ChatColor.WHITE + (t.getLong("cooldown", 0) == 0 ? "None" : Text.formatDuration(t.getLong("cooldown", 0))),
-				ChatColor.GRAY + "Wait after finishing one of these.", ChatColor.DARK_GRAY + "Click to change");
+		long cooldown = cooldown(t);
+		button(COOLDOWN, Material.CLOCK, ChatColor.YELLOW + "Cooldown", ChatColor.WHITE + (cooldown <= 0 ? "None" : Text.formatDuration(cooldown)),
+				ChatColor.GRAY + "How long a player waits after finishing", ChatColor.GRAY + "one before taking another from this template.",
+				ChatColor.DARK_GRAY + "Click to change");
 		button(MAX_COMPLETIONS, Material.REPEATER, ChatColor.YELLOW + "Max completions",
 				ChatColor.WHITE + (t.getInt("max_completions", 0) == 0 ? "Unlimited" : String.valueOf(t.getInt("max_completions"))),
-				ChatColor.DARK_GRAY + "Left +1, right -1, shift = 5");
+				ChatColor.GRAY + "How many of this template's quests", ChatColor.GRAY + "one player can ever finish.",
+				ChatColor.DARK_GRAY + "Left +1, right -1, shift = 5; 0 = unlimited");
 
 		ConfigurationSection tg = t.getConfigurationSection("target");
-		button(PLACE, Material.COMPASS, ChatColor.YELLOW + "Target place", ChatColor.WHITE + (tg == null ? "None" : tg.getString("place", "?")),
-				ChatColor.GRAY + "What {place.*} placeholders point at.", ChatColor.DARK_GRAY + "Click to cycle");
+		button(PLACE, Material.COMPASS, ChatColor.YELLOW + "Target place", ChatColor.WHITE + (tg == null ? "None" : Text.pretty(tg.getString("place", "?"))),
+				ChatColor.GRAY + "What {place.*} placeholders point at.", ChatColor.DARK_GRAY + "Click to pick");
 		if (tg != null) {
+			String kind = tg.getString("place", "").toLowerCase(Locale.ROOT);
 			List<String> subs = tg.isList("subtype") ? tg.getStringList("subtype") : tg.isString("subtype") ? List.of(tg.getString("subtype")) : List.of();
-			button(SUBTYPE, Material.NAME_TAG, ChatColor.YELLOW + "Subtype", ChatColor.WHITE + (subs.isEmpty() ? "Any" : String.join(", ", subs)),
-					ChatColor.GRAY + "e.g. town and city.", ChatColor.DARK_GRAY + "Click to pick");
+			String ruined = tg.getString("ruined", "never").toLowerCase(Locale.ROOT);
+			if (!kind.equals("volcano") && !kind.equals("world_tree") || !subs.isEmpty()) {
+				List<String> subLore = new ArrayList<>();
+				subLore.add(ChatColor.WHITE + (subs.isEmpty() ? "Any" : String.join(", ", subs)));
+				subLore.add(ChatColor.GRAY + "Which kinds of " + kind + " count.");
+				if (subs.contains("ruins") && ruined.equals("never")) {
+					subLore.add(ChatColor.GOLD + "'ruins' never matches while Ruined is 'never'.");
+				}
+				subLore.add(ChatColor.DARK_GRAY + "Click to pick");
+				button(SUBTYPE, Material.NAME_TAG, ChatColor.YELLOW + "Subtype", subLore);
+			}
 			button(MIN_DIST, Material.LEAD, ChatColor.YELLOW + "Min distance", ChatColor.WHITE + String.valueOf(tg.getInt("min_distance", 0)),
 					ChatColor.GRAY + "Blocks from the giver.", ChatColor.DARK_GRAY + "Left +50, right -50 (shift: 250)");
 			button(MAX_DIST, Material.LEAD, ChatColor.YELLOW + "Max distance", ChatColor.WHITE + String.valueOf(tg.getInt("max_distance", 1000)),
 					ChatColor.GRAY + "At most 4000.", ChatColor.DARK_GRAY + "Left +50, right -50 (shift: 250)");
-			button(MIN_TIER, Material.IRON_INGOT, ChatColor.YELLOW + "Min tier", ChatColor.WHITE + String.valueOf(tg.getInt("min_tier", 0)),
-					ChatColor.GRAY + "Dungeons and volcanoes.", ChatColor.DARK_GRAY + "Left +1, right -1");
-			button(MAX_TIER, Material.GOLD_INGOT, ChatColor.YELLOW + "Max tier", ChatColor.WHITE + (tg.getInt("max_tier", 0) == 0 ? "No limit" : String.valueOf(tg.getInt("max_tier"))),
-					ChatColor.DARK_GRAY + "Left +1, right -1");
-			button(RUINED_SLOT, Material.COBWEB, ChatColor.YELLOW + "Ruined", ChatColor.WHITE + tg.getString("ruined", "never"),
-					ChatColor.DARK_GRAY + "Click to cycle never/only/any");
+			// A leftover tier or ruined setting on the wrong kind of place stops the template ever being offered.
+			if (TIERED.contains(kind) || tg.getInt("min_tier", 0) > 0) {
+				button(MIN_TIER, Material.IRON_INGOT, ChatColor.YELLOW + "Min tier", ChatColor.WHITE + String.valueOf(tg.getInt("min_tier", 0)),
+						TIERED.contains(kind) ? ChatColor.GRAY + "Lowest tier that counts." : ChatColor.RED + "This kind has no tiers: set to 0.",
+						ChatColor.DARK_GRAY + "Left +1, right -1");
+			}
+			if (TIERED.contains(kind)) {
+				button(MAX_TIER, Material.GOLD_INGOT, ChatColor.YELLOW + "Max tier", ChatColor.WHITE + (tg.getInt("max_tier", 0) == 0 ? "No limit" : String.valueOf(tg.getInt("max_tier"))),
+						ChatColor.DARK_GRAY + "Left +1, right -1");
+			}
+			if (kind.equals("settlement") || !ruined.equals("never")) {
+				button(RUINED_SLOT, Material.COBWEB, ChatColor.YELLOW + "Ruined settlements", ChatColor.WHITE + ruined,
+						kind.equals("settlement") ? ChatColor.GRAY + "never, only, or any." : ChatColor.RED + "Only settlements can be ruined: set to 'never'.",
+						ChatColor.DARK_GRAY + "Click to cycle");
+			}
 			button(SKIP_GIVER, Material.BARRIER, ChatColor.YELLOW + "Skip giver's own place", ChatColor.WHITE + (tg.getBoolean("skip_giver_place", true) ? "Yes" : "No"),
 					ChatColor.DARK_GRAY + "Click to switch");
 		}
+
+		ConfigurationSection other = t.getConfigurationSection("other_npc");
+		button(OTHER_NPC, Material.VILLAGER_SPAWN_EGG, ChatColor.YELLOW + "Another NPC",
+				ChatColor.WHITE + (other == null ? "Default settings" : other.getInt("min_distance", 0) + "-" + other.getInt("max_distance", 1000) + " blocks"),
+				ChatColor.GRAY + "Who {other.npc} and {other.name} can be.", ChatColor.GRAY + "Only matters if the quest uses them.",
+				ChatColor.DARK_GRAY + "Click to edit");
 
 		List<String> lore = new ArrayList<>();
 		ConfigurationSection ra = t.getConfigurationSection("reward_amounts");
@@ -104,6 +135,30 @@ class TemplateSettingsMenu extends EditorMenu {
 	private ConfigurationSection target(QuestDraft d) {
 		ConfigurationSection tg = t(d).getConfigurationSection("target");
 		return tg != null ? tg : t(d).createSection("target");
+	}
+
+	/** @return The cooldown in seconds; the file may say 3600 or "1h". */
+	private static long cooldown(ConfigurationSection t) {
+		return t.isString("cooldown") ? Text.parseDuration(t.getString("cooldown")) : t.getLong("cooldown", 0);
+	}
+
+	private void setPlace(ConfigurationSection t, String kind) {
+		if (kind.equals("none")) {
+			t.set("target", null);
+			return;
+		}
+		if (kind.equalsIgnoreCase(t.getString("target.place"))) {
+			return;
+		}
+		t.set("target.place", kind);
+		t.set("target.subtype", null); // the old kind's settings don't fit
+		if (!TIERED.contains(kind)) {
+			t.set("target.min_tier", null);
+			t.set("target.max_tier", null);
+		}
+		if (!kind.equals("settlement")) {
+			t.set("target.ruined", null);
+		}
 	}
 
 	private static String cycle(List<String> values, String current) {
@@ -144,15 +199,16 @@ class TemplateSettingsMenu extends EditorMenu {
 		}
 		case MAX_COMPLETIONS -> t.set("max_completions", Math.max(0, t.getInt("max_completions", 0) + step * (click.isShiftClick() ? 5 : 1)));
 		case PLACE -> {
-			String current = t.isConfigurationSection("target") ? t.getString("target.place") : null;
-			if (PLACES.get(PLACES.size() - 1).equals(current)) {
-				t.set("target", null);
-			} else if (current == null) {
-				t.set("target.place", PLACES.get(0));
-			} else {
-				t.set("target.place", cycle(PLACES, current));
-				t.set("target.subtype", null); // the old kind's subtypes don't fit
-			}
+			List<String> options = new ArrayList<>(PLACES);
+			options.add(0, "none");
+			new OptionPickerMenu(editor, player, "Pick the target place", options, o -> null, false,
+					() -> List.of(t.getString("target.place", "none").toLowerCase(Locale.ROOT)),
+					picked -> setPlace(t, picked.get(0)), this::show, 0).show();
+			return;
+		}
+		case OTHER_NPC -> {
+			new OtherNpcMenu(editor, player, this::show).show();
+			return;
 		}
 		case SUBTYPE -> {
 			if (t.isConfigurationSection("target")) {

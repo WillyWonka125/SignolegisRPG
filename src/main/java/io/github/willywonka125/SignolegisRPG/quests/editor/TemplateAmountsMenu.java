@@ -63,12 +63,14 @@ class TemplateAmountsMenu extends EditorMenu {
 		if (editing == null) {
 			names.clear();
 			names.addAll(a.getKeys(false));
+			String text = d.toYaml().saveToString();
 			for (int i = 0; i < PER_PAGE && i < names.size(); i++) {
 				String n = names.get(i);
 				ConfigurationSection f = a.isConfigurationSection(n) ? a.getConfigurationSection(n) : null;
 				button(i, Material.GOLD_NUGGET, ChatColor.YELLOW + "{reward." + n + "}",
 						ChatColor.GRAY + (f == null ? "base " + num(a.getDouble(n)) : "base " + num(f.getDouble("base")) + ", +" + num(f.getDouble("per_tier"))
 								+ "/tier, +" + num(f.getDouble("per_100_blocks")) + "/100 blocks"),
+						text.contains("{reward." + n + "}") ? ChatColor.DARK_GRAY + "Used by the quest." : ChatColor.GOLD + "Nothing uses it yet.",
 						"", ChatColor.DARK_GRAY + "Click to adjust");
 			}
 			button(ADD_MONEY, Material.EMERALD, ChatColor.GREEN + "Add money", ChatColor.GRAY + "{reward.money}");
@@ -80,7 +82,7 @@ class TemplateAmountsMenu extends EditorMenu {
 		ConfigurationSection f = formula(d, editing);
 		String how = ChatColor.DARK_GRAY + "Left +1, right -1, shift = 10";
 		button(BASE, Material.GOLD_INGOT, ChatColor.YELLOW + "Base", ChatColor.WHITE + num(f.getDouble("base")), ChatColor.GRAY + "Amount for a tier 0 target next door.", how);
-		button(PER_TIER, Material.IRON_INGOT, ChatColor.YELLOW + "Per tier", ChatColor.WHITE + num(f.getDouble("per_tier")), ChatColor.GRAY + "Added for each tier of the target.", how);
+		button(PER_TIER, Material.IRON_INGOT, ChatColor.YELLOW + "Per tier", ChatColor.WHITE + num(f.getDouble("per_tier")), ChatColor.GRAY + "Added for each tier of the target", ChatColor.GRAY + "(dungeons and volcanoes only).", how);
 		button(PER_100, Material.LEAD, ChatColor.YELLOW + "Per 100 blocks", ChatColor.WHITE + num(f.getDouble("per_100_blocks")), ChatColor.GRAY + "Added for each 100 blocks of distance.", how);
 		button(REMOVE, Material.BARRIER, ChatColor.RED + "Remove this amount", isArmed(REMOVE) ? ChatColor.RED + "Click again to remove!" : ChatColor.GRAY + "Click twice.");
 		backButton();

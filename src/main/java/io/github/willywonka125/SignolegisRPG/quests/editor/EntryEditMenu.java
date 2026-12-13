@@ -103,6 +103,9 @@ class EntryEditMenu extends EditorMenu {
 				}
 			} else {
 				entry.values.remove(field.key());
+				if (entry.getType().equals("XP") && field.key().equals("amount")) {
+					entry.values.put("size", "standard");
+				}
 			}
 			draw();
 			return;
@@ -113,18 +116,23 @@ class EntryEditMenu extends EditorMenu {
 			// Templates: right-click cycles the automatic values ({zone.level}, {reward.money}...).
 			List<String> options = autoOptions(field);
 			int at = options.indexOf(String.valueOf(entry.values.get(key)));
-			entry.values.put(key, options.get((at + 1) % options.size()));
+			setNumber(key, options.get((at + 1) % options.size()));
 			draw();
+			return;
+		}
+		if (field.key().equals("min_tier") && entry.getType().equals("ENTER")
+				&& !List.of("dungeon", "volcano", "{place.kind}").contains(String.valueOf(entry.values.get("place")).toLowerCase())) {
+			Chat.send(player, ChatColor.RED + "Only dungeons and volcanoes have tiers.");
 			return;
 		}
 		switch (field.kind()) {
 		case INT -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a whole number)." + placeholderHint(), text -> {
 			if (isPlaceholder(text)) {
-				entry.values.put(key, text);
+				setNumber(key, text);
 				return null;
 			}
 			try {
-				entry.values.put(key, Integer.parseInt(text));
+				setNumber(key, Integer.parseInt(text));
 				return null;
 			} catch (NumberFormatException ex) {
 				return "That's not a whole number.";
@@ -265,7 +273,11 @@ class EntryEditMenu extends EditorMenu {
 			String next = choices.get(index < 0 ? 0 : (index + step) % choices.size());
 			if (!next.equals(entry.values.get(key))) {
 				entry.values.put(key, next);
-				clearPlace(); // a picked place of the old kind no longer fits
+				if (key.equals("place")) {
+					clearPlace(); // a picked place of the old kind no longer fits
+				} else if (entry.getType().equals("XP") && key.equals("size")) {
+					entry.values.remove("amount"); // a reward has a size or a fixed amount, not both
+				}
 			}
 			draw();
 		}
@@ -285,6 +297,14 @@ class EntryEditMenu extends EditorMenu {
 			new QuestPickerMenu(editor, player, id -> entry.values.put(key, id), this::show,
 					current == null ? null : String.valueOf(current), 0).show();
 		}
+		}
+	}
+
+	/** Sets a number; a fixed XP amount replaces the XP size, which would otherwise win over it. */
+	private void setNumber(String key, Object value) {
+		entry.values.put(key, value);
+		if (entry.getType().equals("XP") && key.equals("amount")) {
+			entry.values.remove("size");
 		}
 	}
 
@@ -456,6 +476,12 @@ class EntryEditMenu extends EditorMenu {
 			return field.kind() == FieldKind.BOOL ? "No" : field.required() ? "✖ Not set" : "(not set)";
 		}
 		Object value = entry.values.get(field.key());
+		if (field.kind() == FieldKind.PLACE && "{place.id}".equals(value)) {
+			return "The target place";
+		}
+		if (field.kind() == FieldKind.CHOICE && "{place.kind}".equals(value)) {
+			return "The target place's kind";
+		}
 		return switch (field.kind()) {
 			case LOCATION -> "{place.hide_x}".equals(entry.values.get("x")) ? "Target place: hiding spot"
 					: "{place.boss_x}".equals(entry.values.get("x")) ? "Target place: boss spot" : entry.values.get("world") + " (" + entry.values.get("x") + ", "
