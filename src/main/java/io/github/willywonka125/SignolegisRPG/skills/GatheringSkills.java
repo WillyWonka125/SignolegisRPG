@@ -127,6 +127,11 @@ public class GatheringSkills implements Listener {
 
 	/** @return Blocks connected to start (including diagonals) of the given kind, up to max (start first). */
 	private List<Block> connected(Block start, java.util.function.Predicate<Material> kind, int max, boolean requireLeaves) {
+		return connected(start, kind, max, requireLeaves, null);
+	}
+
+	private List<Block> connected(Block start, java.util.function.Predicate<Material> kind, int max, boolean requireLeaves,
+			java.util.function.Predicate<Block> also) {
 		List<Block> found = new ArrayList<>();
 		Set<String> seen = new HashSet<>();
 		ArrayDeque<Block> queue = new ArrayDeque<>();
@@ -146,7 +151,7 @@ public class GatheringSkills implements Listener {
 						if (!leaves && Tag.LEAVES.isTagged(n.getType())) {
 							leaves = true;
 						}
-						if (kind.test(n.getType()) && !placed.contains(key(n)) && seen.add(key(n))) {
+						if (kind.test(n.getType()) && !placed.contains(key(n)) && (also == null || also.test(n)) && seen.add(key(n))) {
 							queue.add(n);
 						}
 					}
@@ -246,6 +251,47 @@ public class GatheringSkills implements Listener {
 		}
 	}
 
+	/** @return true if the block touches something built (planks, stairs, doors, glass...): not part of a natural tree. */
+	private static boolean touchesBuilding(Block b) {
+		for (BlockFace f : new BlockFace[] { BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST }) {
+			String n = b.getRelative(f).getType().name();
+			if (n.contains("PLANKS") || n.contains("STAIRS") || n.contains("SLAB") || n.contains("FENCE") || n.contains("DOOR")
+					|| n.contains("BRICK") || n.contains("GLASS") || n.contains("_WALL") || n.contains("STRIPPED_") || n.contains("SIGN")
+					|| n.contains("BOOKSHELF") || n.contains("LANTERN") || n.contains("TORCH") || n.contains("CHEST") || n.contains("BARREL")
+					|| n.contains("WOOL") || n.contains("CARPET") || n.contains("_BED") || n.contains("LADDER") || n.contains("SCAFFOLD")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @return The wood a log belongs to: "OAK" for OAK_LOG and OAK_WOOD. */
+	private static String woodOf(Material m) {
+		return m.name().replace("_LOG", "").replace("_WOOD", "").replace("_STEM", "").replace("_HYPHAE", "");
+	}
+
+	/** Wears the tool by one per block broken (Unbreaking spares some). @return how many more blocks it can take. */
+	private int wear(ItemStack tool, int uses) {
+		if (!(tool.getItemMeta() instanceof org.bukkit.inventory.meta.Damageable meta) || tool.getType().getMaxDurability() <= 0) {
+			return Integer.MAX_VALUE;
+		}
+		int unbreaking = tool.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.UNBREAKING);
+		int cost = 0;
+		for (int i = 0; i < uses; i++) {
+			if (skills.random().nextInt(unbreaking + 1) == 0) {
+				cost++;
+			}
+		}
+		meta.setDamage(Math.min(tool.getType().getMaxDurability() - 1, meta.getDamage() + cost));
+		tool.setItemMeta(meta);
+		return tool.getType().getMaxDurability() - 1 - meta.getDamage();
+	}
+
+	private boolean canBreak(ItemStack tool) {
+		return !(tool.getItemMeta() instanceof org.bukkit.inventory.meta.Damageable meta) || tool.getType().getMaxDurability() <= 0
+				|| tool.getType().getMaxDurability() - 1 - meta.getDamage() > 0;
+	}
+
 	private void veinMiner(Player p, Block start, Material kind, ItemStack tool) {
 		int cap = 5 + skills.getLevel(p, Skill.MINING) / 8;
 		List<Block> vein = connected(start, k -> k == kind, cap + 1, false);
@@ -254,8 +300,12 @@ public class GatheringSkills implements Listener {
 			if (b.equals(start)) {
 				continue;
 			}
+			if (!canBreak(tool)) {
+				break; // the pickaxe is nearly gone
+			}
 			if (b.getType() == kind && breakBlock(p, b, tool)) {
 				broken++;
+				wear(tool, 1);
 			}
 		}
 		if (broken > 0) {
@@ -264,15 +314,23 @@ public class GatheringSkills implements Listener {
 	}
 
 	private void fellTree(Player p, Block start, ItemStack tool) {
+		if (touchesBuilding(start)) {
+			return; // a log of a building, not a tree
+		}
 		int cap = 40 + skills.getLevel(p, Skill.WOODCUTTING) * 2;
-		List<Block> tree = connected(start, Tag.LOGS::isTagged, cap + 1, true);
+		String wood = woodOf(start.getType());
+		List<Block> tree = connected(start, m -> Tag.LOGS.isTagged(m) && woodOf(m).equals(wood), cap + 1, true, b -> !touchesBuilding(b));
 		int felled = 0;
 		for (Block b : tree) {
 			if (b.equals(start)) {
 				continue;
 			}
+			if (!canBreak(tool)) {
+				break; // the axe is nearly gone
+			}
 			if (Tag.LOGS.isTagged(b.getType()) && breakBlock(p, b, tool)) {
 				felled++;
+				wear(tool, 1);
 			}
 		}
 		if (felled > 0) {

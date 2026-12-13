@@ -105,6 +105,9 @@ public class MobLevels implements Listener {
 	private static final int VERSION = 3; // 3: label on a text display (hidden by blocks), not the custom name
 	private final Map<EntityType, double[]> vanillaStats = new java.util.EnumMap<>(EntityType.class);
 	private final Random random = new Random();
+	/** Label displays that exist (so cleanup doesn't have to search every entity). */
+	private final java.util.Set<java.util.UUID> labels = new java.util.HashSet<>();
+	private final NamespacedKey xpFactorKey;
 
 	public MobLevels(Signolegis instance, Progression progression) {
 		si = instance;
@@ -117,6 +120,7 @@ public class MobLevels implements Listener {
 		tagKey = new NamespacedKey(instance, "mob_tag");
 		versionKey = new NamespacedKey(instance, "mob_version");
 		labelKey = new NamespacedKey(instance, "mob_label");
+		xpFactorKey = new NamespacedKey(instance, "mob_xp_factor");
 	}
 
 	private FileConfiguration config() {
@@ -154,6 +158,12 @@ public class MobLevels implements Listener {
 	public double defenseOf(Entity e) {
 		Double d = e.getPersistentDataContainer().get(defenseKey, PersistentDataType.DOUBLE);
 		return d == null ? 0 : d;
+	}
+
+	/** @return What the mob's XP is multiplied by: 1, or less for mobs from spawners and spawn eggs. */
+	public double xpFactor(Entity e) {
+		Double d = e.getPersistentDataContainer().get(xpFactorKey, PersistentDataType.DOUBLE);
+		return d == null ? 1 : d;
 	}
 
 	/** @return How much XP the mob is worth compared with an ordinary zombie of its level. */
@@ -355,6 +365,7 @@ public class MobLevels implements Listener {
 						new org.joml.Quaternionf(), new org.joml.Vector3f(1, 1, 1), new org.joml.Quaternionf()));
 				d.getPersistentDataContainer().set(labelKey, PersistentDataType.BYTE, (byte) 1);
 			});
+			labels.add(label.getUniqueId());
 			le.addPassenger(label);
 		}
 		label.setText(text);
@@ -436,25 +447,29 @@ public class MobLevels implements Listener {
 	/** Every 10 s: removes stray labels (their mob vanished without a dismount). */
 	public void start() {
 		org.bukkit.Bukkit.getScheduler().runTaskTimer(si, () -> {
-			for (World w : org.bukkit.Bukkit.getWorlds()) {
-				for (org.bukkit.entity.TextDisplay d : w.getEntitiesByClass(org.bukkit.entity.TextDisplay.class)) {
-					if (isLabel(d) && (d.getVehicle() == null || d.getVehicle().isDead())) {
-						d.remove();
-					}
+			labels.removeIf(id -> {
+				Entity d = org.bukkit.Bukkit.getEntity(id);
+				if (d == null) {
+					return true; // gone (unloaded or removed)
 				}
-			}
+				if (d.getVehicle() == null || d.getVehicle().isDead()) {
+					d.remove();
+					return true;
+				}
+				return false;
+			});
 		}, 200L, 200L);
 	}
 
 	/** Removes every label (plugin disable; they'd be orphaned). */
 	public void stop() {
-		for (World w : org.bukkit.Bukkit.getWorlds()) {
-			for (org.bukkit.entity.TextDisplay d : w.getEntitiesByClass(org.bukkit.entity.TextDisplay.class)) {
-				if (isLabel(d)) {
-					d.remove();
-				}
+		for (java.util.UUID id : new java.util.ArrayList<>(labels)) {
+			Entity d = org.bukkit.Bukkit.getEntity(id);
+			if (d != null) {
+				d.remove();
 			}
 		}
+		labels.clear();
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -500,6 +515,12 @@ public class MobLevels implements Listener {
 			return;
 		}
 		applyNatural(e.getEntity());
+		switch (e.getSpawnReason().name()) {
+		case "SPAWNER", "SPAWNER_EGG", "DISPENSE_EGG", "TRIAL_SPAWNER", "TRAP" ->
+			e.getEntity().getPersistentDataContainer().set(xpFactorKey, PersistentDataType.DOUBLE,
+					Math.max(0, config().getDouble("combat.mobs.spawner_xp_factor", 0.25)));
+		default -> { }
+		}
 	}
 
 	/** Mobs from before levels existed get one when their chunk loads. */

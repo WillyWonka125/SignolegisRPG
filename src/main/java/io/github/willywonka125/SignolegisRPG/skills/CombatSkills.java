@@ -73,6 +73,25 @@ public class CombatSkills implements Listener {
 		return abilities == null ? 0 : abilities.power(p, s);
 	}
 
+	/** true while an ability hurts a mob in the player's name (so the combat maths don't run again on that hit). */
+	public static boolean crediting = false;
+
+	/** @return true for mobs an ability may hurt: not villagers, tamed pets, golems or armor stands. */
+	private static boolean hurtable(Entity e) {
+		return isMob(e) && !(e instanceof org.bukkit.entity.AbstractVillager) && !(e instanceof org.bukkit.entity.ArmorStand)
+				&& !(e instanceof org.bukkit.entity.IronGolem) && !(e instanceof org.bukkit.entity.Tameable t && t.isTamed());
+	}
+
+	/** Hurts a mob as the player, so a kill counts for them (XP, quests, drops). */
+	private static void hurt(LivingEntity mob, double amount, Player p) {
+		crediting = true;
+		try {
+			mob.damage(amount, p);
+		} finally {
+			crediting = false;
+		}
+	}
+
 	private static boolean isMob(Entity e) {
 		return e instanceof LivingEntity && !(e instanceof Player) && !e.hasMetadata("NPC");
 	}
@@ -109,6 +128,9 @@ public class CombatSkills implements Listener {
 
 	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
 	public void onHit(EntityDamageByEntityEvent e) {
+		if (crediting) {
+			return;
+		}
 		Player p = playerFor(e.getDamager());
 		if (p == null || !isMob(e.getEntity())) {
 			return;
@@ -128,7 +150,7 @@ public class CombatSkills implements Listener {
 			mult *= 1 + skills.perk(p, skill, "keen_edge_damage", 0.15) + (active(p, skill) ? 0.10 + 0.20 * power(p, skill) : 0);
 			critBonus = skills.perk(p, skill, "keen_edge_crit", 0.10) + (active(p, skill) ? 0.15 + 0.20 * power(p, skill) : 0);
 			if (skills.roll(skills.perk(p, skill, "rupture", 0.25))) {
-				bleed(victim, si.getPlayerStats().total(p, false).get(Stat.ATTACK) * 0.3);
+				bleed(victim, si.getPlayerStats().total(p, false).get(Stat.ATTACK) * 0.3, p);
 			}
 			if (rare && skills.roll(skills.perk(p, skill, "blade_dance", 0.10))) {
 				mult *= 1.8;
@@ -183,6 +205,9 @@ public class CombatSkills implements Listener {
 	/** Combat XP, from the damage a hit really did. */
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onHitXp(EntityDamageByEntityEvent e) {
+		if (crediting) {
+			return;
+		}
 		Player p = playerFor(e.getDamager());
 		if (p == null || !isMob(e.getEntity())) {
 			return;
@@ -191,14 +216,19 @@ public class CombatSkills implements Listener {
 		if (skill == null) {
 			return;
 		}
-		double xp = Math.min(40, e.getFinalDamage() * si.getConfig().getDouble("skills.combat_xp_per_damage", 0.5));
+		// Real damage only (no overkill), worth more against higher-level mobs than against weak ones.
+		LivingEntity victim = (LivingEntity) e.getEntity();
+		double real = Math.min(e.getFinalDamage(), Math.max(0, victim.getHealth()));
+		int mobLevel = si.getMobLevels().levelOf(victim);
+		double factor = Math.max(0.2, Math.min(2.0, mobLevel / (5.0 + skills.getLevel(p, skill) * 0.5)));
+		double xp = Math.min(40, real * si.getConfig().getDouble("skills.combat_xp_per_damage", 0.5) * factor);
 		if (xp >= 1) {
 			skills.addXp(p, skill, xp);
 		}
 	}
 
 	/** Bleeding: damage once a second for 4 seconds. */
-	private void bleed(LivingEntity victim, double perSecond) {
+	private void bleed(LivingEntity victim, double perSecond, Player owner) {
 		double dmg = Math.max(0.5, perSecond);
 		new org.bukkit.scheduler.BukkitRunnable() {
 			int left = 4;
@@ -209,7 +239,11 @@ public class CombatSkills implements Listener {
 					cancel();
 					return;
 				}
-				victim.damage(dmg);
+				if (owner.isOnline()) {
+					hurt(victim, dmg, owner);
+				} else {
+					victim.damage(dmg);
+				}
 				victim.getWorld().spawnParticle(Particle.CRIT, victim.getLocation().add(0, victim.getHeight() * 0.5, 0), 4, 0.2, 0.2, 0.2, 0);
 			}
 		}.runTaskTimer(si, 20L, 20L);
@@ -218,8 +252,8 @@ public class CombatSkills implements Listener {
 	/** Cleave: a second nearby mob takes some of the damage. */
 	private void cleave(Player p, LivingEntity first, double damage) {
 		for (Entity n : first.getNearbyEntities(3, 2, 3)) {
-			if (isMob(n) && n != first) {
-				((LivingEntity) n).damage(afterDefense((LivingEntity) n, damage));
+			if (hurtable(n) && n != first) {
+				hurt((LivingEntity) n, afterDefense((LivingEntity) n, damage), p);
 				n.getWorld().spawnParticle(Particle.SWEEP_ATTACK, n.getLocation().add(0, 1, 0), 1);
 				return;
 			}
@@ -326,8 +360,8 @@ public class CombatSkills implements Listener {
 		double radius = 2.5 + 2.0 * (shooter == null ? 0 : power(shooter, Skill.ARCHERY));
 		Location loc = pr.getLocation();
 		for (Entity n : pr.getNearbyEntities(radius, radius, radius)) {
-			if (isMob(n)) {
-				((LivingEntity) n).damage(afterDefense((LivingEntity) n, attack * 0.8));
+			if (hurtable(n)) {
+				hurt((LivingEntity) n, afterDefense((LivingEntity) n, attack * 0.8), shooter);
 			}
 		}
 		loc.getWorld().spawnParticle(Particle.EXPLOSION, loc, 1);
@@ -344,11 +378,11 @@ public class CombatSkills implements Listener {
 		double damage = si.getPlayerStats().total(p, false).get(Stat.ATTACK) * (1.0 + 2.0 * power);
 		int hit = 0;
 		for (Entity n : p.getNearbyEntities(radius, 2, radius)) {
-			if (!isMob(n)) {
+			if (!hurtable(n)) {
 				continue;
 			}
 			LivingEntity mob = (LivingEntity) n;
-			mob.damage(afterDefense(mob, damage));
+			hurt(mob, afterDefense(mob, damage), p);
 			Vector away = mob.getLocation().toVector().subtract(p.getLocation().toVector()).setY(0);
 			if (away.lengthSquared() > 0) {
 				mob.setVelocity(away.normalize().multiply(0.6).setY(0.9));
