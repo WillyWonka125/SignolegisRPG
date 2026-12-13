@@ -166,9 +166,12 @@ class EntryEditMenu extends EditorMenu {
 				} else if (other) {
 					entry.values.put(key, "{giver.npc}");
 					draw();
-				} else {
+				} else if ("{giver.npc}".equals(entry.values.get(key))) {
 					entry.values.put(key, "{other.npc}");
 					new OtherNpcMenu(editor, player, this::show).show();
+				} else {
+					entry.values.put(key, "{giver.npc}"); // unset, or an old fixed NPC
+					draw();
 				}
 			} else {
 				editor.pickNpc(player, "Which NPC?", npc -> entry.values.put(key, npc.getId()), reopen());
@@ -260,7 +263,7 @@ class EntryEditMenu extends EditorMenu {
 	private String clickHint(Field field) {
 		return switch (field.kind()) {
 			case BOOL -> "Click to switch";
-			case NPC -> draft() != null && draft().isTemplate() ? "Click: quest giver / another NPC. Right-click: other NPC settings" : "Click, then right-click the NPC";
+			case NPC -> draft() != null && draft().isTemplate() ? "Click to switch: quest giver, another NPC (random). Right-click: its settings" : "Click, then right-click the NPC";
 			case ITEMS -> "Click to edit the items";
 			case QUEST -> "Click to pick the quest";
 			case LOCATION -> "Click to use where you stand";
