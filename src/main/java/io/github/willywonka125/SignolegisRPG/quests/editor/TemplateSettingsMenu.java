@@ -64,7 +64,7 @@ class TemplateSettingsMenu extends EditorMenu {
 		if (tg != null) {
 			List<String> subs = tg.isList("subtype") ? tg.getStringList("subtype") : tg.isString("subtype") ? List.of(tg.getString("subtype")) : List.of();
 			button(SUBTYPE, Material.NAME_TAG, ChatColor.YELLOW + "Subtype", ChatColor.WHITE + (subs.isEmpty() ? "Any" : String.join(", ", subs)),
-					ChatColor.GRAY + "e.g. town, city (or - for any)", ChatColor.DARK_GRAY + "Click to change");
+					ChatColor.GRAY + "e.g. town and city.", ChatColor.DARK_GRAY + "Click to pick");
 			button(MIN_DIST, Material.LEAD, ChatColor.YELLOW + "Min distance", ChatColor.WHITE + String.valueOf(tg.getInt("min_distance", 0)),
 					ChatColor.GRAY + "Blocks from the giver.", ChatColor.DARK_GRAY + "Click to change");
 			button(MAX_DIST, Material.LEAD, ChatColor.YELLOW + "Max distance", ChatColor.WHITE + String.valueOf(tg.getInt("max_distance", 1000)),
@@ -166,22 +166,13 @@ class TemplateSettingsMenu extends EditorMenu {
 				t.set("target.place", PLACES.get(0));
 			} else {
 				t.set("target.place", cycle(PLACES, current));
+				t.set("target.subtype", null); // the old kind's subtypes don't fit
 			}
 		}
 		case SUBTYPE -> {
-			if (!t.isConfigurationSection("target")) {
-				return;
+			if (t.isConfigurationSection("target")) {
+				new TemplateSubtypeMenu(editor, player).show();
 			}
-			editor.prompt(player, "Type the subtype(s), separated by commas (e.g. town, city), or '-' for any.", text -> {
-				List<String> list = new ArrayList<>();
-				for (String p : text.split(",")) {
-					if (!p.isBlank() && !p.trim().equals("-")) {
-						list.add(p.trim().toLowerCase(Locale.ROOT));
-					}
-				}
-				t.set("target.subtype", list.isEmpty() ? null : list);
-				return null;
-			}, reopen());
 			return;
 		}
 		case MIN_DIST -> {
