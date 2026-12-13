@@ -7,7 +7,9 @@ import java.util.UUID;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
@@ -22,6 +24,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitRunnable;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.util.Chat;
@@ -79,6 +82,20 @@ public class Abilities implements Listener {
 	/** Called once a second: tells players when a timed ability ends. */
 	public void tick() {
 		long now = System.currentTimeMillis();
+		startEffects();
+		for (Player p : Bukkit.getOnlinePlayers()) {
+			Map<Skill, Long> cd = readyAt.get(p.getUniqueId());
+			if (cd == null) {
+				continue;
+			}
+			cd.entrySet().removeIf(en -> {
+				if (en.getValue() <= now) {
+					sparkle(p, en.getKey());
+					return true;
+				}
+				return false;
+			});
+		}
 		for (Player p : Bukkit.getOnlinePlayers()) {
 			Map<Skill, Long> m = activeUntil.get(p.getUniqueId());
 			if (m == null || m.isEmpty()) {
@@ -96,16 +113,27 @@ public class Abilities implements Listener {
 
 	@EventHandler(priority = EventPriority.HIGH)
 	public void onInteract(PlayerInteractEvent e) {
-		if (e.getHand() != EquipmentSlot.HAND || (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK)) {
+		if (e.getHand() != EquipmentSlot.HAND) {
 			return;
 		}
 		Player p = e.getPlayer();
+		ItemStack hand = p.getInventory().getItemInMainHand();
+		Material m = Tools.type(hand);
+		Action action = e.getAction();
+		// Bows: left-click (right-click draws the bow).
+		if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
+			if (Tools.isBow(m)) {
+				use(p, Skill.ARCHERY);
+			}
+			return;
+		}
+		if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
+			return;
+		}
 		Block clicked = e.getClickedBlock();
 		if (clicked != null && clicked.getType().isInteractable() && !p.isSneaking()) {
 			return; // opening a chest, a door...
 		}
-		ItemStack hand = p.getInventory().getItemInMainHand();
-		Material m = Tools.type(hand);
 		Skill skill = null;
 		if (Tools.isPickaxe(m)) {
 			skill = Skill.MINING;
@@ -119,8 +147,6 @@ public class Abilities implements Listener {
 			skill = Skill.FISHING;
 		} else if (Tools.isSword(m)) {
 			skill = Skill.SWORDS;
-		} else if (Tools.isBow(m)) {
-			skill = Skill.ARCHERY;
 		} else if (m == Material.FEATHER) {
 			skill = Skill.ACROBATICS;
 		} else if (Tools.isEmpty(hand) && p.isSneaking()) {
@@ -158,6 +184,7 @@ public class Abilities implements Listener {
 		}
 		readyAt.get(p.getUniqueId()).put(skill, now + cooldownMillis());
 		p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 0.6f, 1.4f);
+		burst(p, skill);
 		Skills.actionBar(p, skill.color() + "" + ChatColor.BOLD + skill.abilityName() + "!");
 	}
 
@@ -180,6 +207,120 @@ public class Abilities implements Listener {
 		UUID id = e.getPlayer().getUniqueId();
 		activeUntil.remove(id);
 		readyAt.remove(id);
+	}
+
+	// -- Particle effects ---------------------------
+
+	private BukkitRunnable effects;
+	private int fxTick = 0;
+
+	private static Particle particleFor(Skill s) {
+		return switch (s) {
+		case MINING -> Particle.CRIT;
+		case WOODCUTTING, HERBALISM -> Particle.HAPPY_VILLAGER;
+		case EXCAVATION -> Particle.SMOKE;
+		case FISHING -> Particle.ENCHANT;
+		case SWORDS -> Particle.CRIT;
+		case AXES -> Particle.FLAME;
+		case ARCHERY -> Particle.FIREWORK;
+		case UNARMED -> Particle.CLOUD;
+		case ACROBATICS -> Particle.END_ROD;
+		default -> Particle.CRIT;
+		};
+	}
+
+	/** Starts the 4-tick effects loop the first time tick() runs. */
+	private void startEffects() {
+		if (effects != null) {
+			return;
+		}
+		effects = new BukkitRunnable() {
+			@Override
+			public void run() {
+				fxTick++;
+				for (Player p : Bukkit.getOnlinePlayers()) {
+					Map<Skill, Long> m = activeUntil.get(p.getUniqueId());
+					if (m == null || m.isEmpty()) {
+						continue;
+					}
+					for (Skill s : m.keySet()) {
+						if (isActive(p, s)) {
+							ambient(p, s);
+						}
+					}
+				}
+			}
+		};
+		effects.runTaskTimer(si, 4L, 4L);
+	}
+
+	/** Spins a few particles around the player. */
+	private void ring(Player p, Particle particle, double radius, double height, int points, double speed) {
+		Location base = p.getLocation();
+		double phase = fxTick * speed;
+		for (int i = 0; i < points; i++) {
+			double a = phase + i * (2 * Math.PI / points);
+			p.getWorld().spawnParticle(particle, base.getX() + Math.cos(a) * radius, base.getY() + height, base.getZ() + Math.sin(a) * radius,
+					1, 0, 0, 0, 0);
+		}
+	}
+
+	/** Effects while a timed ability runs. */
+	private void ambient(Player p, Skill s) {
+		Particle particle = particleFor(s);
+		switch (s) {
+		case MINING, SWORDS -> {
+			ring(p, particle, 0.9, 1.0, 3, 0.5);
+			p.getWorld().spawnParticle(Particle.FLAME, p.getLocation().add(0, 0.1, 0), 1, 0.3, 0, 0.3, 0.01);
+		}
+		case WOODCUTTING, EXCAVATION, FISHING -> {
+			ring(p, particle, 1.0, 0.2, 3, 0.4);
+			ring(p, particle, 0.7, 1.6, 2, -0.6);
+		}
+		case AXES -> {
+			ring(p, Particle.FLAME, 0.8, 0.9, 3, 0.7);
+			p.getWorld().spawnParticle(Particle.ANGRY_VILLAGER, p.getLocation().add(0, 2.2, 0), 1, 0.2, 0, 0.2, 0);
+		}
+		case ARCHERY, ACROBATICS -> {
+			ring(p, particle, 0.8, 1.0, 3, 0.8);
+			p.getWorld().spawnParticle(Particle.CLOUD, p.getLocation().add(0, 0.1, 0), 2, 0.25, 0, 0.25, 0.01);
+		}
+		default -> ring(p, particle, 0.9, 1.0, 3, 0.5);
+		}
+	}
+
+	/** An expanding ring when an ability goes off. */
+	private void burst(Player p, Skill s) {
+		Particle particle = particleFor(s);
+		Location center = p.getLocation().add(0, 0.15, 0);
+		double maxRadius = s == Skill.UNARMED ? 5 : 3.5;
+		new BukkitRunnable() {
+			int step = 0;
+
+			@Override
+			public void run() {
+				step++;
+				double r = 0.4 + step * (maxRadius / 8.0);
+				for (int i = 0; i < 24; i++) {
+					double a = i * (2 * Math.PI / 24);
+					center.getWorld().spawnParticle(particle, center.getX() + Math.cos(a) * r, center.getY(), center.getZ() + Math.sin(a) * r,
+							1, 0, 0.05, 0, 0.02);
+				}
+				if (step == 1) {
+					center.getWorld().spawnParticle(Particle.FLASH, center.clone().add(0, 1, 0), 1);
+				}
+				if (step >= 8 || !p.isOnline()) {
+					cancel();
+				}
+			}
+		}.runTaskTimer(si, 0L, 2L);
+	}
+
+	/** A little sparkle when an ability is ready again. */
+	private void sparkle(Player p, Skill s) {
+		p.getWorld().spawnParticle(Particle.END_ROD, p.getLocation().add(0, 1.0, 0), 14, 0.5, 0.7, 0.5, 0.05);
+		p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.6f);
+		Skills.actionBar(p, s.color() + s.abilityName() + ChatColor.GREEN + " is ready!");
 	}
 
 	/** Shows the ability's cooldown state for /skills: "ready", "running" or "12s". */
