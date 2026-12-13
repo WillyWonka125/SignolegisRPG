@@ -69,7 +69,39 @@ abstract class EditorMenu implements Menu {
 	}
 
 	protected void button(int slot, Material material, String name, List<String> lore) {
-		inv.setItem(slot, QuestMenuItems.item(material, name, new ArrayList<>(lore)));
+		inv.setItem(slot, QuestMenuItems.item(material, name, fit(lore)));
+	}
+
+	/** Longest tooltip line, in visible characters, before it is wrapped. */
+	private static final int LINE_WIDTH = 44;
+	/** How many entries a tooltip lists before "... and N more". */
+	static final int LISTED = 6;
+
+	/** @return The lines with long ones (and ones holding a newline) broken up, colors carried over. */
+	static List<String> fit(List<String> lore) {
+		List<String> out = new ArrayList<>();
+		for (String entry : lore) {
+			for (String part : entry.split("\n")) {
+				String carried = ChatColor.getLastColors(entry.substring(0, entry.indexOf(part)));
+				StringBuilder line = new StringBuilder(carried);
+				int width = 0;
+				for (String word : part.split(" ", -1)) {
+					int length = ChatColor.stripColor(word).length();
+					if (width > 0 && width + 1 + length > LINE_WIDTH) {
+						out.add(line.toString());
+						line = new StringBuilder(ChatColor.getLastColors(line.toString()));
+						width = 0;
+					} else if (width > 0) {
+						line.append(' ');
+						width++;
+					}
+					line.append(word);
+					width += length;
+				}
+				out.add(line.toString());
+			}
+		}
+		return out;
 	}
 
 	/** Page buttons, either side of the Add button. */

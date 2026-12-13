@@ -163,6 +163,11 @@ class QuestEditMenu extends EditorMenu {
 		if (lore.isEmpty()) {
 			lore.add(ChatColor.DARK_GRAY + "(no NPC offers it)");
 		}
+		if (lore.size() > LISTED) {
+			int more = lore.size() - LISTED;
+			lore.subList(LISTED, lore.size()).clear();
+			lore.add(ChatColor.GRAY + "... and " + more + " more");
+		}
 		lore.add("");
 		if (d.isNew()) {
 			lore.add(ChatColor.GRAY + "Save the quest first, then click here");

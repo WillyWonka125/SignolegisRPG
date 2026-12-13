@@ -515,7 +515,10 @@ class EntryEditMenu extends EditorMenu {
 				parts.add((amount == null ? 1 : AmountMenu.isScaling(amount) ? "Scaling " : amount) + "x " + Text.pretty(String.valueOf(m.get("material"))));
 			}
 		}
-		return String.join(", ", parts);
+		if (parts.size() <= EditorMenu.LISTED) {
+			return String.join(", ", parts);
+		}
+		return String.join(", ", parts.subList(0, EditorMenu.LISTED)) + "\n... and " + (parts.size() - EditorMenu.LISTED) + " more";
 	}
 
 	/** Lore lines summing up an entry: one per setting. */

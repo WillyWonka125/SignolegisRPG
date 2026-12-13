@@ -235,6 +235,11 @@ class AmountMenu extends EditorMenu {
 				}
 			}
 		}
+		if (lore.size() > 10) {
+			int more = lore.size() - 10;
+			lore.subList(10, lore.size()).clear();
+			lore.add(ChatColor.GRAY + "... and " + more + " more");
+		}
 		if (!delivers) {
 			lore.add(ChatColor.RED + "Add a Deliver objective with items,");
 			lore.add(ChatColor.RED + "or the template won't save.");
