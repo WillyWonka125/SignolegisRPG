@@ -190,7 +190,10 @@ class EntryEditMenu extends EditorMenu {
 				picked -> entry.values.put(key, picked.get(0)), this::show, 0).show();
 		case TEXT -> {
 			List<String> allowed = textOptions(field);
-			if (allowed == null) {
+			if (allowed == null && field.key().equals("subtype") && entry.getType().equals("ENTER")
+					&& List.of("volcano", "world_tree").contains(String.valueOf(entry.values.get("place")).toLowerCase())) {
+				Chat.send(player, ChatColor.RED + "That kind of place has no subtypes.");
+			} else if (allowed == null) {
 				editor.prompt(player, "Type the " + field.label().toLowerCase() + ".", text -> {
 					entry.values.put(key, text);
 					return null;
@@ -350,6 +353,7 @@ class EntryEditMenu extends EditorMenu {
 				case "dungeon" -> List.of("crypt", "deep");
 				case "site" -> List.of("inn", "farmstead", "windmill", "cottage", "wizard_tower", "shrine", "lookout", "stone_circle",
 						"graveyard", "mine", "bandit_camp", "ruin");
+				case "building" -> TemplateSubtypeMenu.BUILDING_KINDS;
 				default -> null;
 				};
 			}

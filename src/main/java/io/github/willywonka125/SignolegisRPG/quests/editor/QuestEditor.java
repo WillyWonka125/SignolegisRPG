@@ -321,6 +321,7 @@ public class QuestEditor implements Listener {
 			try {
 				File file = templateFile(id);
 				file.getParentFile().mkdirs();
+				backup(file);
 				draft.save(file);
 			} catch (IOException ex) {
 				si.getLogger().log(Level.SEVERE, "Could not save quests/templates/" + id + ".yml", ex);
@@ -330,10 +331,15 @@ public class QuestEditor implements Listener {
 			si.getGeneratedQuests().loadTemplates();
 			drafts.remove(player.getUniqueId());
 			forgetDraft(player.getUniqueId(), draft);
-			Chat.send(player, ChatColor.GREEN + "Saved template '" + id + "' and reloaded templates. Try it: /sg gen generate " + id);
+			if (si.getGeneratedQuests().hasTemplate(id)) {
+				Chat.send(player, ChatColor.GREEN + "Saved template '" + id + "' and reloaded templates. Try it: /sg gen generate " + id);
+			} else {
+				Chat.send(player, ChatColor.YELLOW + "Saved template '" + id + "', but it isn't loaded: its creator isn't listed in quests.generated.creators in config.yml (or it has a problem, see the console).");
+			}
 			return true;
 		}
 		try {
+			backup(qr.getFile(id));
 			draft.save(qr.getFile(id));
 		} catch (IOException ex) {
 			si.getLogger().log(Level.SEVERE, "Could not save quests/" + id + ".yml", ex);
@@ -347,6 +353,19 @@ public class QuestEditor implements Listener {
 		forgetDraft(player.getUniqueId(), draft);
 		Chat.send(player, ChatColor.GREEN + "Saved quest '" + id + "'. It's live now.");
 		return true;
+	}
+
+	/** Keeps a copy of the file about to be overwritten as <name>.yml.bak (one backup, the previous version). */
+	private void backup(File file) {
+		if (!file.exists()) {
+			return;
+		}
+		try {
+			java.nio.file.Files.copy(file.toPath(), new File(file.getParentFile(), file.getName() + ".bak").toPath(),
+					java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		} catch (IOException ex) {
+			si.getLogger().warning("Could not back up " + file.getName() + ": " + ex.getMessage());
+		}
 	}
 
 	/** Throws the player's draft away. */
@@ -387,7 +406,19 @@ public class QuestEditor implements Listener {
 	 */
 	public void prompt(Player player, String question, Function<String, String> onInput, Runnable reopen) {
 		npcPicks.remove(player.getUniqueId());
-		prompts.put(player.getUniqueId(), new Prompt(onInput, reopen));
+		Prompt created = new Prompt(onInput, reopen);
+		prompts.put(player.getUniqueId(), created);
+		// A forgotten prompt would swallow the player's chat: cancel it after 2 minutes.
+		Bukkit.getScheduler().runTaskLater(si, () -> {
+			if (prompts.get(player.getUniqueId()) == created) {
+				prompts.remove(player.getUniqueId());
+				npcPicks.remove(player.getUniqueId());
+				if (player.isOnline()) {
+					Chat.send(player, ChatColor.GRAY + "That question timed out, so chat is back to normal.");
+					created.reopen().run();
+				}
+			}
+		}, 20L * 120);
 		Bukkit.getScheduler().runTask(si, () -> {
 			player.closeInventory();
 			Chat.block(player, ChatColor.YELLOW + question,

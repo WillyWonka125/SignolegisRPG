@@ -66,9 +66,9 @@ class TemplateSettingsMenu extends EditorMenu {
 			button(SUBTYPE, Material.NAME_TAG, ChatColor.YELLOW + "Subtype", ChatColor.WHITE + (subs.isEmpty() ? "Any" : String.join(", ", subs)),
 					ChatColor.GRAY + "e.g. town and city.", ChatColor.DARK_GRAY + "Click to pick");
 			button(MIN_DIST, Material.LEAD, ChatColor.YELLOW + "Min distance", ChatColor.WHITE + String.valueOf(tg.getInt("min_distance", 0)),
-					ChatColor.GRAY + "Blocks from the giver.", ChatColor.DARK_GRAY + "Click to change");
+					ChatColor.GRAY + "Blocks from the giver.", ChatColor.DARK_GRAY + "Left +50, right -50 (shift: 250)");
 			button(MAX_DIST, Material.LEAD, ChatColor.YELLOW + "Max distance", ChatColor.WHITE + String.valueOf(tg.getInt("max_distance", 1000)),
-					ChatColor.GRAY + "At most 4000.", ChatColor.DARK_GRAY + "Click to change");
+					ChatColor.GRAY + "At most 4000.", ChatColor.DARK_GRAY + "Left +50, right -50 (shift: 250)");
 			button(MIN_TIER, Material.IRON_INGOT, ChatColor.YELLOW + "Min tier", ChatColor.WHITE + String.valueOf(tg.getInt("min_tier", 0)),
 					ChatColor.GRAY + "Dungeons and volcanoes.", ChatColor.DARK_GRAY + "Left +1, right -1");
 			button(MAX_TIER, Material.GOLD_INGOT, ChatColor.YELLOW + "Max tier", ChatColor.WHITE + (tg.getInt("max_tier", 0) == 0 ? "No limit" : String.valueOf(tg.getInt("max_tier"))),
@@ -109,21 +109,6 @@ class TemplateSettingsMenu extends EditorMenu {
 	private static String cycle(List<String> values, String current) {
 		int i = values.indexOf(current == null ? "" : current.toLowerCase(Locale.ROOT));
 		return values.get((i + 1) % values.size());
-	}
-
-	private void askInt(QuestDraft d, ConfigurationSection s, String key, String question, int min) {
-		editor.prompt(player, question, text -> {
-			try {
-				int n = Integer.parseInt(text);
-				if (n < min) {
-					return "Must be at least " + min + ".";
-				}
-				s.set(key, n);
-				return null;
-			} catch (NumberFormatException ex) {
-				return "That's not a whole number.";
-			}
-		}, reopen());
 	}
 
 	@Override
@@ -176,15 +161,26 @@ class TemplateSettingsMenu extends EditorMenu {
 			return;
 		}
 		case MIN_DIST -> {
-			askInt(d, target(d), "min_distance", "Type the minimum distance from the giver (blocks).", 0);
-			return;
+			int blocks = click.isShiftClick() ? 250 : 50;
+			ConfigurationSection tg = target(d);
+			int min = Math.max(0, tg.getInt("min_distance", 0) + step * blocks);
+			tg.set("min_distance", Math.min(min, Math.max(0, tg.getInt("max_distance", 1000) - 1)));
 		}
 		case MAX_DIST -> {
-			askInt(d, target(d), "max_distance", "Type the maximum distance from the giver (blocks, at most 4000).", 1);
-			return;
+			int blocks = click.isShiftClick() ? 250 : 50;
+			ConfigurationSection tg = target(d);
+			int max = Math.min(4000, tg.getInt("max_distance", 1000) + step * blocks);
+			tg.set("max_distance", Math.max(max, tg.getInt("min_distance", 0) + 1));
 		}
-		case MIN_TIER -> target(d).set("min_tier", Math.max(0, target(d).getInt("min_tier", 0) + step));
-		case MAX_TIER -> target(d).set("max_tier", Math.max(0, target(d).getInt("max_tier", 0) + step));
+		case MIN_TIER -> {
+			int maxTier = target(d).getInt("max_tier", 0);
+			int v = Math.max(0, target(d).getInt("min_tier", 0) + step);
+			target(d).set("min_tier", maxTier > 0 ? Math.min(v, maxTier) : v);
+		}
+		case MAX_TIER -> {
+			int v = Math.max(0, target(d).getInt("max_tier", 0) + step);
+			target(d).set("max_tier", v > 0 ? Math.max(v, target(d).getInt("min_tier", 0)) : 0);
+		}
 		case RUINED_SLOT -> target(d).set("ruined", cycle(RUINED, target(d).getString("ruined", "never")));
 		case SKIP_GIVER -> target(d).set("skip_giver_place", !target(d).getBoolean("skip_giver_place", true));
 		case AMOUNTS -> {

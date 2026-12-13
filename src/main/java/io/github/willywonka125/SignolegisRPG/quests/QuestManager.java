@@ -539,6 +539,7 @@ public class QuestManager {
 				}
 			} catch (RuntimeException ex) {
 				si.getLogger().warning("Quest '" + quest.getId() + "': a reward failed for " + player.getName() + ": " + ex);
+				Chat.send(player, ChatColor.RED + " ! One of your rewards couldn't be given. An admin has been told in the console; please report it.");
 			}
 		}
 		Bukkit.getPluginManager().callEvent(new QuestCompleteEvent(player, quest));

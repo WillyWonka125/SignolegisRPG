@@ -162,6 +162,7 @@ public class QuestItems implements Listener {
 				String t = tagOf(it);
 				return t != null && t.startsWith(prefix);
 			});
+			saveKept(player.getUniqueId());
 		}
 	}
 
@@ -280,13 +281,56 @@ public class QuestItems implements Listener {
 		});
 		if (!kept.isEmpty()) {
 			keptOnDeath.computeIfAbsent(e.getEntity().getUniqueId(), k -> new ArrayList<>()).addAll(kept);
+			saveKept(e.getEntity().getUniqueId()); // survives quitting on the death screen or a restart
 		}
+	}
+
+	private java.io.File keptFile() {
+		return new java.io.File(si.getDataFolder(), "kept_quest_items.yml");
+	}
+
+	/** Writes (or, if nothing is kept, removes) this player's kept items to kept_quest_items.yml. */
+	private void saveKept(UUID uuid) {
+		java.io.File file = keptFile();
+		org.bukkit.configuration.file.YamlConfiguration yml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+		List<ItemStack> kept = keptOnDeath.get(uuid);
+		yml.set(uuid.toString(), kept == null || kept.isEmpty() ? null : kept);
+		try {
+			yml.save(file);
+		} catch (java.io.IOException ex) {
+			si.getLogger().warning("Could not save kept_quest_items.yml: " + ex.getMessage());
+		}
+	}
+
+	/** Gives back items kept from a death the player never respawned from (quit, or restart). */
+	@EventHandler
+	public void onJoinKept(PlayerJoinEvent e) {
+		UUID uuid = e.getPlayer().getUniqueId();
+		if (keptOnDeath.containsKey(uuid) || e.getPlayer().isDead()) {
+			return;
+		}
+		List<?> saved = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(keptFile()).getList(uuid.toString());
+		if (saved == null || saved.isEmpty()) {
+			return;
+		}
+		for (Object o : saved) {
+			if (o instanceof ItemStack it) {
+				for (ItemStack left : e.getPlayer().getInventory().addItem(it).values()) {
+					Item dropped = e.getPlayer().getWorld().dropItem(e.getPlayer().getLocation(), left);
+					dropped.setOwner(uuid);
+					dropped.setUnlimitedLifetime(true);
+				}
+			}
+		}
+		saveKept(uuid);
+		Chat.send(e.getPlayer(), ChatColor.YELLOW + "Your quest items were returned to you.");
 	}
 
 	@EventHandler
 	public void onRespawn(PlayerRespawnEvent e) {
 		List<ItemStack> kept = keptOnDeath.remove(e.getPlayer().getUniqueId());
 		if (kept != null) {
+			saveKept(e.getPlayer().getUniqueId());
 			for (ItemStack left : e.getPlayer().getInventory().addItem(kept.toArray(new ItemStack[0])).values()) {
 				Item dropped = e.getPlayer().getWorld().dropItem(e.getRespawnLocation(), left);
 				dropped.setOwner(e.getPlayer().getUniqueId());
