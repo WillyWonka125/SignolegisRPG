@@ -226,15 +226,16 @@ public final class HouseBuilder {
     // ---------------------------------------------------------------- signs and house features
 
     /**
-     * A wall hanging sign with the building's name, beside the door at the top of the ground floor,
-     * readable from along the street.
+     * A wall hanging sign with the building's name, beside the door at the top of the ground floor.
+     * It faces away from the wall so its bracket sticks out of the wall (not along it) and the board
+     * is readable from along the street.
      */
     public static void signboard(Plot p, Spec s, Palette pal, String[] lines) {
         int u = s.w() / 2 + 1;
         if (u >= s.w()) return;
         Material m = Material.matchMaterial(pal.wood + "_WALL_HANGING_SIGN");
         if (m == null) m = Material.OAK_WALL_HANGING_SIGN;
-        p.sign(u, 3, -1, Blocks.facing(m, p.f.right()), lines);
+        p.sign(u, 3, -1, Blocks.facing(m, p.f.front()), lines);
     }
 
     /** Make a home recognisable from the street (see BuildingNames.feature). */
@@ -334,8 +335,11 @@ public final class HouseBuilder {
             int out = (jetty && i >= 1 ? -1 : 0) - 1;
             for (int u = 2; u < s.w() - 1; u += 3) {
                 if (i == 0 && u == doorU) continue;
-                p.set(u - 1, y, out, shutter);
-                p.set(u + 1, y, out, shutter);
+                // Never in front of the door (an open shutter there blocks it).
+                for (int su : new int[]{u - 1, u + 1}) {
+                    if (i == 0 && su == doorU) continue;
+                    p.set(su, y, out, shutter);
+                }
             }
         }
     }
