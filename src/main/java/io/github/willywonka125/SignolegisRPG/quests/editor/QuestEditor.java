@@ -2,7 +2,10 @@ package io.github.willywonka125.SignolegisRPG.quests.editor;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +18,8 @@ import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -64,6 +69,10 @@ public class QuestEditor implements Listener {
 	private static final long DRAFT_SAVE_TICKS = 5 * 60 * 20L;
 	private static final String DRAFT_SEPARATOR = "__";
 
+	/** A draft file as last written or read: the draft's own text then, and the file's. */
+	private record Synced(String draft, String file) { }
+	private final Map<File, Synced> synced = new HashMap<>();
+
 	public QuestEditor(Signolegis instance) {
 		si = instance;
 		qr = si.getQuestRegister();
@@ -88,20 +97,16 @@ public class QuestEditor implements Listener {
 			return;
 		}
 		for (File f : files) {
-			String name = f.getName().substring(0, f.getName().length() - ".yml".length());
-			int cut = name.indexOf(DRAFT_SEPARATOR);
+			Owned owned = owner(f);
+			if (owned == null) {
+				continue;
+			}
+			QuestDraft draft = restore(owned, f);
+			put(owned.uuid(), draft);
 			try {
-				UUID uuid = UUID.fromString(name.substring(0, cut));
-				String id = name.substring(cut + DRAFT_SEPARATOR.length());
-				boolean template = id.startsWith(QuestDraft.TEMPLATE_PREFIX);
-				if (template) {
-					id = id.substring(QuestDraft.TEMPLATE_PREFIX.length());
-					put(uuid, QuestDraft.restore(id, f, !templateFile(id).exists(), true));
-				} else {
-					put(uuid, QuestDraft.restore(id, f, !qr.getFile(id).exists(), false));
-				}
-			} catch (IllegalArgumentException ex) {
-				si.getLogger().warning("Ignoring quests/drafts/" + f.getName() + ": the name isn't <player uuid>__<quest id>.yml");
+				synced.put(f, new Synced(text(draft), Files.readString(f.toPath(), StandardCharsets.UTF_8)));
+			} catch (IOException ex) {
+				si.getLogger().log(Level.WARNING, "Could not read quests/drafts/" + f.getName(), ex);
 			}
 		}
 		int restored = parked.values().stream().mapToInt(Map::size).sum();
@@ -110,10 +115,113 @@ public class QuestEditor implements Listener {
 		}
 	}
 
+	private record Owned(UUID uuid, String id, boolean template) { }
+
+	/** @return Whose draft of what the file is, or null (with a warning) if its name doesn't say. */
+	private Owned owner(File f) {
+		String name = f.getName().substring(0, f.getName().length() - ".yml".length());
+		int cut = name.indexOf(DRAFT_SEPARATOR);
+		try {
+			UUID uuid = UUID.fromString(name.substring(0, cut));
+			String id = name.substring(cut + DRAFT_SEPARATOR.length());
+			boolean template = id.startsWith(QuestDraft.TEMPLATE_PREFIX);
+			return new Owned(uuid, template ? id.substring(QuestDraft.TEMPLATE_PREFIX.length()) : id, template);
+		} catch (IllegalArgumentException ex) {
+			si.getLogger().warning("Ignoring quests/drafts/" + f.getName() + ": the name isn't <player uuid>__<quest id>.yml");
+			return null;
+		}
+	}
+
+	private QuestDraft restore(Owned owned, File f) {
+		File saved = owned.template() ? templateFile(owned.id()) : qr.getFile(owned.id());
+		return QuestDraft.restore(owned.id(), f, !saved.exists(), owned.template());
+	}
+
+	private static String text(QuestDraft draft) {
+		return draft.toYaml().saveToString();
+	}
+
+	/** @return true if the player has this draft in a menu, or is about to answer something for it. */
+	private boolean inUse(UUID uuid, QuestDraft draft) {
+		if (drafts.get(uuid) != draft) {
+			return false;
+		}
+		Player player = Bukkit.getPlayer(uuid);
+		return prompts.containsKey(uuid) || npcPicks.containsKey(uuid)
+				|| player != null && player.getOpenInventory().getTopInventory().getHolder() instanceof EditorMenu;
+	}
+
+	/**
+	 * Re-reads quests/drafts/, for files edited or copied in by hand. A file that hasn't changed leaves its
+	 * draft (and any edits not written yet) alone, and a draft open in a menu is never replaced.
+	 * @return A line for the reload message.
+	 */
+	public String reloadDrafts() {
+		int changed = 0, removed = 0, busy = 0, bad = 0;
+		File[] files = draftFolder().listFiles((dir, name) -> name.endsWith(".yml") && name.contains(DRAFT_SEPARATOR));
+		Set<File> present = new HashSet<>();
+		for (File f : files == null ? new File[0] : files) {
+			Owned owned = owner(f);
+			if (owned == null) {
+				bad++;
+				continue;
+			}
+			present.add(f);
+			try {
+				String fileText = Files.readString(f.toPath(), StandardCharsets.UTF_8);
+				Synced last = synced.get(f);
+				if (last != null && last.file().equals(fileText)) {
+					continue;
+				}
+				new YamlConfiguration().loadFromString(fileText); // a broken file must not blank the draft
+				String key = key(owned.id(), owned.template());
+				QuestDraft old = draftsOf(owned.uuid()).stream().filter(d -> d.draftKey().equals(key)).findFirst().orElse(null);
+				if (old != null && inUse(owned.uuid(), old)) {
+					busy++;
+					continue;
+				}
+				QuestDraft draft = restore(owned, f);
+				if (old != null && drafts.get(owned.uuid()) == old) {
+					drafts.put(owned.uuid(), draft);
+				} else {
+					put(owned.uuid(), draft);
+				}
+				synced.put(f, new Synced(text(draft), fileText));
+				changed++;
+			} catch (IOException | InvalidConfigurationException ex) {
+				si.getLogger().warning("Could not reload quests/drafts/" + f.getName() + ": " + ex.getMessage());
+				bad++;
+			}
+		}
+		// Files taken away by hand take their drafts with them.
+		for (File f : new ArrayList<>(synced.keySet())) {
+			if (present.contains(f) || f.exists()) {
+				continue;
+			}
+			Owned owned = owner(f);
+			String key = key(owned.id(), owned.template());
+			QuestDraft current = drafts.get(owned.uuid());
+			if (current != null && current.draftKey().equals(key)) {
+				if (inUse(owned.uuid(), current)) {
+					busy++;
+					continue;
+				}
+				drafts.remove(owned.uuid());
+			} else if (parked.containsKey(owned.uuid())) {
+				parked.get(owned.uuid()).remove(key);
+			}
+			synced.remove(f);
+			removed++;
+		}
+		int total = admins().stream().mapToInt(uuid -> draftsOf(uuid).size()).sum();
+		return total + " editor draft(s), " + changed + " re-read from disk"
+				+ (removed > 0 ? ", " + removed + " dropped (file deleted)" : "")
+				+ (busy > 0 ? ", " + busy + " skipped (open in an editor)" : "")
+				+ (bad > 0 ? ", " + bad + " unreadable" : "") + ".";
+	}
+
 	/** Writes every draft to quests/drafts/, and removes files of drafts that were saved or discarded. */
 	public void saveDrafts() {
-		File folder = draftFolder();
-		File[] old = folder.listFiles((dir, name) -> name.endsWith(".yml") && name.contains(DRAFT_SEPARATOR));
 		Set<File> keep = new HashSet<>();
 		for (UUID uuid : admins()) {
 			for (QuestDraft draft : draftsOf(uuid)) {
@@ -121,19 +229,28 @@ public class QuestEditor implements Listener {
 				keep.add(draftFile(uuid, draft));
 			}
 		}
-		if (old != null) {
-			for (File f : old) {
-				if (!keep.contains(f)) {
-					f.delete();
-				}
+		// Only files this editor knows: one just copied in waits for /sg reload.
+		synced.keySet().removeIf(f -> {
+			if (keep.contains(f)) {
+				return false;
 			}
-		}
+			f.delete();
+			return true;
+		});
 	}
 
 	private void saveDraft(UUID uuid, QuestDraft draft) {
+		File file = draftFile(uuid, draft);
+		String text = text(draft);
+		Synced last = synced.get(file);
+		// Nothing new here: don't write over a file that may have been edited by hand.
+		if (last != null && last.draft().equals(text)) {
+			return;
+		}
 		try {
 			draftFolder().mkdirs();
-			draft.save(draftFile(uuid, draft));
+			Files.writeString(file.toPath(), text, StandardCharsets.UTF_8);
+			synced.put(file, new Synced(text, text));
 		} catch (IOException ex) {
 			si.getLogger().log(Level.WARNING, "Could not keep the quest editor draft of " + uuid, ex);
 		}
@@ -141,7 +258,9 @@ public class QuestEditor implements Listener {
 
 	/** Removes a player's kept draft file (after Save or Discard). */
 	private void forgetDraft(UUID uuid, QuestDraft draft) {
-		draftFile(uuid, draft).delete();
+		File file = draftFile(uuid, draft);
+		file.delete();
+		synced.remove(file);
 	}
 
 	public Signolegis getPlugin() {

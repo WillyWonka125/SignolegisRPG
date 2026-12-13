@@ -49,7 +49,8 @@ public class QuestAdminCommand {
 		qr.checkNpcs();
 		qr.checkPlaces();
 		si.getQuestManager().validateAll();
-		return "Loaded " + count + " quest(s) and " + templates + " template(s). Warnings are in the console.";
+		String drafts = si.getQuestEditor().reloadDrafts();
+		return "Loaded " + count + " quest(s) and " + templates + " template(s), " + drafts + " Warnings are in the console.";
 	}
 
 	/** /sg quest ... (args[0] is "quest"). */
