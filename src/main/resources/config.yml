@@ -338,6 +338,15 @@ gear_enchanting:
   uncurse_coins: 300
   uncurse_essence: 5
 
+# Random Signolegis enchants on quest gear whose template has "Random enchants" on (DRAFT).
+gear_random_enchants:
+  start_level: 10      # quests of this level or lower (the first zone is 5) give none
+  full_level: 85       # from here up, each try has the full chance
+  max_enchants: 2      # tries per item; the Enchantress-only enchants are never picked
+  chance: 0.6          # chance of each try at full_level (less below it)
+  level_2_from: 40     # quest level from which II can roll
+  level_3_from: 70     # and III
+
 # Gear found in loot chests becomes Signolegis gear (DRAFT): rarity rolled with this luck (0 = normal odds,
 # 1 = strongly toward rare); level = zone level x a random 60%-100%.
 gear_loot:

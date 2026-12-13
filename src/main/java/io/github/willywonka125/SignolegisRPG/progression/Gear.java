@@ -1,5 +1,6 @@
 package io.github.willywonka125.SignolegisRPG.progression;
 
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -263,6 +264,50 @@ public class Gear {
 		item.setItemMeta(meta);
 		updateLore(item);
 		return true;
+	}
+
+	/** Odds for the random enchants on quest gear (config gear_random_enchants, DRAFT). */
+	public record EnchantOdds(int startLevel, int fullLevel, int max, double chance, int level2From, int level3From) {
+
+		/**
+		 * @return Which enchants an item of this kind gets for a quest of this level, with their levels. Nothing at or
+		 *         below startLevel; each of the max tries succeeds more often the nearer the quest is to fullLevel.
+		 *         The Enchantress-only ones are never picked.
+		 */
+		Map<CustomEnchant, Integer> roll(Kind kind, int questLevel, Random random) {
+			Map<CustomEnchant, Integer> out = new LinkedHashMap<>();
+			if (kind == null || questLevel <= startLevel) {
+				return out;
+			}
+			double strength = Math.min(1, (questLevel - startLevel) / (double) Math.max(1, fullLevel - startLevel));
+			List<CustomEnchant> fitting = new ArrayList<>();
+			for (CustomEnchant e : CustomEnchant.values()) {
+				if (!e.exclusive && e.fits(kind)) {
+					fitting.add(e);
+				}
+			}
+			int top = questLevel >= level3From ? 3 : questLevel >= level2From ? 2 : 1;
+			for (int i = 0; i < max && !fitting.isEmpty(); i++) {
+				if (random.nextDouble() < chance * strength) {
+					CustomEnchant e = fitting.remove(random.nextInt(fitting.size()));
+					// The lower of two rolls, so the top level stays uncommon.
+					out.put(e, Math.min(e.maxLevel, 1 + Math.min(random.nextInt(top), random.nextInt(top))));
+				}
+			}
+			return out;
+		}
+	}
+
+	/** Rolls random Signolegis enchants onto quest gear (see EnchantOdds). */
+	public void addRandomEnchants(ItemStack item, int questLevel, Random random) {
+		if (!isGear(item)) {
+			return;
+		}
+		var c = si.getConfig();
+		EnchantOdds odds = new EnchantOdds(c.getInt("gear_random_enchants.start_level"), c.getInt("gear_random_enchants.full_level"),
+				c.getInt("gear_random_enchants.max_enchants"), c.getDouble("gear_random_enchants.chance"),
+				c.getInt("gear_random_enchants.level_2_from"), c.getInt("gear_random_enchants.level_3_from"));
+		odds.roll(kindOf(item.getType()), questLevel, random).forEach((e, level) -> setCustom(item, e, level));
 	}
 
 	/** @return The item's level of a Signolegis enchant (0 if none). */

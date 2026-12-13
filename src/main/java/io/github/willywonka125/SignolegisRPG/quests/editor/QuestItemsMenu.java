@@ -132,6 +132,7 @@ class QuestItemsMenu extends EditorMenu {
 			}
 			if (d.isTemplate()) {
 				items.set(key + ".gear_match", 0); // follows the quest's level unless changed
+				items.set(key + ".gear_enchants", true);
 			}
 		}
 		if (saved != null) {

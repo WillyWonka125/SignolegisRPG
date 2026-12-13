@@ -241,6 +241,7 @@ class ItemsEditMenu extends EditorMenu {
 			}
 			if (follow) {
 				item.put("gear_match", 0);
+				item.put("gear_enchants", true);
 			}
 		}
 		if (saved != null) {

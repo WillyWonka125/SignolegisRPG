@@ -20,9 +20,10 @@ import io.github.willywonka125.SignolegisRPG.progression.Rarity;
  * gear_match: 2      # instead: the quest's level, plus this (gear_level is then ignored)
  * gear_spread: 3     # up to this many levels either way, rolled for each item
  * rarity: common     # the rarity, or the lowest one
- * rarity_max: rare   # the highest one; each item rolls between the two</pre>
+ * rarity_max: rare   # the highest one; each item rolls between the two
+ * gear_enchants: true  # random Signolegis enchants, more and stronger the higher the quest's level</pre>
  */
-public record GearData(int level, int spread, Rarity rarity, Rarity max) {
+public record GearData(int level, int spread, Rarity rarity, Rarity max, int enchantLevel) {
 
 	private static final Pattern LEVEL_LINE = Pattern.compile("Level (\\d+)(?: / \\d+)? · (\\w+)");
 	private static final Random RANDOM = new Random();
@@ -40,14 +41,16 @@ public record GearData(int level, int spread, Rarity rarity, Rarity max) {
 			Rarity low = rarityOf(map.get("rarity"), Rarity.COMMON);
 			Rarity high = rarityOf(map.get("rarity_max"), low);
 			int spread = map.get("gear_spread") instanceof Number n ? Math.max(0, n.intValue()) : 0;
-			return new GearData(Math.max(1, level), spread, low, high.compareTo(low) < 0 ? low : high);
+			// 0 = no random enchants; else the level they are rolled for.
+			int enchantLevel = Boolean.TRUE.equals(map.get("gear_enchants")) ? questLevel > 0 ? questLevel : Math.max(1, level) : 0;
+			return new GearData(Math.max(1, level), spread, low, high.compareTo(low) < 0 ? low : high, enchantLevel);
 		}
 		if (lore != null) {
 			for (String line : lore) {
 				Matcher m = LEVEL_LINE.matcher(ChatColor.stripColor(line).trim());
 				if (m.matches() && Rarity.parse(m.group(2)) != null) {
 					Rarity r = Rarity.parse(m.group(2));
-					return new GearData(Integer.parseInt(m.group(1)), 0, r, r);
+					return new GearData(Integer.parseInt(m.group(1)), 0, r, r, 0);
 				}
 			}
 		}
@@ -82,7 +85,8 @@ public record GearData(int level, int spread, Rarity rarity, Rarity max) {
 		}
 		Rarity low = rarityOf(map.get("rarity"), Rarity.COMMON);
 		Rarity high = rarityOf(map.get("rarity_max"), low);
-		return "Level: " + level + ", " + low.label + (high.compareTo(low) > 0 ? " to " + high.label : "");
+		return "Level: " + level + ", " + low.label + (high.compareTo(low) > 0 ? " to " + high.label : "")
+				+ (Boolean.TRUE.equals(map.get("gear_enchants")) ? ", random enchants" : "");
 	}
 
 	/** Picks a rarity in the range with the usual odds (roll: 0 to 1). */
@@ -109,6 +113,9 @@ public record GearData(int level, int spread, Rarity rarity, Rarity max) {
 		if (gear != null) {
 			gear.setRarity(item, pickRarity(RANDOM.nextDouble()));
 			gear.setLevel(item, Math.max(1, level - spread + RANDOM.nextInt(2 * spread + 1)));
+			if (enchantLevel > 0) {
+				gear.addRandomEnchants(item, enchantLevel, RANDOM);
+			}
 		}
 	}
 

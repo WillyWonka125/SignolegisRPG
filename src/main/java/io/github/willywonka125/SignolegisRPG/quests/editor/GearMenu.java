@@ -15,7 +15,7 @@ import io.github.willywonka125.SignolegisRPG.quests.GearData;
 /** Level and rarity of one saved gear item in a template (the keys are explained on GearData). */
 class GearMenu extends EditorMenu {
 
-	private static final int MODE = 10, LEVEL = 11, SPREAD = 12, LOW = 14, HIGH = 15, SHOW = 22;
+	private static final int MODE = 10, LEVEL = 11, SPREAD = 12, LOW = 14, HIGH = 15, ENCHANTS = 16, SHOW = 22;
 
 	private final Function<String, Object> get;
 	private final BiConsumer<String, Object> set; // null removes the key
@@ -66,13 +66,17 @@ class GearMenu extends EditorMenu {
 		button(HIGH, Material.GOLD_INGOT, ChatColor.YELLOW + "Highest rarity", high.display(),
 				ChatColor.GRAY + "Same as lowest = always that one.", ChatColor.GRAY + "The material still caps the level.",
 				ChatColor.DARK_GRAY + "Left-click higher, right-click lower");
+		boolean enchants = Boolean.TRUE.equals(get.apply("gear_enchants"));
+		button(ENCHANTS, enchants ? Material.ENCHANTED_BOOK : Material.BOOK, ChatColor.LIGHT_PURPLE + "Random enchants",
+				ChatColor.WHITE + (enchants ? "Yes" : "No"), ChatColor.GRAY + "More and stronger the higher the",
+				ChatColor.GRAY + "quest's level; none in the first zone.", ChatColor.DARK_GRAY + "Click to switch");
 		button(SHOW, Material.PAPER, ChatColor.AQUA + "Result", ChatColor.WHITE + describe());
 		backButton();
 	}
 
 	private String describe() {
 		java.util.Map<String, Object> keys = new java.util.HashMap<>();
-		for (String key : new String[] { "gear_level", "gear_match", "gear_spread", "rarity", "rarity_max" }) {
+		for (String key : new String[] { "gear_level", "gear_match", "gear_spread", "rarity", "rarity_max", "gear_enchants" }) {
 			keys.put(key, get.apply(key));
 		}
 		return GearData.describe(keys);
@@ -94,6 +98,8 @@ class GearMenu extends EditorMenu {
 			if (!matching() && get.apply("gear_level") == null) {
 				set.accept("gear_level", 1);
 			}
+		} else if (slot == ENCHANTS) {
+			set.accept("gear_enchants", Boolean.TRUE.equals(get.apply("gear_enchants")) ? null : true);
 		} else if (slot == LEVEL && matching()) {
 			set.accept("gear_match", number("gear_match", 0) + step);
 		} else if (slot == LEVEL) {
