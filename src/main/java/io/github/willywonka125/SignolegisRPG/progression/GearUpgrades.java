@@ -42,12 +42,23 @@ public class GearUpgrades implements Listener {
 	private final Signolegis si;
 	private final NamespacedKey stoneKey;
 	private final NamespacedKey essenceKey;
+	private final NamespacedKey noDropsKey;
 	private final Random random = new Random();
 
 	public GearUpgrades(Signolegis si) {
 		this.si = si;
 		stoneKey = new NamespacedKey(si, "upgrade_stone");
 		essenceKey = new NamespacedKey(si, "arcane_essence");
+		noDropsKey = new NamespacedKey(si, "no_gear_drops");
+	}
+
+	/** Mobs from spawners, eggs, commands or other plugins are tagged so they don't drop stones or essence. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onSpawn(org.bukkit.event.entity.CreatureSpawnEvent e) {
+		if (List.of("SPAWNER", "TRIAL_SPAWNER", "SPAWNER_EGG", "SPAWN_ITEM_USE", "CUSTOM", "DISPENSE_EGG", "COMMAND", "SLIME_SPLIT")
+				.contains(e.getSpawnReason().name())) {
+			e.getEntity().getPersistentDataContainer().set(noDropsKey, PersistentDataType.BYTE, (byte) 1);
+		}
 	}
 
 	// -- Stones -------------------------------------
@@ -136,8 +147,7 @@ public class GearUpgrades implements Listener {
 			return;
 		}
 		// No drops from spawner, egg or plugin-spawned mobs (farms, quest mobs); weak mobs drop less.
-		String reason = e.getEntity().getEntitySpawnReason().name();
-		if (List.of("SPAWNER", "TRIAL_SPAWNER", "SPAWNER_EGG", "SPAWN_ITEM_USE", "CUSTOM", "DISPENSE_EGG", "COMMAND", "SLIME_SPLIT").contains(reason)) {
+		if (e.getEntity().getPersistentDataContainer().has(noDropsKey, PersistentDataType.BYTE)) {
 			return;
 		}
 		int mobLevel = Math.max(1, si.getMobLevels().levelOf(e.getEntity()));

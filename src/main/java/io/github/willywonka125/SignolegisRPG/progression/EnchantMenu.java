@@ -24,7 +24,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
 import java.io.IOException;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -86,7 +85,7 @@ public class EnchantMenu implements Listener {
 		YamlConfiguration y = YamlConfiguration.loadConfiguration(stashFile);
 		for (String k : y.getKeys(false)) {
 			try {
-				stashed.put(UUID.fromString(k), ItemStack.deserializeBytes(Base64.getDecoder().decode(y.getString(k, ""))));
+				stashed.put(UUID.fromString(k), y.getItemStack(k));
 			} catch (RuntimeException ex) {
 				si.getLogger().warning("Could not read a saved enchant-menu item for " + k + ": " + ex.getMessage());
 			}
@@ -96,7 +95,7 @@ public class EnchantMenu implements Listener {
 	private void saveStash() {
 		loadStash();
 		YamlConfiguration y = new YamlConfiguration();
-		stashed.forEach((id, it) -> y.set(id.toString(), Base64.getEncoder().encodeToString(it.serializeAsBytes())));
+		stashed.forEach((id, it) -> y.set(id.toString(), it));
 		try {
 			if (stashed.isEmpty()) {
 				stashFile.delete();
@@ -162,8 +161,8 @@ public class EnchantMenu implements Listener {
 	/** No enchanted books or merging gear on an anvil (renaming and repairing with materials still work). */
 	@EventHandler
 	public void onAnvil(PrepareAnvilEvent e) {
-		ItemStack first = e.getInventory().getFirstItem();
-		ItemStack second = e.getInventory().getSecondItem();
+		ItemStack first = e.getInventory().getItem(0);
+		ItemStack second = e.getInventory().getItem(1);
 		if (Gear.isGear(first) && second != null && (second.getType() == Material.ENCHANTED_BOOK || Gear.isGear(second))) {
 			e.setResult(null);
 		}
