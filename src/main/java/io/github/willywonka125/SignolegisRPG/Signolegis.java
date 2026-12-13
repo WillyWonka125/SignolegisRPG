@@ -103,6 +103,8 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private QuestWaypoints questWaypoints = null;
 	private Progression progression = null;
 	private Levels levels = null;
+	private io.github.willywonka125.SignolegisRPG.skills.Skills skills = null;
+	private io.github.willywonka125.SignolegisRPG.skills.Abilities skillAbilities = null;
 	private io.github.willywonka125.SignolegisRPG.progression.LevelRewards levelRewards = null;
 	private QuestItems questItems = null;
 	private BossFights bossFights = null;
@@ -204,6 +206,12 @@ public void onEnable() {
 		mobLevels = new io.github.willywonka125.SignolegisRPG.combat.MobLevels(this, progression);
 		combatListener = new io.github.willywonka125.SignolegisRPG.combat.CombatListener(this, playerStats, mobLevels);
 		levelCommand = new LevelCommand(this);
+		skills = new io.github.willywonka125.SignolegisRPG.skills.Skills(this);
+		var gatheringSkills = new io.github.willywonka125.SignolegisRPG.skills.GatheringSkills(this, skills);
+		var combatSkills = new io.github.willywonka125.SignolegisRPG.skills.CombatSkills(this, skills);
+		skillAbilities = new io.github.willywonka125.SignolegisRPG.skills.Abilities(this, skills, gatheringSkills, combatSkills);
+		gatheringSkills.setAbilities(skillAbilities);
+		combatSkills.setAbilities(skillAbilities);
 		q = new Quests(this);
 		gu = new GeneralUtil(this);
 		ch = new ChestHandler(this);
@@ -216,6 +224,9 @@ public void onEnable() {
 		getCommand("quests").setExecutor(q);
 		getCommand("quests").setTabCompleter(q);
 		getCommand("level").setExecutor(new io.github.willywonka125.SignolegisRPG.progression.LevelInfoCommand(this));
+		var skillsCommand = new io.github.willywonka125.SignolegisRPG.skills.SkillsCommand(skills, skillAbilities);
+		getCommand("skills").setExecutor(skillsCommand);
+		getCommand("skills").setTabCompleter(skillsCommand);
 		getCommand("stats").setExecutor(new io.github.willywonka125.SignolegisRPG.combat.StatsCommand(this, playerStats));
 		getCommand("signo").setTabCompleter(this);
 		getLogger().info("SignolegisRPG is starting");
@@ -231,6 +242,10 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(questMarkers, this);
 		getServer().getPluginManager().registerEvents(questWaypoints, this);
 		getServer().getPluginManager().registerEvents(levels, this);
+		getServer().getPluginManager().registerEvents(skills, this);
+		getServer().getPluginManager().registerEvents(gatheringSkills, this);
+		getServer().getPluginManager().registerEvents(combatSkills, this);
+		getServer().getPluginManager().registerEvents(skillAbilities, this);
 		getServer().getPluginManager().registerEvents(levelRewards, this);
 		getServer().getPluginManager().registerEvents(questItems, this);
 		getServer().getPluginManager().registerEvents(mobGuards, this);
@@ -259,6 +274,12 @@ public void onEnable() {
 	   questMarkers.start();
 	   questWaypoints.start();
 	   levels.start();
+	   skills.start();
+	   getServer().getScheduler().runTaskTimer(this, () -> {
+		   skillAbilities.tick();
+		   gatheringSkills.tick();
+		   combatSkills.tick();
+	   }, 20L, 20L);
 	   bossFights.start();
 	   playerStats.start();
 	   mobEffects.start();
@@ -288,6 +309,7 @@ public void onEnable() {
 	   if (killEncounters != null) killEncounters.stop(); // so do KILL encounter mobs
 	   if (mobEffects != null) mobEffects.stop();
 	   if (mobLevels != null) mobLevels.stop();
+	   if (skills != null) skills.stop();
 	   if (qm != null) qm.shutdown();
 	   if (questMarkers != null) questMarkers.removeAll();
 	   if (questEditor != null) questEditor.saveDrafts(); // unsaved editor drafts survive the restart
@@ -664,6 +686,7 @@ public void onEnable() {
    public QuestWaypoints getQuestWaypoints() { return questWaypoints; }
    public Progression getProgression() { return progression; }
    public Levels getLevels() { return levels; }
+   public io.github.willywonka125.SignolegisRPG.skills.Skills getSkills() { return skills; }
    public io.github.willywonka125.SignolegisRPG.progression.LevelRewards getLevelRewards() { return levelRewards; }
    public QuestItems getQuestItems() { return questItems; }
    public BossFights getBossFights() { return bossFights; }

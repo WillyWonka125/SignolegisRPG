@@ -24,6 +24,10 @@ commands:
     description: Your level and progress to the next (others' with signolegis.admin)
     usage: /level [player]
     aliases: [lvl]
+  skills:
+    description: Your skill levels and abilities
+    usage: /skills [skill]
+    aliases: [skill]
   stats:
     description: Your combat stats (others' with signolegis.admin)
     usage: /stats [player]
