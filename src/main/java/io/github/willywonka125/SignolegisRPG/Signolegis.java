@@ -617,7 +617,7 @@ public void onEnable() {
 			   options.addAll(List.of("set", "give", "zone"));
 			   getServer().getOnlinePlayers().forEach(p -> options.add(p.getName()));
 		   }
-		   case "gear" -> options.addAll(List.of("level", "clear"));
+		   case "gear" -> options.addAll(List.of("level", "rarity", "clear"));
 		   default -> { }
 		   }
 	   } else if (args.length == 3) {

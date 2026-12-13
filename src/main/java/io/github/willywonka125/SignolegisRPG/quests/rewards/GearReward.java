@@ -158,6 +158,7 @@ public class GearReward implements Reward {
 		}
 		meta.setDisplayName(name != null ? name : generatedName(m, good));
 		item.setItemMeta(meta);
+		si.getGear().rollRarity(item, good ? strength() : 0);
 		si.getGear().setLevel(item, level);
 		return item;
 	}

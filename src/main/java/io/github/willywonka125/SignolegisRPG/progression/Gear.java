@@ -63,6 +63,7 @@ public class Gear {
 	private final NamespacedKey key;
 	private final NamespacedKey rollKey;
 	private final NamespacedKey warningKey;
+	private final NamespacedKey rarityKey;
 	private final Random random = new Random();
 
 	public Gear(Signolegis instance, Progression progression) {
@@ -71,6 +72,7 @@ public class Gear {
 		key = new NamespacedKey(instance, "gear_level");
 		rollKey = new NamespacedKey(instance, "gear_roll");
 		warningKey = new NamespacedKey(instance, "gear_warning");
+		rarityKey = new NamespacedKey(instance, "gear_rarity");
 	}
 
 	// -- Kinds and caps -----------------------------
@@ -115,6 +117,53 @@ public class Gear {
 		return caps.contains(prefix) ? Math.max(1, caps.getInt(prefix)) : Integer.MAX_VALUE;
 	}
 
+	/** @return The highest level this item can reach: its material's cap x its rarity's cap multiplier. */
+	public int cap(ItemStack item) {
+		int base = cap(item.getType());
+		return base == Integer.MAX_VALUE ? base : Math.max(1, (int) Math.round(base * getRarity(item).capMult));
+	}
+
+	// -- Rarity -------------------------------------
+
+	/** @return The item's rarity; Common for gear without one. */
+	public Rarity getRarity(ItemStack item) {
+		String name = item != null && item.hasItemMeta() ? item.getItemMeta().getPersistentDataContainer().get(rarityKey, PersistentDataType.STRING) : null;
+		Rarity r = Rarity.parse(name);
+		return r == null ? Rarity.COMMON : r;
+	}
+
+	/** @return true if the item has a stored rarity. */
+	public boolean hasRarity(ItemStack item) {
+		return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(rarityKey, PersistentDataType.STRING);
+	}
+
+	/**
+	 * Sets the item's rarity, re-rolls its bonus stats to match, lowers its level if the new cap is lower, and
+	 * rewrites its lore.
+	 * @return false if the item isn't gear.
+	 */
+	public boolean setRarity(ItemStack item, Rarity rarity) {
+		if (!isGear(item) || rarity == null) {
+			return false;
+		}
+		ItemMeta meta = item.getItemMeta();
+		if (meta == null) {
+			return false;
+		}
+		meta.getPersistentDataContainer().set(rarityKey, PersistentDataType.STRING, rarity.name());
+		meta.getPersistentDataContainer().set(rollKey, PersistentDataType.STRING, roll(kindOf(item.getType()), rarity));
+		item.setItemMeta(meta);
+		setLevel(item, getLevel(item));
+		return true;
+	}
+
+	/** Rolls a rarity for an item that has none yet (luck: see {@link Rarity#pick}). */
+	public void rollRarity(ItemStack item, double luck) {
+		if (isGear(item) && !hasRarity(item)) {
+			setRarity(item, Rarity.pick(luck, random.nextDouble()));
+		}
+	}
+
 	// -- Level --------------------------------------
 
 	/** @return The item's gear level: its stored level, 1 for gear without one, 0 for anything else. */
@@ -143,10 +192,10 @@ public class Gear {
 		if (meta == null) {
 			return 0;
 		}
-		int set = Math.max(1, Math.min(level, cap(item.getType())));
+		int set = Math.max(1, Math.min(level, cap(item)));
 		meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, set);
 		if (!meta.getPersistentDataContainer().has(rollKey, PersistentDataType.STRING)) {
-			meta.getPersistentDataContainer().set(rollKey, PersistentDataType.STRING, roll(kindOf(item.getType())));
+			meta.getPersistentDataContainer().set(rollKey, PersistentDataType.STRING, roll(kindOf(item.getType()), getRarity(item)));
 		}
 		item.setItemMeta(meta);
 		updateLore(item);
@@ -158,6 +207,7 @@ public class Gear {
 		if (!isGear(item) || isSetUp(item)) {
 			return false;
 		}
+		rollRarity(item, 0);
 		return setLevel(item, 1) > 0;
 	}
 
@@ -169,6 +219,7 @@ public class Gear {
 		ItemMeta meta = item.getItemMeta();
 		meta.getPersistentDataContainer().remove(key);
 		meta.getPersistentDataContainer().remove(rollKey);
+		meta.getPersistentDataContainer().remove(rarityKey);
 		List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
 		if (meta.getPersistentDataContainer().has(warningKey, PersistentDataType.BYTE)) {
 			lore = withWarning(lore, List.of());
@@ -206,27 +257,25 @@ public class Gear {
 		return b;
 	}
 
-	/** Random parts of an item, rolled once: "quality=1.03;crit_chance=0.04" (quality 0.9-1.15 and one bonus stat). */
-	private String roll(Kind k) {
-		double quality = 0.9 + random.nextDouble() * 0.25;
-		Stat bonus;
-		double amount;
-		if (k.hand) {
-			if (random.nextBoolean()) {
-				bonus = Stat.CRIT_CHANCE;
-				amount = 0.02 + random.nextDouble() * 0.04;
-			} else {
-				bonus = Stat.CRIT_DAMAGE;
-				amount = 0.10 + random.nextDouble() * 0.20;
-			}
-		} else {
-			switch (k == Kind.BOOTS || k == Kind.LEGGINGS ? random.nextInt(3) : random.nextInt(2)) {
-				case 0 -> { bonus = Stat.CRIT_CHANCE; amount = 0.01 + random.nextDouble() * 0.02; }
-				case 1 -> { bonus = Stat.CRIT_DAMAGE; amount = 0.05 + random.nextDouble() * 0.10; }
-				default -> { bonus = Stat.SPEED; amount = 0.02 + random.nextDouble() * 0.04; }
-			}
+	/** Random parts of an item, rolled once: "quality=1.03;crit_chance=0.04;speed=0.03" (quality 0.9-1.15 and the rarity's bonus stats). */
+	private String roll(Kind k, Rarity rarity) {
+		StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, "quality=%.3f", 0.9 + random.nextDouble() * 0.25));
+		List<Stat> pool = new ArrayList<>(List.of(Stat.CRIT_CHANCE, Stat.CRIT_DAMAGE));
+		if (!k.hand) {
+			pool.add(Stat.SPEED);
+			pool.add(Stat.HEALTH);
 		}
-		return String.format(Locale.ROOT, "quality=%.3f;%s=%.3f", quality, bonus.name().toLowerCase(Locale.ROOT), amount);
+		for (int n = 0; n < rarity.bonus && !pool.isEmpty(); n++) {
+			Stat bonus = pool.remove(random.nextInt(pool.size()));
+			double amount = switch (bonus) {
+				case CRIT_CHANCE -> k.hand ? 0.02 + random.nextDouble() * 0.04 : 0.01 + random.nextDouble() * 0.02;
+				case CRIT_DAMAGE -> k.hand ? 0.10 + random.nextDouble() * 0.20 : 0.05 + random.nextDouble() * 0.10;
+				case SPEED -> 0.02 + random.nextDouble() * 0.04;
+				default -> 4 + random.nextDouble() * 6;
+			};
+			sb.append(String.format(Locale.ROOT, ";%s=%.3f", bonus.name().toLowerCase(Locale.ROOT), amount));
+		}
+		return sb.toString();
 	}
 
 	private String rawRoll(ItemStack item) {
@@ -261,7 +310,7 @@ public class Gear {
 			return out;
 		}
 		double growth = 1 + si.getConfig().getDouble("combat.gear_growth", 0.10) * (getLevel(item) - 1);
-		out.add(base(k), growth * quality(item));
+		out.add(base(k), growth * quality(item) * getRarity(item).statMult);
 		out.add(StatBlock.parse(rawRoll(item)), 1);
 		// Enchantments as stats.
 		Map<Enchantment, Integer> ench = item.getEnchantments();
@@ -313,8 +362,8 @@ public class Gear {
 		lore.removeIf(line -> line.startsWith(LORE_PREFIX) || line.startsWith(STAT_PREFIX));
 		List<String> top = new ArrayList<>();
 		int level = getLevel(item);
-		int cap = cap(item.getType());
-		top.add(LORE_PREFIX + level + (cap == Integer.MAX_VALUE ? "" : ChatColor.DARK_GRAY + " / " + cap));
+		int cap = cap(item);
+		top.add(LORE_PREFIX + level + (cap == Integer.MAX_VALUE ? "" : ChatColor.DARK_GRAY + " / " + cap) + ChatColor.DARK_GRAY + " \u00b7 " + getRarity(item).display());
 		for (Map.Entry<Stat, Double> e : stats(item).asMap().entrySet()) {
 			if (e.getValue() != 0) {
 				top.add(STAT_PREFIX + ChatColor.GRAY + "+" + e.getKey().format(e.getValue()) + " " + e.getKey().color() + e.getKey().label());
