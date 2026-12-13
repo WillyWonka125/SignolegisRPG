@@ -45,6 +45,9 @@ public final class Text {
 	 */
 	public static long parseDuration(String text) {
 		String s = text.trim().toLowerCase().replace(" ", "");
+		if (s.length() > 12) {
+			return -1; // far too big (and would overflow)
+		}
 		if (s.matches("[0-9]+")) {
 			return Long.parseLong(s);
 		}

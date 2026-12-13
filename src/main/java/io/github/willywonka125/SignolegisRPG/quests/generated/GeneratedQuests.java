@@ -179,6 +179,11 @@ public class GeneratedQuests implements Listener {
 		});
 	}
 
+	/** @return true if the template is loaded (not left out by creators or a problem). */
+	public boolean hasTemplate(String id) {
+		return templates.containsKey(id);
+	}
+
 	/**
 	 * (Re)loads the templates folder; on first use, fills it with the example templates.
 	 * @return How many templates loaded.
