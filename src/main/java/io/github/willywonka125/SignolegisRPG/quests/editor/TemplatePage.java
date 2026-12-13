@@ -58,7 +58,8 @@ class TemplatePage {
 				ChatColor.GRAY + "Who wrote it. config.yml can turn", ChatColor.GRAY + "a creator's templates off.",
 				ChatColor.DARK_GRAY + "Click to switch human/claude");
 		menu.button(WEIGHT, Material.ANVIL, ChatColor.YELLOW + "Weight", ChatColor.WHITE + String.valueOf(t.getInt("weight", 10)),
-				ChatColor.GRAY + "How often it's picked vs. others.", ChatColor.DARK_GRAY + "Left +1, right -1, shift = 10");
+				ChatColor.GRAY + "How often it's picked vs. others.",
+				ChatColor.GRAY + "Default-pool ones count less for", ChatColor.GRAY + "givers with job templates.", ChatColor.DARK_GRAY + "Left +1, right -1, shift = 10");
 		menu.button(POOLS, Material.CHEST, ChatColor.YELLOW + "Pools (giver jobs)", ChatColor.WHITE + String.join(", ", pools(t)),
 				ChatColor.GRAY + "Which givers offer it.", ChatColor.DARK_GRAY + "Click to pick");
 		menu.button(SHARED, Material.BEACON, ChatColor.YELLOW + "Shared", ChatColor.WHITE + (t.getBoolean("shared") ? "Yes" : "No"),

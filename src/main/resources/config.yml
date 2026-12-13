@@ -45,6 +45,9 @@ quests:
     creators: []
     # Shallow templates (no boss or hidden item) are offered less often, and less again further from 0,0:
     # their weight is x near at 0,0, sliding to x far at far_distance blocks and beyond.
+    # DRAFT. A template a giver only gets through the "default" pool has its weight x this, so their job's
+    # own templates are picked first much more often. 1 = no difference. No effect on givers with no job templates.
+    default_pool_weight: 0.2
     shallow_weight:
       near: 0.6
       far: 0.15

@@ -589,7 +589,7 @@ public class GeneratedQuests implements Listener {
 		for (int pass = 0; pass < 2 && ids.size() < wanted; pass++) {
 			List<QuestTemplate> left = new ArrayList<>(pass == 0 ? pool : pool.stream().filter(t -> t.target() != null).toList());
 			while (ids.size() < wanted && !left.isEmpty()) {
-				QuestTemplate t = pickWeighted(left, giver.location());
+				QuestTemplate t = pickWeighted(left, giver);
 				left.remove(t);
 				List<String> why = new ArrayList<>();
 				Quest quest = generate(t, giver, usedTargets, why);
@@ -607,8 +607,12 @@ public class GeneratedQuests implements Listener {
 	/**
 	 * Weighted pick. Shallow templates (no BOSS or FIND) count less, and less again further from 0,0:
 	 * quests.generated.shallow_weight.near (at 0,0) down to .far (at .far_distance blocks and beyond).
+	 * Templates that aren't in one of the giver's job pools (so only here through "default") are also x
+	 * quests.generated.default_pool_weight; with no job templates to compete with, that changes nothing.
 	 */
-	private QuestTemplate pickWeighted(List<QuestTemplate> list, Location at) {
+	private QuestTemplate pickWeighted(List<QuestTemplate> list, Giver giver) {
+		Location at = giver.location();
+		double fallback = Math.max(0.01, si.getConfig().getDouble("quests.generated.default_pool_weight", 0.2));
 		double distance = at == null ? 0 : Math.hypot(at.getX(), at.getZ());
 		double near = si.getConfig().getDouble("quests.generated.shallow_weight.near", 0.6);
 		double far = si.getConfig().getDouble("quests.generated.shallow_weight.far", 0.15);
@@ -618,7 +622,9 @@ public class GeneratedQuests implements Listener {
 		double total = 0;
 		for (int i = 0; i < list.size(); i++) {
 			QuestTemplate t = list.get(i);
-			weights[i] = t.weight() * (t.deep() ? 1 : Math.max(0.01, shallow));
+			boolean ownJob = giver.pools().stream()
+					.anyMatch(p -> !p.equalsIgnoreCase(QuestTemplate.DEFAULT_POOL) && t.inPool(p));
+			weights[i] = t.weight() * (t.deep() ? 1 : Math.max(0.01, shallow)) * (ownJob ? 1 : fallback);
 			total += weights[i];
 		}
 		double roll = random.nextDouble() * total;
