@@ -20,6 +20,7 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 class StageMenu extends EditorMenu {
 
 	private static final int DESCRIPTION_SLOT = 4;
+	private static final int NEXT_STAGE_SLOT = 0;
 	/** Stage lines (start, in_progress, complete) in slots 6-8. */
 	private static final int FIRST_LINE_SLOT = 6;
 	private static final String[] LINE_EXPLANATIONS = {
@@ -63,6 +64,19 @@ class StageMenu extends EditorMenu {
 		descLore.add(ChatColor.DARK_GRAY + "Shown to players while they're on this stage.");
 		descLore.add(ChatColor.DARK_GRAY + "Click to change");
 		button(DESCRIPTION_SLOT, Material.PAPER, ChatColor.YELLOW + "Stage description", descLore);
+
+		StageFlow flow = new StageFlow(draft().stages);
+		List<String> nextLore = new ArrayList<>();
+		nextLore.add(ChatColor.WHITE + flow.describeAfter(index));
+		if (!flow.jumps(index).isEmpty()) {
+			nextLore.add(ChatColor.GRAY + "Dialogue choices can go elsewhere.");
+		}
+		for (String warning : flow.warnings().getOrDefault(index, List.of())) {
+			nextLore.addAll(wrapped(ChatColor.GOLD + warning));
+		}
+		nextLore.add("");
+		nextLore.add(ChatColor.DARK_GRAY + "Click to change");
+		button(NEXT_STAGE_SLOT, Material.ENDER_PEARL, ChatColor.YELLOW + "When done, go to", nextLore);
 
 		for (int i = 0; i < Stage.DIALOGUE_KEYS.length; i++) {
 			String line = stage.dialogue.get(Stage.DIALOGUE_KEYS[i]);
@@ -125,6 +139,10 @@ class StageMenu extends EditorMenu {
 			new StageMenu(editor, player, index, page + 1).show();
 			return;
 		}
+		if (slot == NEXT_STAGE_SLOT) {
+			pickNext();
+			return;
+		}
 		if (slot == DESCRIPTION_SLOT) {
 			editor.prompt(player, "Type the description for stage " + (index + 1) + ".", text -> {
 				stage.description = text;
@@ -176,6 +194,32 @@ class StageMenu extends EditorMenu {
 			}
 			draw();
 		}
+	}
+
+	private void pickNext() {
+		QuestDraft d = draft();
+		List<String> options = new ArrayList<>(List.of("Next in line (default)", "End the quest"));
+		List<Integer> others = new ArrayList<>();
+		for (int i = 0; i < d.stages.size(); i++) {
+			if (i != index) {
+				options.add("Stage " + (i + 1) + ": " + d.stages.get(i).description);
+				others.add(i);
+			}
+		}
+		new OptionPickerMenu(editor, player, "When done, go to?", options, o -> null, false, List::of, picked -> {
+			QuestDraft.StageDraft stage = stage();
+			int choice = options.indexOf(picked.get(0));
+			if (stage == null || choice < 0) {
+				return;
+			}
+			stage.extra.remove("next");
+			stage.extra.remove("end");
+			if (choice == 1) {
+				stage.extra.put("end", true);
+			} else if (choice > 1) {
+				stage.extra.put("next", ChoiceMenu.stageId(d, others.get(choice - 2)));
+			}
+		}, this::show, 0).show();
 	}
 
 	/** Swaps objective number i with the one before it (the objectives map keeps its order). */

@@ -181,7 +181,7 @@ class ChoiceMenu extends EditorMenu {
 	}
 
 	/** @return The stage's id, giving it one if it has none. */
-	private static String stageId(QuestDraft d, int index) {
+	static String stageId(QuestDraft d, int index) {
 		Object id = d.stages.get(index).extra.get("id");
 		if (id != null) {
 			return String.valueOf(id);

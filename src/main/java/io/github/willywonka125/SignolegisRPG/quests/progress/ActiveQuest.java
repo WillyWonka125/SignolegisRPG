@@ -14,6 +14,8 @@ public class ActiveQuest {
 	private final int giverNpc;
 	private int stage;
 	private long stageStartedAt;
+	/** How many stages the player has been on, this one included (differs from stage + 1 after jumps). */
+	private int step = 1;
 	/** Counted progress by objective id (only for the current stage). */
 	private final Map<String, Integer> progress = new HashMap<>();
 	/** Flags set by dialogue choices (kept for the whole quest). */
@@ -64,6 +66,14 @@ public class ActiveQuest {
 		this.stageStartedAt = stageStartedAt;
 		progress.clear();
 		pendingGoto = null;
+	}
+
+	public int getStep() {
+		return step;
+	}
+
+	public void setStep(int step) {
+		this.step = Math.max(1, step);
 	}
 
 	/** Moves to the next stage and clears the old stage's progress. */

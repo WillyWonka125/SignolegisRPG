@@ -179,7 +179,7 @@ public class QuestHud {
 				lines.addAll(levelLines(player));
 				lines.add(" ");
 			}
-			lines.add(ChatColor.YELLOW + quest.stageLabel(aq.getStage()));
+			lines.add(ChatColor.YELLOW + quest.stageLabel(aq.getStage(), aq.getStep()));
 			lines.addAll(wrap(ChatColor.WHITE + Text.strip(stage.getDescription()), MAX_DESCRIPTION_LINES, ""));
 			lines.add("");
 			for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {

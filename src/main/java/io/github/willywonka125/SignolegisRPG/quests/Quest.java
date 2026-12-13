@@ -89,9 +89,32 @@ public class Quest {
 		hideStageTotal = hide;
 	}
 
-	/** @return What to call the stage at this index to a player. */
-	public String stageLabel(int index) {
+	/**
+	 * @param index The stage's place in the file
+	 * @param step How many stages the player has been on, counting this one
+	 * @return What to call it to a player. In a quest that jumps around, file positions and totals mean nothing,
+	 *         so it's just "Stage <step>".
+	 */
+	public String stageLabel(int index, int step) {
+		if (branches()) {
+			return "Stage " + step;
+		}
 		return "Stage " + (index + 1) + (hideStageTotal ? "" : "/" + stages.size());
+	}
+
+	/** @return true if stages aren't simply done one after another. */
+	private boolean branches() {
+		for (int i = 0; i < stages.size(); i++) {
+			Stage s = stages.get(i);
+			if (s.getNext() != null ? getStageIndex(s.getNext()) != i + 1 : s.isEnd() && i < stages.size() - 1) {
+				return true;
+			}
+			if (s.getConversations().values().stream()
+					.anyMatch(c -> c.getChoices().stream().anyMatch(choice -> choice.gotoStage() != null))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** @return The index of the stage with this id, or -1. */

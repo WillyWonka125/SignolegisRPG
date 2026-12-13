@@ -525,6 +525,7 @@ public class QuestManager {
 				return;
 			}
 			aq.setStage(next, System.currentTimeMillis());
+			aq.setStep(aq.getStep() + 1);
 			getData(player).setDirty(true);
 			store.save(player.getUniqueId()); // milestone: save now, not at the next autosave
 			Chat.send(player, ChatColor.GREEN + "Stage complete!");
@@ -604,7 +605,7 @@ public class QuestManager {
 		if (stage == null) {
 			return;
 		}
-		Chat.send(player, ChatColor.YELLOW + quest.stageLabel(aq.getStage()) + ": "
+		Chat.send(player, ChatColor.YELLOW + quest.stageLabel(aq.getStage(), aq.getStep()) + ": "
 				+ ChatColor.WHITE + Text.color(stage.getDescription()));
 		for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {
 			Chat.send(player, objectiveLine(player, aq, e.getKey(), e.getValue()));

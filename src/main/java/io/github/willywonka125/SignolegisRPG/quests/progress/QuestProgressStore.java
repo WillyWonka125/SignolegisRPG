@@ -73,6 +73,7 @@ public class QuestProgressStore {
 				}
 				ActiveQuest aq = new ActiveQuest(questId, s.getLong("started", System.currentTimeMillis()), s.getInt("giver", -1));
 				aq.setStage(s.getInt("stage", 0), s.getLong("stage_started", aq.getStartedAt()));
+				aq.setStep(s.getInt("step", aq.getStage() + 1));
 				ConfigurationSection progress = s.getConfigurationSection("progress");
 				if (progress != null) {
 					for (String objectiveId : progress.getKeys(false)) {
@@ -141,6 +142,7 @@ public class QuestProgressStore {
 			yml.set(base + ".giver", aq.getGiverNpc());
 			yml.set(base + ".stage", aq.getStage());
 			yml.set(base + ".stage_started", aq.getStageStartedAt());
+			yml.set(base + ".step", aq.getStep());
 			for (Map.Entry<String, Integer> p : aq.getAllProgress().entrySet()) {
 				yml.set(base + ".progress." + p.getKey(), p.getValue());
 			}

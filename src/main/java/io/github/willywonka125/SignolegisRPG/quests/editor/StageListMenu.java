@@ -11,6 +11,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /** A quest's stages, in order, 45 per page. Left-click = edit, shift + left-click = move earlier, shift + right-click = delete. */
@@ -36,6 +37,8 @@ class StageListMenu extends EditorMenu {
 			return;
 		}
 		inv.clear();
+		StageFlow flow = new StageFlow(d.stages);
+		Map<Integer, List<String>> warnings = flow.warnings();
 		for (int slot = 0; slot < PER_PAGE && page * PER_PAGE + slot < d.stages.size(); slot++) {
 			int i = page * PER_PAGE + slot;
 			QuestDraft.StageDraft stage = d.stages.get(i);
@@ -48,12 +51,22 @@ class StageListMenu extends EditorMenu {
 				lore.add(ChatColor.GRAY + "• " + ChatColor.WHITE + e.getValue().getType() + ChatColor.DARK_GRAY + " (" + e.getKey() + ")");
 			}
 			lore.add("");
+			lore.add(ChatColor.AQUA + "\u2192 " + flow.describeAfter(i));
+			for (StageFlow.Jump j : flow.jumps(i)) {
+				String text = j.choice().length() > 24 ? j.choice().substring(0, 22) + "..." : j.choice();
+				lore.add(ChatColor.AQUA + "\u2192 " + (j.to() < 0 ? "Quest fails" : "Stage " + (j.to() + 1))
+						+ ChatColor.DARK_GRAY + " if \"" + text + "\"");
+			}
+			for (String warning : warnings.getOrDefault(i, List.of())) {
+				lore.addAll(wrapped(ChatColor.GOLD + warning));
+			}
+			lore.add("");
 			lore.add(ChatColor.DARK_GRAY + "Left-click to edit");
 			if (i > 0) {
 				lore.add(ChatColor.DARK_GRAY + "Shift + left-click to move earlier");
 			}
 			lore.add(deleteHint(slot));
-			button(slot, Material.BOOK, ChatColor.GOLD + "Stage " + (i + 1), lore);
+			button(slot, warnings.containsKey(i) ? Material.WRITABLE_BOOK : Material.BOOK, ChatColor.GOLD + "Stage " + (i + 1), lore);
 			inv.getItem(slot).setAmount(Math.min(i + 1, 64));
 		}
 		button(ADD_SLOT, Material.LIME_DYE, ChatColor.GREEN + "Add stage");
@@ -104,7 +117,11 @@ class StageListMenu extends EditorMenu {
 		}
 		case SHIFT_RIGHT -> {
 			if (confirmClick(slot)) {
-				d.stages.remove(i);
+				Object id = d.stages.remove(i).extra.get("id");
+				int cleared = id == null ? 0 : StageFlow.forget(d.stages, String.valueOf(id));
+				if (cleared > 0) {
+					Chat.send(player, ChatColor.GOLD + "" + cleared + " jump(s) to that stage were removed; check the flow.");
+				}
 			}
 			draw();
 		}
