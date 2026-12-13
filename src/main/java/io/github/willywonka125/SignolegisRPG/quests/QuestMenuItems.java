@@ -100,21 +100,28 @@ public final class QuestMenuItems {
 		}
 	}
 
-	/** Splits text into lines of at most about maxLength characters, on spaces. */
+	/**
+	 * Splits text into lines of at most about maxLength visible characters, on spaces. Each line starts with the
+	 * color and format codes the one before it ended with.
+	 */
 	public static List<String> wrap(String text, int maxLength) {
 		List<String> lines = new ArrayList<>();
 		StringBuilder line = new StringBuilder();
+		int width = 0; // visible characters on the line
 		for (String word : text.split(" ")) {
-			if (line.length() > 0 && line.length() + 1 + word.length() > maxLength) {
+			int length = ChatColor.stripColor(word).length();
+			if (width > 0 && width + 1 + length > maxLength) {
 				lines.add(line.toString());
-				line.setLength(0);
-			}
-			if (line.length() > 0) {
+				line = new StringBuilder(ChatColor.getLastColors(line.toString()));
+				width = 0;
+			} else if (line.length() > 0 && width > 0) {
 				line.append(' ');
+				width++;
 			}
 			line.append(word);
+			width += length;
 		}
-		if (line.length() > 0) {
+		if (width > 0) {
 			lines.add(line.toString());
 		}
 		return lines;
