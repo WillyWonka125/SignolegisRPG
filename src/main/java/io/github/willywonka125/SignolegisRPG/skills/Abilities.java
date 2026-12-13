@@ -134,15 +134,29 @@ public class Abilities implements Listener {
 		if (clicked != null && clicked.getType().isInteractable() && !p.isSneaking()) {
 			return; // opening a chest, a door...
 		}
+		boolean sneak = p.isSneaking();
+		Material target = clicked == null ? Material.AIR : clicked.getType();
+		boolean onLog = Tag.LOGS.isTagged(target);
 		Skill skill = null;
 		if (Tools.isPickaxe(m)) {
 			skill = Skill.MINING;
 		} else if (Tools.isShovel(m)) {
-			skill = Skill.EXCAVATION;
+			// Right-clicking grass or dirt makes a path: only sneak + click uses the ability there.
+			if (sneak || !isGround(target)) {
+				skill = Skill.EXCAVATION;
+			}
 		} else if (Tools.isHoe(m)) {
-			skill = Skill.HERBALISM;
+			// Right-clicking grass or dirt tills it.
+			if (sneak || !isGround(target)) {
+				skill = Skill.HERBALISM;
+			}
 		} else if (Tools.isAxe(m)) {
-			skill = clicked != null && Tag.LOGS.isTagged(clicked.getType()) ? Skill.WOODCUTTING : Skill.AXES;
+			// Right-clicking a log strips it: Timber! needs sneaking, Berserker Rage isn't used on logs.
+			if (sneak) {
+				skill = Skill.WOODCUTTING;
+			} else if (!onLog) {
+				skill = Skill.AXES;
+			}
 		} else if (Tools.isRod(m)) {
 			skill = Skill.FISHING;
 		} else if (Tools.isSword(m)) {
@@ -151,8 +165,17 @@ public class Abilities implements Listener {
 			skill = Skill.UNARMED;
 		}
 		if (skill != null) {
-			use(p, skill);
+			boolean used = use(p, skill);
+			if (used && skill == Skill.WOODCUTTING && onLog) {
+				e.setUseItemInHand(org.bukkit.event.Event.Result.DENY); // don't strip the log as well
+			}
 		}
+	}
+
+	/** @return true for blocks a shovel makes paths of or a hoe tills. */
+	private static boolean isGround(Material m) {
+		return m == Material.GRASS_BLOCK || m == Material.DIRT || m == Material.COARSE_DIRT || m == Material.ROOTED_DIRT
+				|| m == Material.PODZOL || m == Material.MYCELIUM || m == Material.DIRT_PATH;
 	}
 
 	/** @return false for skills with no active ability (Acrobatics). */
@@ -161,24 +184,24 @@ public class Abilities implements Listener {
 	}
 
 	/** Uses the skill's ability if it is unlocked, not running and not cooling down. */
-	public void use(Player p, Skill skill) {
+	public boolean use(Player p, Skill skill) {
 		if (!hasAbility(skill) || !skills.activeUnlocked(p, skill)) {
-			return; // quiet: players use these tools all the time
+			return false; // quiet: players use these tools all the time
 		}
 		long now = System.currentTimeMillis();
 		if (isActive(p, skill)) {
-			return;
+			return false;
 		}
 		Long ready = readyAt.computeIfAbsent(p.getUniqueId(), k -> new EnumMap<>(Skill.class)).get(skill);
 		if (ready != null && ready > now) {
 			Skills.actionBar(p, ChatColor.GRAY + skill.abilityName() + " is cooling down: " + ((ready - now) / 1000 + 1) + "s");
-			return;
+			return false;
 		}
 		boolean instant = isInstant(skill);
 		if (instant) {
 			boolean done = skill == Skill.HERBALISM ? gathering.harvestSweep(p) : combat.shockwave(p);
 			if (!done) {
-				return; // nothing to do (no crops nearby, no mobs): no cooldown
+				return false; // nothing to do (no crops nearby, no mobs): no cooldown
 			}
 		} else {
 			long until = now + Math.round(durationSeconds(p, skill) * 1000);
@@ -189,6 +212,7 @@ public class Abilities implements Listener {
 		p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 0.6f, 1.4f);
 		burst(p, skill);
 		Skills.actionBar(p, skill.color() + "" + ChatColor.BOLD + skill.abilityName() + "!");
+		return true;
 	}
 
 	private static boolean isInstant(Skill skill) {
@@ -210,6 +234,7 @@ public class Abilities implements Listener {
 
 	private BukkitRunnable effects;
 	private int fxTick = 0;
+	private boolean flashWorks = true;
 
 	private static Particle particleFor(Skill s) {
 		return switch (s) {
@@ -304,7 +329,13 @@ public class Abilities implements Listener {
 							1, 0, 0.05, 0, 0.02);
 				}
 				if (step == 1) {
-					center.getWorld().spawnParticle(Particle.FLASH, center.clone().add(0, 1, 0), 1);
+					if (flashWorks) {
+						try {
+							center.getWorld().spawnParticle(Particle.FLASH, center.clone().add(0, 1, 0), 1);
+						} catch (RuntimeException ex) {
+							flashWorks = false; // this version wants extra data for the flash: skip it from now on
+						}
+					}
 				}
 				if (step >= 8 || !p.isOnline()) {
 					cancel();

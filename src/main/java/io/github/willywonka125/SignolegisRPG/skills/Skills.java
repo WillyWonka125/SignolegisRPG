@@ -33,6 +33,7 @@ public class Skills implements Listener {
 	public static class PlayerSkills {
 		final int[] level = new int[Skill.values().length];
 		final long[] xp = new long[Skill.values().length];
+		boolean dirty;
 
 		PlayerSkills() {
 			java.util.Arrays.fill(level, 1);
@@ -44,6 +45,7 @@ public class Skills implements Listener {
 	private final Map<UUID, PlayerSkills> players = new HashMap<>();
 	private final File file;
 	private YamlConfiguration yaml;
+	private boolean fileDirty = false;
 
 	public Skills(Signolegis instance) {
 		si = instance;
@@ -52,7 +54,7 @@ public class Skills implements Listener {
 
 	public void start() {
 		yaml = YamlConfiguration.loadConfiguration(file);
-		Bukkit.getScheduler().runTaskTimer(si, this::saveAll, 6000L, 6000L);
+		Bukkit.getScheduler().runTaskTimer(si, this::saveAll, 1200L, 1200L);
 	}
 
 	public void stop() {
@@ -108,6 +110,7 @@ public class Skills implements Listener {
 		PlayerSkills d = data(p.getUniqueId());
 		d.level[skill.ordinal()] = Math.max(1, Math.min(maxLevel(), level));
 		d.xp[skill.ordinal()] = 0;
+		d.dirty = true;
 	}
 
 	/** Gives skill XP (applies the xp_multiplier setting) and handles level-ups. */
@@ -122,6 +125,7 @@ public class Skills implements Listener {
 			return;
 		}
 		int old = d.level[i];
+		d.dirty = true;
 		d.xp[i] += xp;
 		while (d.level[i] < maxLevel() && d.xp[i] >= xpToNext(d.level[i])) {
 			d.xp[i] -= xpToNext(d.level[i]);
@@ -207,8 +211,14 @@ public class Skills implements Listener {
 			return;
 		}
 		for (Map.Entry<UUID, PlayerSkills> e : players.entrySet()) {
-			write(e.getKey(), e.getValue());
+			if (e.getValue().dirty) {
+				write(e.getKey(), e.getValue());
+			}
 		}
+		if (!fileDirty) {
+			return;
+		}
+		fileDirty = false;
 		try {
 			si.getDataFolder().mkdirs();
 			yaml.save(file);
@@ -218,6 +228,8 @@ public class Skills implements Listener {
 	}
 
 	private void write(UUID id, PlayerSkills d) {
+		d.dirty = false;
+		fileDirty = true;
 		for (Skill s : Skill.values()) {
 			yaml.set("players." + id + "." + s.key() + ".level", d.level[s.ordinal()]);
 			yaml.set("players." + id + "." + s.key() + ".xp", d.xp[s.ordinal()]);
@@ -228,7 +240,7 @@ public class Skills implements Listener {
 	public void onQuit(PlayerQuitEvent e) {
 		UUID id = e.getPlayer().getUniqueId();
 		PlayerSkills d = players.remove(id);
-		if (d != null && yaml != null) {
+		if (d != null && yaml != null && d.dirty) {
 			write(id, d);
 		}
 	}

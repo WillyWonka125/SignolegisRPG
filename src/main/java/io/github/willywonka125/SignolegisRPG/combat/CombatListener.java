@@ -92,8 +92,9 @@ public class CombatListener implements Listener {
 
 	@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
 	public void onHit(EntityDamageByEntityEvent e) {
-		if (!enabled() || !(e.getEntity() instanceof LivingEntity victim) || victim.hasMetadata("NPC")) {
-			return;
+		if (!enabled() || io.github.willywonka125.SignolegisRPG.skills.CombatSkills.crediting
+				|| !(e.getEntity() instanceof LivingEntity victim) || victim.hasMetadata("NPC")) {
+			return; // (ability damage is already worked out)
 		}
 		Entity damager = e.getDamager();
 		if (victim instanceof Player dodger && random.nextDouble() < stats.total(dodger, false).get(Stat.DODGE)) {
@@ -230,7 +231,7 @@ public class CombatListener implements Listener {
 		if (killer == null || dead.getPersistentDataContainer().has(bossKey, PersistentDataType.STRING)) {
 			return; // bosses split their XP themselves
 		}
-		long xp = si.getProgression().mobXp(level, mobs.strengthOf(dead));
+		long xp = Math.max(1, Math.round(si.getProgression().mobXp(level, mobs.strengthOf(dead)) * mobs.xpFactor(dead)));
 		long given = si.getLevels().giveXp(killer, xp);
 		String hit = lastPopup.remove(killer.getUniqueId());
 		actionBar(killer, (hit != null ? hit + ChatColor.DARK_GRAY + "  ☠  " : "") + ChatColor.AQUA + "+" + Levels.format(given) + " XP");

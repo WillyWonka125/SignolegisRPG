@@ -42,6 +42,15 @@ public final class ChunkPopulation {
      */
     public static boolean run(ChunkCtx ctx, SettlementPlanner planner, DungeonPlanner dungeons,
                               CountrysidePlanner countryside, HeightStore store, SurveyRequests surveys) {
+        try {
+            return runSteps(ctx, planner, dungeons, countryside, store, surveys);
+        } finally {
+            ctx.flushSpawns(); // after every step, so nothing is built over a spawned villager
+        }
+    }
+
+    private static boolean runSteps(ChunkCtx ctx, SettlementPlanner planner, DungeonPlanner dungeons,
+                              CountrysidePlanner countryside, HeightStore store, SurveyRequests surveys) {
         GenConfig cfg = ctx.cfg;
         int cx = ctx.cx, cz = ctx.cz;
         Settlement s = planner.settlementInRegion(Math.floorDiv(cx, cfg.regionSize), Math.floorDiv(cz, cfg.regionSize));
