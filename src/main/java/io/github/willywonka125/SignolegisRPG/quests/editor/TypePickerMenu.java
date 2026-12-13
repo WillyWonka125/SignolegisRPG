@@ -62,6 +62,15 @@ class TypePickerMenu extends EditorMenu {
 				Map<String, Object> values = new LinkedHashMap<>();
 				values.put("type", info.type());
 				values.putAll(info.defaults());
+				QuestDraft draft = editor.getDraft(player);
+				if (draft != null && draft.isTemplate()) {
+					// Templates start with the automatic choices.
+					if (info.type().equals("XP")) {
+						values.put("size", "auto");
+					} else if (info.type().equals("LEVEL")) {
+						values.put("level", "{zone.level}");
+					}
+				}
 				onCreate.accept(new QuestDraft.Entry(values));
 				return;
 			}

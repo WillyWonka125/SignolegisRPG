@@ -107,6 +107,15 @@ class EntryEditMenu extends EditorMenu {
 			return;
 		}
 		String key = field.key();
+		if (isTemplate() && click == ClickType.RIGHT && List.of(FieldKind.INT, FieldKind.DOUBLE, FieldKind.DURATION).contains(field.kind())
+				&& !autoOptions(field).isEmpty()) {
+			// Templates: right-click cycles the automatic values ({zone.level}, {reward.money}...).
+			List<String> options = autoOptions(field);
+			int at = options.indexOf(String.valueOf(entry.values.get(key)));
+			entry.values.put(key, options.get((at + 1) % options.size()));
+			draw();
+			return;
+		}
 		switch (field.kind()) {
 		case TEXT -> editor.prompt(player, "Type the " + field.label().toLowerCase() + ".", text -> {
 			entry.values.put(key, text);
@@ -188,6 +197,19 @@ class EntryEditMenu extends EditorMenu {
 		}, reopen());
 		case ITEMS -> new ItemsEditMenu(editor, player, entry, key, this::show).show();
 		case LOCATION -> {
+			if (isTemplate()) {
+				// Templates: the hiding spot or boss spot of the target place, filled in when the quest is made.
+				boolean hide = "{place.hide_x}".equals(entry.values.get("x"));
+				String spot = hide ? "boss" : "hide";
+				entry.values.put("world", "{place.world}");
+				entry.values.put("x", "{place." + spot + "_x}");
+				entry.values.put("y", "{place." + spot + "_y}");
+				entry.values.put("z", "{place." + spot + "_z}");
+				Chat.send(player, ChatColor.GREEN + "Set to the target place's " + (hide ? "boss spot" : "hiding spot")
+						+ ". Click again for the other. Needs a target place in Template settings.");
+				draw();
+				return;
+			}
 			Location loc = player.getLocation();
 			entry.values.put("world", loc.getWorld().getName());
 			entry.values.put("x", loc.getBlockX());
@@ -210,13 +232,54 @@ class EntryEditMenu extends EditorMenu {
 			}
 			draw();
 		}
-		case PLACE -> pickPlace();
+		case PLACE -> {
+			if (isTemplate()) {
+				clearPlace();
+				entry.values.put("place", "{place.kind}");
+				entry.values.put("id", "{place.id}");
+				Chat.send(player, ChatColor.GREEN + "Set to the target place. Needs a target place in Template settings.");
+				draw();
+			} else {
+				pickPlace();
+			}
+		}
 		case QUEST -> {
 			Object current = entry.values.get(key);
 			new QuestPickerMenu(editor, player, id -> entry.values.put(key, id), this::show,
 					current == null ? null : String.valueOf(current), 0).show();
 		}
 		}
+	}
+
+	/** Template mode: values a number field can take that are filled in when the quest is made. */
+	private List<String> autoOptions(Field field) {
+		String type = entry.getType();
+		if (field.key().equals("level") && (type.equals("LEVEL"))) {
+			return List.of("{zone.level}");
+		}
+		if (field.key().equals("amount") && (type.equals("MONEY") || type.equals("XP"))) {
+			QuestDraft d = draft();
+			if (d == null) {
+				return List.of();
+			}
+			var amounts = d.raw().getConfigurationSection("template.reward_amounts");
+			if (amounts == null || amounts.getKeys(false).isEmpty()) {
+				String name = type.equals("MONEY") ? "money" : "xp";
+				d.raw().set("template.reward_amounts." + name, type.equals("MONEY") ? 25 : 30);
+				amounts = d.raw().getConfigurationSection("template.reward_amounts");
+			}
+			List<String> options = new java.util.ArrayList<>();
+			for (String name : amounts.getKeys(false)) {
+				options.add("{reward." + name + "}");
+			}
+			return options;
+		}
+		return List.of();
+	}
+
+	private boolean isTemplate() {
+		QuestDraft d = editor.getDraft(player);
+		return d != null && d.isTemplate();
 	}
 
 	/** Keys a PLACE field sets. "place" stays: it's the kind, chosen on its own too. */
@@ -266,11 +329,16 @@ class EntryEditMenu extends EditorMenu {
 			case NPC -> draft() != null && draft().isTemplate() ? "Click to switch: quest giver, another NPC (random). Right-click: its settings" : "Click, then right-click the NPC";
 			case ITEMS -> "Click to edit the items";
 			case QUEST -> "Click to pick the quest";
-			case LOCATION -> "Click to use where you stand";
+			case LOCATION -> isTemplate() ? "Click: target place's hiding / boss spot" : "Click to use where you stand";
 			case CHOICE -> "Left-click: next, right-click: previous";
-			case PLACE -> "Click to use the place you stand in";
-			default -> "Click to change";
+			case PLACE -> isTemplate() ? "Click to use the target place" : "Click to use the place you stand in";
+			default -> isTemplate() && hasAuto(field) ? "Click to type. Right-click: automatic value" : "Click to change";
 		};
+	}
+
+	private boolean hasAuto(Field field) {
+		String type = entry.getType();
+		return (field.key().equals("level") && type.equals("LEVEL")) || (field.key().equals("amount") && (type.equals("MONEY") || type.equals("XP")));
 	}
 
 	private static Material icon(FieldKind kind) {

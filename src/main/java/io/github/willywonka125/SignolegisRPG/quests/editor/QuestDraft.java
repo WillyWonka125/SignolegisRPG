@@ -60,6 +60,8 @@ public class QuestDraft {
 	public long cooldown;
 	/** The quest's level: XP rewards scale with it. */
 	public int level;
+	/** Templates only: no level is written, so generated quests get the level of the zone they are in. */
+	public boolean levelAuto;
 	public boolean hidden;
 	public boolean announce;
 	public boolean announceRepeat;
@@ -78,6 +80,7 @@ public class QuestDraft {
 		maxCompletions = file.getInt("max_completions", 1);
 		cooldown = file.getLong("cooldown", 0L);
 		level = Math.max(1, file.getInt("level", 1));
+		levelAuto = template && !file.contains("level");
 		hidden = file.getBoolean("hidden", false);
 		announce = file.getBoolean("announce", true);
 		announceRepeat = file.getBoolean("announce_repeat", false);
@@ -213,7 +216,7 @@ public class QuestDraft {
 		file.set("description", description);
 		file.set("max_completions", maxCompletions);
 		file.set("cooldown", cooldown);
-		file.set("level", level);
+		file.set("level", template && levelAuto ? null : level);
 		file.set("hidden", hidden ? true : null);
 		file.set("announce", announce ? null : false); // only written when it isn't the default
 		file.set("announce_repeat", announceRepeat ? true : null);
