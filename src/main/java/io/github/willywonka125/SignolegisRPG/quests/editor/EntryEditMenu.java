@@ -639,7 +639,7 @@ class EntryEditMenu extends EditorMenu {
 				Object amount = m.get("amount");
 				String mode = m.get("exact_name") != null || m.get("exact_lore") != null || m.get("exact_gear_level") != null ? "any " : "";
 				parts.add((amount == null ? 1 : AmountMenu.isScaling(amount) ? "Scaling " : amount) + "x " + mode
-						+ Text.pretty(String.valueOf(m.get("material"))) + (m.get("name") != null || m.get("lore") != null || m.get("gear_level") != null ? " (exact)" : ""));
+						+ (m.get("quest_item") != null ? "quest item " + m.get("quest_item") : Text.pretty(String.valueOf(m.get("material")))) + (m.get("name") != null || m.get("lore") != null || m.get("gear_level") != null ? " (exact)" : ""));
 			}
 		}
 		if (parts.size() <= EditorMenu.LISTED) {

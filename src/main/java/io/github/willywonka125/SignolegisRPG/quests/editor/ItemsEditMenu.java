@@ -61,7 +61,9 @@ class ItemsEditMenu extends EditorMenu {
 		List<Map<String, Object>> items = items();
 		for (int i = 0; i < items.size() && i < MAX_ITEMS; i++) {
 			Map<String, Object> item = items.get(i);
-			Material material = io.github.willywonka125.SignolegisRPG.quests.ItemSpec.previewMaterial(String.valueOf(item.get("material")));
+			String questKey = item.get("quest_item") == null ? null : String.valueOf(item.get("quest_item"));
+			Material material = io.github.willywonka125.SignolegisRPG.quests.ItemSpec.previewMaterial(
+					questKey == null ? String.valueOf(item.get("material")) : String.valueOf(questItem(questKey, "material")));
 			int amount = amount(item);
 			List<String> lore = new ArrayList<>();
 			boolean scaling = AmountMenu.isScaling(item.get("amount"));
@@ -72,7 +74,9 @@ class ItemsEditMenu extends EditorMenu {
 			if (item.get("lore") instanceof List<?> l && !l.isEmpty()) {
 				lore.add(ChatColor.GRAY + "Must have its lore (" + l.size() + " line(s))");
 			}
-			if (isObjective()) {
+			if (questKey != null) {
+				lore.add(ChatColor.GOLD + "Quest item" + ChatColor.DARK_GRAY + " (" + questKey + ")");
+			} else if (isObjective()) {
 				String type = io.github.willywonka125.SignolegisRPG.quests.ItemSpec.labelFor(String.valueOf(item.get("material")));
 				if (isExact(item)) {
 					lore.add(ChatColor.AQUA + "Accepts: that exact item");
@@ -92,7 +96,8 @@ class ItemsEditMenu extends EditorMenu {
 				}
 			}
 			if (material == null || !material.isItem()) {
-				lore.add(ChatColor.RED + "Unknown material: " + item.get("material"));
+				lore.add(ChatColor.RED + (questKey != null ? "This quest has no quest item '" + questKey + "' any more."
+						: "Unknown material: " + item.get("material")));
 			}
 			lore.add("");
 			if (scaling) {
@@ -105,7 +110,10 @@ class ItemsEditMenu extends EditorMenu {
 				}
 			}
 			lore.add(deleteHint(i));
-			String name = ChatColor.YELLOW + io.github.willywonka125.SignolegisRPG.quests.ItemSpec.labelFor(String.valueOf(item.get("material")));
+			Object questName = questKey == null ? null : questItem(questKey, "name");
+			String name = ChatColor.YELLOW + (questKey == null
+					? io.github.willywonka125.SignolegisRPG.quests.ItemSpec.labelFor(String.valueOf(item.get("material")))
+					: Text.color(String.valueOf(questName == null ? questKey : questName)));
 			ItemStack stack = QuestMenuItems.item(material == null || !material.isItem() ? Material.BARRIER : material, name, lore);
 			stack.setAmount(Math.max(1, Math.min(amount, stack.getMaxStackSize())));
 			inv.setItem(i, stack);
@@ -117,6 +125,11 @@ class ItemsEditMenu extends EditorMenu {
 		button(GROUP_SLOT, Material.OAK_LOG, ChatColor.AQUA + "Add item group",
 				ChatColor.GRAY + "Any of a kind, like any log,",
 				ChatColor.GRAY + "any planks or any wool.");
+		if (isObjective()) {
+			button(QUEST_ITEM_SLOT, Material.NAME_TAG, ChatColor.GOLD + "Add quest item",
+					ChatColor.GRAY + "One of this quest's own items, such",
+					ChatColor.GRAY + "as a Find spot's or a boss's drop.");
+		}
 		if (draft().isTemplate()) {
 			drawPool(items.size());
 			if (isObjective()) {
@@ -172,13 +185,17 @@ class ItemsEditMenu extends EditorMenu {
 			}, this::show).show();
 			return;
 		}
+		if (slot == QUEST_ITEM_SLOT && isObjective()) {
+			new QuestItemPickMenu(editor, player, this::addQuestItem, this::show).show();
+			return;
+		}
 		List<Map<String, Object>> items = items();
 		if (slot >= items.size() || slot >= MAX_ITEMS) {
 			return;
 		}
 		Map<String, Object> item = items.get(slot);
 		if (click == ClickType.SWAP_OFFHAND) {
-			if (isObjective()) {
+			if (isObjective() && item.get("quest_item") == null) {
 				toggleExact(item);
 			}
 			player.updateInventory(); // F can leave a ghost item in the off hand
@@ -199,7 +216,8 @@ class ItemsEditMenu extends EditorMenu {
 			return;
 		}
 		if (draft().isTemplate() && (click == ClickType.DROP || AmountMenu.isScaling(item.get("amount")) && click != ClickType.SHIFT_RIGHT)) {
-			String material = String.valueOf(item.get("material")).toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "");
+			Object what = item.get("quest_item") != null ? item.get("quest_item") : item.get("material");
+			String material = String.valueOf(what).toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "");
 			new AmountMenu(editor, player, "Item amount", () -> item.get("amount"), v -> item.put("amount", v), material, 1, this::show).show();
 			return;
 		}
@@ -275,6 +293,27 @@ class ItemsEditMenu extends EditorMenu {
 		draw();
 	}
 
+	private Object questItem(String key, String field) {
+		return draft().raw().get("quest_items." + key + "." + field);
+	}
+
+	private void addQuestItem(String key) {
+		for (Map<String, Object> existing : items()) {
+			if (key.equals(existing.get("quest_item"))) {
+				if (!AmountMenu.isScaling(existing.get("amount"))) {
+					existing.put("amount", amount(existing) + 1);
+				}
+				return;
+			}
+		}
+		if (items().size() < MAX_ITEMS) {
+			Map<String, Object> item = new LinkedHashMap<>();
+			item.put("quest_item", key);
+			item.put("amount", 1);
+			items().add(item);
+		}
+	}
+
 	private static boolean isGearItem(Map<String, Object> item) {
 		return item.get("gear_level") != null || item.get("gear_match") != null;
 	}
@@ -310,7 +349,7 @@ class ItemsEditMenu extends EditorMenu {
 		}
 	}
 
-	private static final int GROUP_SLOT = 47, POOL_SLOT = 51, RANDOM_SLOT = 53;
+	private static final int GROUP_SLOT = 47, QUEST_ITEM_SLOT = 48, POOL_SLOT = 51, RANDOM_SLOT = 53;
 
 	private boolean isObjective() {
 		return draft().rewards.stream().noneMatch(r -> r == entry);
