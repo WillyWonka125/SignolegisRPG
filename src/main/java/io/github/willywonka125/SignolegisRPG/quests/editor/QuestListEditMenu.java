@@ -38,13 +38,19 @@ class QuestListEditMenu extends EditorMenu {
 		for (Quest quest : qr.getQuests()) {
 			ids.add(quest.getId());
 		}
-		QuestDraft draft = editor.getDraft(player);
+		List<String> unsaved = editor.newDraftIds(player, false);
+		unsaved.stream().filter(id -> !ids.contains(id)).forEach(ids::add);
 		for (int i = 0; i < PER_PAGE && page * PER_PAGE + i < ids.size(); i++) {
-			Quest quest = qr.getQuest(ids.get(page * PER_PAGE + i));
+			String id = ids.get(page * PER_PAGE + i);
+			if (unsaved.contains(id)) {
+				button(i, Material.PAPER, ChatColor.GOLD + "Unsaved new quest: " + id, ChatColor.GRAY + "Click to keep editing it.");
+				continue;
+			}
+			Quest quest = qr.getQuest(id);
 			List<String> lore = new ArrayList<>();
 			lore.add(ChatColor.DARK_GRAY + "id: " + quest.getId());
 			lore.add(ChatColor.GRAY + "" + quest.getStages().size() + " stage(s)");
-			if (draft != null && !draft.isTemplate() && draft.getId().equals(quest.getId())) {
+			if (editor.hasDraft(player, quest.getId(), false)) {
 				lore.add(ChatColor.GOLD + "You have unsaved changes");
 			}
 			lore.add("");
@@ -61,10 +67,6 @@ class QuestListEditMenu extends EditorMenu {
 		}
 		button(ADD_SLOT, Material.LIME_DYE, ChatColor.GREEN + "New quest", ChatColor.GRAY + "You'll be asked for its id.");
 		button(53, Material.COMMAND_BLOCK, ChatColor.AQUA + "Quest templates", ChatColor.GRAY + "Edit the templates generated quests are made from.");
-		if (draft != null && draft.isNew() && !draft.isTemplate()) {
-			button(BACK_SLOT, Material.WRITABLE_BOOK, ChatColor.GOLD + "Unsaved new quest: " + draft.getId(),
-					ChatColor.GRAY + "Click to keep editing it.");
-		}
 	}
 
 	@Override
@@ -85,15 +87,13 @@ class QuestListEditMenu extends EditorMenu {
 			new TemplateListMenu(editor, player, 0).show();
 			return;
 		}
-		if (slot == BACK_SLOT && editor.getDraft(player) != null && editor.getDraft(player).isNew() && !editor.getDraft(player).isTemplate()) {
-			new QuestEditMenu(editor, player).show();
-			return;
-		}
 		if (slot >= PER_PAGE || page * PER_PAGE + slot >= ids.size()) {
 			return;
 		}
 		String id = ids.get(page * PER_PAGE + slot);
-		if (click == ClickType.LEFT) {
+		if (editor.newDraftIds(player, false).contains(id)) {
+			editor.create(player, id); // goes back to the draft
+		} else if (click == ClickType.LEFT) {
 			editor.edit(player, id);
 		} else if (click == ClickType.RIGHT) {
 			askId("Type the id for the copy of '" + id + "'.", newId -> editor.copy(player, id, newId));

@@ -42,6 +42,17 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 				&& m.get("objectives") instanceof Map<?, ?> objs && objs.values().stream().anyMatch(o -> o instanceof Map<?, ?> om
 						&& ("BOSS".equalsIgnoreCase(String.valueOf(om.get("type"))) || "FIND".equalsIgnoreCase(String.valueOf(om.get("type"))))));
 	}
+	/** @return The kinds template.buildings may ask for, "home" first. */
+	public static List<String> buildingKinds() {
+		return BuildingSpec.KINDS.stream().sorted(java.util.Comparator.comparing((String k) -> !k.equals(BuildingSpec.HOME))
+				.thenComparing(k -> k)).toList();
+	}
+
+	/** @return true if a named building can be called this (it becomes the {name.desc} placeholders). */
+	public static boolean isBuildingName(String name) {
+		return name.matches("[a-z]+") && !BuildingSpec.RESERVED.contains(name) && !name.equals("other");
+	}
+
 	/** Allowed values of template.creator. */
 	public static final List<String> CREATORS = List.of("human", "claude");
 

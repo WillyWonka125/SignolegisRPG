@@ -35,7 +35,7 @@ class TemplatePoolsMenu extends EditorMenu {
 	private final List<String> all = new ArrayList<>();
 
 	TemplatePoolsMenu(QuestEditor editor, Player player, int page) {
-		this(editor, player, page, "template.pools", () -> new TemplateSettingsMenu(editor, player).show(), false);
+		this(editor, player, page, "template.pools", () -> new QuestEditMenu(editor, player).show(), false);
 	}
 
 	TemplatePoolsMenu(QuestEditor editor, Player player, int page, String path, Runnable back, boolean mayBeEmpty) {

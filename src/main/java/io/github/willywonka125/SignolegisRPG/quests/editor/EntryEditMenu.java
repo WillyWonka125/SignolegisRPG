@@ -62,7 +62,11 @@ class EntryEditMenu extends EditorMenu {
 		int slot = FIRST_FIELD_SLOT;
 		for (Field field : info.fields()) {
 			List<String> lore = new ArrayList<>();
-			lore.add((isSet(entry, field) ? ChatColor.WHITE : field.required() ? ChatColor.RED : ChatColor.DARK_GRAY) + display(entry, field, editor.getPlugin().getQuestRegister()));
+			String value = display(entry, field, editor.getPlugin().getQuestRegister());
+			if (isTemplate() && AmountMenu.isScaling(entry.values.get(field.key()))) {
+				value = AmountMenu.describe(draft(), String.valueOf(entry.values.get(field.key())));
+			}
+			lore.add((isSet(entry, field) ? ChatColor.WHITE : field.required() ? ChatColor.RED : ChatColor.DARK_GRAY) + value);
 			lore.addAll(wrapped(field.kind() == FieldKind.LOCATION && isTemplate()
 					? "Where it happens. Pick the target place's hiding or boss spot, or a fixed spot where you stand." : field.help()));
 			lore.add("");
@@ -111,6 +115,15 @@ class EntryEditMenu extends EditorMenu {
 			return;
 		}
 		String key = field.key();
+		if (isTemplate() && usesAmountMenu(field)) {
+			// Fixed, or scaling with how hard and far the target is.
+			String type = entry.getType();
+			String suggested = key.equals("amount") && type.equals("MONEY") ? "money" : key.equals("amount") && type.equals("XP") ? "xp"
+					: key.equals("amount") && type.equals("KILL") ? "kills" : key;
+			int fallback = type.equals("MONEY") ? 25 : type.equals("XP") ? 30 : 1;
+			new AmountMenu(editor, player, field.label(), () -> entry.values.get(key), v -> setNumber(key, v), suggested, fallback, this::show).show();
+			return;
+		}
 		if (isTemplate() && click == ClickType.RIGHT && List.of(FieldKind.INT, FieldKind.DOUBLE, FieldKind.DURATION).contains(field.kind())
 				&& !autoOptions(field).isEmpty()) {
 			// Templates: right-click cycles the automatic values ({zone.level}, {reward.money}...).
@@ -310,28 +323,17 @@ class EntryEditMenu extends EditorMenu {
 
 	/** Template mode: values a number field can take that are filled in when the quest is made. */
 	private List<String> autoOptions(Field field) {
+		return field.key().equals("level") && entry.getType().equals("LEVEL") ? List.of("{zone.level}") : List.of();
+	}
+
+	/** Templates: reward money and XP, kill counts, and anything already scaling are edited on their own page. */
+	private boolean usesAmountMenu(Field field) {
+		if (field.kind() != FieldKind.INT && field.kind() != FieldKind.DOUBLE && field.kind() != FieldKind.DURATION) {
+			return false;
+		}
 		String type = entry.getType();
-		if (field.key().equals("level") && (type.equals("LEVEL"))) {
-			return List.of("{zone.level}");
-		}
-		if (field.key().equals("amount") && (type.equals("MONEY") || type.equals("XP"))) {
-			QuestDraft d = draft();
-			if (d == null) {
-				return List.of();
-			}
-			var amounts = d.raw().getConfigurationSection("template.reward_amounts");
-			if (amounts == null || amounts.getKeys(false).isEmpty()) {
-				String name = type.equals("MONEY") ? "money" : "xp";
-				d.raw().set("template.reward_amounts." + name, type.equals("MONEY") ? 25 : 30);
-				amounts = d.raw().getConfigurationSection("template.reward_amounts");
-			}
-			List<String> options = new java.util.ArrayList<>();
-			for (String name : amounts.getKeys(false)) {
-				options.add("{reward." + name + "}");
-			}
-			return options;
-		}
-		return List.of();
+		return AmountMenu.isScaling(entry.values.get(field.key()))
+				|| field.key().equals("amount") && (type.equals("MONEY") || type.equals("XP") || type.equals("KILL"));
 	}
 
 	private boolean isTemplate() {
@@ -433,13 +435,9 @@ class EntryEditMenu extends EditorMenu {
 			case LOCATION -> isTemplate() ? "Click to choose the spot" : "Click to use where you stand";
 			case CHOICE -> "Left-click: next, right-click: previous";
 			case PLACE -> isTemplate() ? "Click to use the target place" : "Click to use the place you stand in";
-			default -> isTemplate() && hasAuto(field) ? "Click to type. Right-click: automatic value" : "Click to change";
+			default -> isTemplate() && usesAmountMenu(field) ? "Click to set: fixed or scaling"
+					: isTemplate() && !autoOptions(field).isEmpty() ? "Click to type. Right-click: the zone's level" : "Click to change";
 		};
-	}
-
-	private boolean hasAuto(Field field) {
-		String type = entry.getType();
-		return (field.key().equals("level") && type.equals("LEVEL")) || (field.key().equals("amount") && (type.equals("MONEY") || type.equals("XP")));
 	}
 
 	private static Material icon(FieldKind kind) {
@@ -476,6 +474,9 @@ class EntryEditMenu extends EditorMenu {
 			return field.kind() == FieldKind.BOOL ? "No" : field.required() ? "✖ Not set" : "(not set)";
 		}
 		Object value = entry.values.get(field.key());
+		if (AmountMenu.isScaling(value)) {
+			return "Scales with the target";
+		}
 		if (field.kind() == FieldKind.PLACE && "{place.id}".equals(value)) {
 			return "The target place";
 		}
@@ -510,7 +511,7 @@ class EntryEditMenu extends EditorMenu {
 		for (Object o : items) {
 			if (o instanceof Map<?, ?> m) {
 				Object amount = m.get("amount");
-				parts.add((amount == null ? 1 : amount) + "x " + Text.pretty(String.valueOf(m.get("material"))));
+				parts.add((amount == null ? 1 : AmountMenu.isScaling(amount) ? "Scaling " : amount) + "x " + Text.pretty(String.valueOf(m.get("material"))));
 			}
 		}
 		return String.join(", ", parts);
@@ -536,6 +537,6 @@ class EntryEditMenu extends EditorMenu {
 
 	private String placeholderHint() {
 		QuestDraft d = editor.getDraft(player);
-		return d != null && d.isTemplate() ? " A placeholder like {reward.money} works too." : "";
+		return d != null && d.isTemplate() && entry.getType().equals("LEVEL") ? " {zone.level} works too." : "";
 	}
 }

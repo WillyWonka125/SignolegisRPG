@@ -41,9 +41,14 @@ class TemplateListMenu extends EditorMenu {
 				ids.add(f.getName().substring(0, f.getName().length() - 4));
 			}
 		}
-		QuestDraft draft = editor.getDraft(player);
+		List<String> unsaved = editor.newDraftIds(player, true);
+		unsaved.stream().filter(id -> !ids.contains(id)).forEach(ids::add);
 		for (int i = 0; i < PER_PAGE && page * PER_PAGE + i < ids.size(); i++) {
 			String id = ids.get(page * PER_PAGE + i);
+			if (unsaved.contains(id)) {
+				button(i, Material.PAPER, ChatColor.GOLD + "Unsaved new template: " + id, ChatColor.GRAY + "Click to keep editing it.");
+				continue;
+			}
 			boolean loaded = editor.getPlugin().getGeneratedQuests().getTemplates().containsKey(id);
 			YamlConfiguration yml = YamlConfiguration.loadConfiguration(
 					new File(editor.getPlugin().getGeneratedQuests().getTemplateFolder(), id + ".yml"));
@@ -51,7 +56,7 @@ class TemplateListMenu extends EditorMenu {
 			lore.add(ChatColor.DARK_GRAY + "id: " + id);
 			lore.add(ChatColor.GRAY + "pools: " + String.join(", ", yml.getStringList("template.pools")));
 			lore.add(loaded ? ChatColor.GREEN + "Loaded" : ChatColor.RED + "Not loaded (broken or left out; see console)");
-			if (draft != null && draft.isTemplate() && draft.getId().equals(id)) {
+			if (editor.hasDraft(player, id, true)) {
 				lore.add(ChatColor.GOLD + "You have unsaved changes");
 			}
 			lore.add("");
@@ -63,10 +68,6 @@ class TemplateListMenu extends EditorMenu {
 		pageButtons(page, PER_PAGE, ids.size());
 		button(ADD_SLOT, Material.LIME_DYE, ChatColor.GREEN + "New template", ChatColor.GRAY + "You'll be asked for its id.");
 		button(53, Material.BOOK, ChatColor.AQUA + "Ordinary quests", ChatColor.GRAY + "Back to the quest list.");
-		if (draft != null && draft.isNew() && draft.isTemplate()) {
-			button(BACK_SLOT, Material.WRITABLE_BOOK, ChatColor.GOLD + "Unsaved new template: " + draft.getId(),
-					ChatColor.GRAY + "Click to keep editing it.");
-		}
 	}
 
 	@Override
@@ -101,16 +102,13 @@ class TemplateListMenu extends EditorMenu {
 			});
 			return;
 		}
-		QuestDraft draft = editor.getDraft(player);
-		if (slot == BACK_SLOT && draft != null && draft.isNew() && draft.isTemplate()) {
-			new QuestEditMenu(editor, player).show();
-			return;
-		}
 		if (slot >= PER_PAGE || page * PER_PAGE + slot >= ids.size()) {
 			return;
 		}
 		String id = ids.get(page * PER_PAGE + slot);
-		if (click == ClickType.LEFT) {
+		if (editor.newDraftIds(player, true).contains(id)) {
+			editor.createTemplate(player, id); // goes back to the draft
+		} else if (click == ClickType.LEFT) {
 			editor.editTemplate(player, id);
 		} else if (click == ClickType.RIGHT) {
 			String[] chosen = new String[1];

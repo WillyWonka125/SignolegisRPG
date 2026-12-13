@@ -38,7 +38,7 @@ record BuildingSpec(String id, List<String> kinds, boolean atGiver) {
 			"guardhouse", "dock", "barn", "tower", "gatehouse", "plaza");
 
 	/** Placeholder groups that already mean something else. */
-	private static final Set<String> RESERVED = Set.of("giver", "place", "reward", "zone", "boss", "relic");
+	static final Set<String> RESERVED = Set.of("giver", "place", "reward", "zone", "boss", "relic");
 
 	/** @param hasTarget whether the template has a settlement target (the default place to look in) */
 	static BuildingSpec load(String id, ConfigurationSection s, boolean hasTarget) {

@@ -2,8 +2,11 @@ package io.github.willywonka125.SignolegisRPG.quests.editor;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -28,7 +31,8 @@ import net.citizensnpcs.api.npc.NPC;
 /**
  * The in-game quest editor (/sg quest edit).
  * <p>
- * Each admin edits one {@link QuestDraft} at a time. Nothing changes for players until Save, which checks
+ * Each admin edits one {@link QuestDraft} at a time, and unsaved drafts of other quests and templates are
+ * kept until they are saved or discarded. Nothing changes for players until Save, which checks
  * the draft the same way loading does, writes quests/&lt;id&gt;.yml and reloads just that quest.
  * Closing the menu keeps the draft; /sg quest edit &lt;id&gt; picks it up again. Drafts are kept in
  * quests/drafts/&lt;player uuid&gt;__&lt;quest id&gt;.yml (every 5 minutes, when the admin leaves and on shutdown),
@@ -46,7 +50,10 @@ public class QuestEditor implements Listener {
 
 	private final Signolegis si;
 	private final QuestRegister qr;
+	/** The draft each admin is editing now: what the menus work on. */
 	private final Map<UUID, QuestDraft> drafts = new ConcurrentHashMap<>();
+	/** Each admin's other unsaved drafts, by {@link QuestDraft#draftKey()}. */
+	private final Map<UUID, Map<String, QuestDraft>> parked = new ConcurrentHashMap<>();
 	// Read from the async chat thread, so these must be thread-safe maps.
 	private final Map<UUID, Prompt> prompts = new ConcurrentHashMap<>();
 	private final Map<UUID, NpcPick> npcPicks = new ConcurrentHashMap<>();
@@ -74,7 +81,7 @@ public class QuestEditor implements Listener {
 		return new File(draftFolder(), uuid + DRAFT_SEPARATOR + draft.draftKey() + ".yml");
 	}
 
-	/** Loads the drafts kept in quests/drafts/ (one per admin). */
+	/** Loads the drafts kept in quests/drafts/. */
 	private void loadDrafts() {
 		File[] files = draftFolder().listFiles((dir, name) -> name.endsWith(".yml") && name.contains(DRAFT_SEPARATOR));
 		if (files == null) {
@@ -89,16 +96,17 @@ public class QuestEditor implements Listener {
 				boolean template = id.startsWith(QuestDraft.TEMPLATE_PREFIX);
 				if (template) {
 					id = id.substring(QuestDraft.TEMPLATE_PREFIX.length());
-					drafts.put(uuid, QuestDraft.restore(id, f, !templateFile(id).exists(), true));
+					put(uuid, QuestDraft.restore(id, f, !templateFile(id).exists(), true));
 				} else {
-					drafts.put(uuid, QuestDraft.restore(id, f, !qr.getFile(id).exists(), false));
+					put(uuid, QuestDraft.restore(id, f, !qr.getFile(id).exists(), false));
 				}
 			} catch (IllegalArgumentException ex) {
 				si.getLogger().warning("Ignoring quests/drafts/" + f.getName() + ": the name isn't <player uuid>__<quest id>.yml");
 			}
 		}
-		if (!drafts.isEmpty()) {
-			si.getLogger().info("Restored " + drafts.size() + " unsaved quest editor draft(s).");
+		int restored = parked.values().stream().mapToInt(Map::size).sum();
+		if (restored > 0) {
+			si.getLogger().info("Restored " + restored + " unsaved quest editor draft(s).");
 		}
 	}
 
@@ -106,10 +114,12 @@ public class QuestEditor implements Listener {
 	public void saveDrafts() {
 		File folder = draftFolder();
 		File[] old = folder.listFiles((dir, name) -> name.endsWith(".yml") && name.contains(DRAFT_SEPARATOR));
-		java.util.Set<File> keep = new java.util.HashSet<>();
-		for (Map.Entry<UUID, QuestDraft> e : drafts.entrySet()) {
-			saveDraft(e.getKey(), e.getValue());
-			keep.add(draftFile(e.getKey(), e.getValue()));
+		Set<File> keep = new HashSet<>();
+		for (UUID uuid : admins()) {
+			for (QuestDraft draft : draftsOf(uuid)) {
+				saveDraft(uuid, draft);
+				keep.add(draftFile(uuid, draft));
+			}
 		}
 		if (old != null) {
 			for (File f : old) {
@@ -145,6 +155,85 @@ public class QuestEditor implements Listener {
 		return drafts.get(player.getUniqueId());
 	}
 
+	/** Keeps a draft that isn't the one being edited. */
+	private void put(UUID uuid, QuestDraft draft) {
+		parked.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>()).put(draft.draftKey(), draft);
+	}
+
+	private Set<UUID> admins() {
+		Set<UUID> admins = new HashSet<>(drafts.keySet());
+		admins.addAll(parked.keySet());
+		return admins;
+	}
+
+	private List<QuestDraft> draftsOf(UUID uuid) {
+		List<QuestDraft> all = new ArrayList<>(parked.getOrDefault(uuid, Map.of()).values());
+		QuestDraft current = drafts.get(uuid);
+		if (current != null) {
+			all.add(current);
+		}
+		return all;
+	}
+
+	private static String key(String id, boolean template) {
+		return template ? QuestDraft.TEMPLATE_PREFIX + id : id;
+	}
+
+	/** @return true if the player has an unsaved draft of this quest or template. */
+	boolean hasDraft(Player player, String id, boolean template) {
+		return draftsOf(player.getUniqueId()).stream().anyMatch(d -> d.draftKey().equals(key(id, template)) && !unchanged(d));
+	}
+
+	/** @return Ids of the player's quests (or templates) that have never been saved. */
+	List<String> newDraftIds(Player player, boolean template) {
+		return draftsOf(player.getUniqueId()).stream().filter(d -> d.isNew() && d.isTemplate() == template).map(QuestDraft::getId)
+				.sorted().toList();
+	}
+
+	/** Goes back to the player's draft of this quest or template, if there is one. */
+	private boolean resume(Player player, String id, boolean template) {
+		UUID uuid = player.getUniqueId();
+		String key = key(id, template);
+		QuestDraft current = drafts.get(uuid);
+		if (current == null || !current.draftKey().equals(key)) {
+			QuestDraft kept = parked.getOrDefault(uuid, Map.of()).get(key);
+			if (kept == null) {
+				return false;
+			}
+			start(player, kept);
+		} else {
+			new QuestEditMenu(this, player).show();
+		}
+		if (!unchanged(drafts.get(uuid))) {
+			Chat.send(player, ChatColor.YELLOW + "Resuming your unsaved changes to " + (template ? "template '" : "quest '") + id + "'.");
+		}
+		return true;
+	}
+
+	/** @return true if the draft holds nothing its file doesn't. */
+	private boolean unchanged(QuestDraft draft) {
+		File file = draft.isTemplate() ? templateFile(draft.getId()) : qr.getFile(draft.getId());
+		if (draft.isNew() || !file.exists()) {
+			return false;
+		}
+		QuestDraft saved = draft.isTemplate() ? QuestDraft.loadTemplate(draft.getId(), file) : QuestDraft.load(draft.getId(), file);
+		return saved.toYaml().saveToString().equals(draft.toYaml().saveToString());
+	}
+
+	/** Throws away one admin's draft of this key, wherever it is kept. */
+	private void drop(UUID uuid, String key) {
+		QuestDraft current = drafts.get(uuid);
+		if (current != null && current.draftKey().equals(key)) {
+			drafts.remove(uuid);
+			forgetDraft(uuid, current);
+		}
+		QuestDraft kept = parked.getOrDefault(uuid, Map.of()).get(key);
+		if (kept != null) {
+			parked.get(uuid).remove(key);
+			forgetDraft(uuid, kept);
+		}
+	}
+
 	/** Opens the list of all quests. */
 	public void openList(Player player) {
 		new QuestListEditMenu(this, player, 0).show();
@@ -152,10 +241,7 @@ public class QuestEditor implements Listener {
 
 	/** Starts (or resumes) editing a quest and opens its menu. */
 	public void edit(Player player, String id) {
-		QuestDraft current = getDraft(player);
-		if (current != null && current.getId().equals(id) && !current.isTemplate()) {
-			Chat.send(player, ChatColor.YELLOW + "Resuming your unsaved changes to '" + id + "'.");
-			new QuestEditMenu(this, player).show();
+		if (resume(player, id, false)) {
 			return;
 		}
 		File file = qr.getFile(id);
@@ -168,11 +254,16 @@ public class QuestEditor implements Listener {
 
 	/** Starts a new, empty quest. */
 	public void create(Player player, String id) {
-		start(player, QuestDraft.blank(id));
+		if (!resume(player, id, false)) {
+			start(player, QuestDraft.blank(id));
+		}
 	}
 
 	/** Starts a new quest that is a copy of an existing one. */
 	public void copy(Player player, String sourceId, String newId) {
+		if (resume(player, newId, false)) {
+			return;
+		}
 		QuestDraft source = QuestDraft.load(sourceId, qr.getFile(sourceId));
 		QuestDraft copy = source.copyAs(newId);
 		copy.name = source.name + " (copy)";
@@ -192,10 +283,7 @@ public class QuestEditor implements Listener {
 
 	/** Starts (or resumes) editing a quest template. */
 	public void editTemplate(Player player, String id) {
-		QuestDraft current = getDraft(player);
-		if (current != null && current.isTemplate() && current.getId().equals(id)) {
-			Chat.send(player, ChatColor.YELLOW + "Resuming your unsaved changes to template '" + id + "'.");
-			new QuestEditMenu(this, player).show();
+		if (resume(player, id, true)) {
 			return;
 		}
 		File file = templateFile(id);
@@ -208,11 +296,16 @@ public class QuestEditor implements Listener {
 
 	/** Starts a new, empty quest template. */
 	public void createTemplate(Player player, String id) {
-		start(player, QuestDraft.blankTemplate(id));
+		if (!resume(player, id, true)) {
+			start(player, QuestDraft.blankTemplate(id));
+		}
 	}
 
 	/** Starts a new template that is a copy of an existing one. */
 	public void copyTemplate(Player player, String sourceId, String newId) {
+		if (resume(player, newId, true)) {
+			return;
+		}
 		File file = templateFile(sourceId);
 		if (!file.exists()) {
 			Chat.send(player, ChatColor.RED + "There's no template file at quests/templates/" + sourceId + ".yml.");
@@ -247,16 +340,24 @@ public class QuestEditor implements Listener {
 				Chat.send(player, ChatColor.RED + "Couldn't move the template file, so nothing was deleted.");
 				return;
 			}
+			drop(player.getUniqueId(), key(id, true));
 			si.getGeneratedQuests().loadTemplates();
 			Chat.send(player, ChatColor.GREEN + "Deleted template '" + id + "'. The file was moved to quests/templates/deleted/" + target.getName() + ".");
 		}, "delete template " + id, "Delete template '" + id + "'? Its file moves to quests/templates/deleted/.");
 	}
 
 	private void start(Player player, QuestDraft draft) {
-		QuestDraft old = drafts.put(player.getUniqueId(), draft);
+		UUID uuid = player.getUniqueId();
+		QuestDraft old = drafts.put(uuid, draft);
+		if (parked.containsKey(uuid)) {
+			parked.get(uuid).remove(draft.draftKey());
+		}
 		if (old != null && !old.draftKey().equals(draft.draftKey())) {
-			forgetDraft(player.getUniqueId(), old);
-			Chat.send(player, ChatColor.YELLOW + "Your unsaved changes to '" + old.getId() + "' were dropped.");
+			if (unchanged(old)) {
+				forgetDraft(uuid, old);
+			} else {
+				put(uuid, old);
+			}
 		}
 		warnOtherEditors(player, draft);
 		new QuestEditMenu(this, player).show();
@@ -265,9 +366,9 @@ public class QuestEditor implements Listener {
 	/** Two admins editing the same quest: whoever saves last overwrites the other. */
 	private void warnOtherEditors(Player player, QuestDraft draft) {
 		String id = draft.getId();
-		for (Map.Entry<UUID, QuestDraft> e : drafts.entrySet()) {
-			if (!e.getKey().equals(player.getUniqueId()) && e.getValue().getId().equals(id) && e.getValue().isTemplate() == draft.isTemplate()) {
-				Player other = Bukkit.getPlayer(e.getKey());
+		for (UUID uuid : admins()) {
+			if (!uuid.equals(player.getUniqueId()) && draftsOf(uuid).stream().anyMatch(d -> d.draftKey().equals(draft.draftKey()) && !unchanged(d))) {
+				Player other = Bukkit.getPlayer(uuid);
 				String name = other != null ? other.getName() : "someone";
 				Chat.send(player, ChatColor.GOLD + name + " is also editing '" + id + "'. Whoever saves last overwrites the other's changes.");
 			}
@@ -301,6 +402,9 @@ public class QuestEditor implements Listener {
 			return false;
 		}
 		String id = draft.getId();
+		if (draft.isTemplate()) {
+			AmountMenu.prune(draft);
+		}
 		List<String> problems = draft.isTemplate() ? si.getGeneratedQuests().checkTemplate(id, draft.toYaml())
 				: qr.check(id, draft.toYaml());
 		if (!problems.isEmpty()) {
@@ -392,6 +496,7 @@ public class QuestEditor implements Listener {
 				Chat.send(player, ChatColor.RED + "Couldn't move quests/" + id + ".yml, so nothing was deleted.");
 				return;
 			}
+			drop(player.getUniqueId(), key(id, false));
 			qr.unloadQuest(id);
 			Chat.send(player, ChatColor.GREEN + "Deleted quest '" + id + "'. The file was moved to quests/deleted/" + target.getName() + ".");
 		}, "delete quest " + id, "Delete quest '" + id + "'? Its file moves to quests/deleted/. NPCs that offer it will list it as not loaded.");
@@ -525,8 +630,7 @@ public class QuestEditor implements Listener {
 	/** Prompts end when the player leaves; the draft stays (and is written to quests/drafts/). */
 	@EventHandler
 	public void onQuit(PlayerQuitEvent e) {
-		QuestDraft draft = drafts.get(e.getPlayer().getUniqueId());
-		if (draft != null) {
+		for (QuestDraft draft : draftsOf(e.getPlayer().getUniqueId())) {
 			saveDraft(e.getPlayer().getUniqueId(), draft);
 		}
 		prompts.remove(e.getPlayer().getUniqueId());

@@ -60,7 +60,8 @@ class ItemsEditMenu extends EditorMenu {
 			Material material = io.github.willywonka125.SignolegisRPG.quests.ItemSpec.previewMaterial(String.valueOf(item.get("material")));
 			int amount = amount(item);
 			List<String> lore = new ArrayList<>();
-			lore.add(ChatColor.WHITE + "Amount: " + amount);
+			boolean scaling = AmountMenu.isScaling(item.get("amount"));
+			lore.add(ChatColor.WHITE + "Amount: " + (scaling ? AmountMenu.describe(draft(), String.valueOf(item.get("amount"))) : String.valueOf(amount)));
 			if (item.get("name") != null) {
 				lore.add(ChatColor.GRAY + "Must be named: " + ChatColor.RESET + Text.color(String.valueOf(item.get("name"))));
 			}
@@ -71,8 +72,15 @@ class ItemsEditMenu extends EditorMenu {
 				lore.add(ChatColor.RED + "Unknown material: " + item.get("material"));
 			}
 			lore.add("");
-			lore.add(ChatColor.DARK_GRAY + "Left-click +1, shift + left-click +10");
-			lore.add(ChatColor.DARK_GRAY + "Right-click -1");
+			if (scaling) {
+				lore.add(ChatColor.DARK_GRAY + "Click to change the amount");
+			} else {
+				lore.add(ChatColor.DARK_GRAY + "Left-click +1, shift + left-click +10");
+				lore.add(ChatColor.DARK_GRAY + "Right-click -1");
+				if (draft().isTemplate()) {
+					lore.add(ChatColor.DARK_GRAY + "Press Q: scale it with the target");
+				}
+			}
 			lore.add(deleteHint(i));
 			String name = ChatColor.YELLOW + io.github.willywonka125.SignolegisRPG.quests.ItemSpec.labelFor(String.valueOf(item.get("material")));
 			ItemStack stack = QuestMenuItems.item(material == null || !material.isItem() ? Material.BARRIER : material, name, lore);
@@ -114,6 +122,11 @@ class ItemsEditMenu extends EditorMenu {
 			return;
 		}
 		Map<String, Object> item = items.get(slot);
+		if (draft().isTemplate() && (click == ClickType.DROP || AmountMenu.isScaling(item.get("amount")) && click != ClickType.SHIFT_RIGHT)) {
+			String material = String.valueOf(item.get("material")).toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "");
+			new AmountMenu(editor, player, "Item amount", () -> item.get("amount"), v -> item.put("amount", v), material, 1, this::show).show();
+			return;
+		}
 		switch (click) {
 		case LEFT -> item.put("amount", amount(item) + 1);
 		case SHIFT_LEFT -> item.put("amount", amount(item) + 10);
@@ -151,6 +164,10 @@ class ItemsEditMenu extends EditorMenu {
 		for (Map<String, Object> existing : items()) {
 			if (Objects.equals(existing.get("material"), item.get("material")) && Objects.equals(existing.get("name"), item.get("name"))
 					&& Objects.equals(existing.get("lore"), item.get("lore"))) {
+				if (AmountMenu.isScaling(existing.get("amount"))) {
+					Chat.send(player, ChatColor.RED + "That item's amount scales; click it to change it.");
+					return;
+				}
 				existing.put("amount", amount(existing) + clicked.getAmount());
 				draw();
 				return;
