@@ -196,7 +196,7 @@ class EntryEditMenu extends EditorMenu {
 					return null;
 				}, reopen());
 			} else if (allowed.isEmpty()) {
-				Chat.send(player, ChatColor.RED + "Nothing to pick yet: this quest has no quest items. Add them to quest_items in the file.");
+				Chat.send(player, ChatColor.RED + "Nothing to pick yet: this quest has no quest items. Add some under Quest items on the quest's main page.");
 			} else {
 				boolean multi = field.key().equals("abilities");
 				new OptionPickerMenu(editor, player, "Pick " + field.label().toLowerCase(), allowed, o -> null, multi, () -> {

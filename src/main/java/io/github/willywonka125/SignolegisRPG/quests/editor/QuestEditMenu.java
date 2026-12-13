@@ -34,6 +34,7 @@ class QuestEditMenu extends EditorMenu {
 	private static final int DIALOGUE_SLOT = 32;
 	private static final int LEVEL_SLOT = 33;
 	private static final int AUTO_LEVEL_SLOT = 34;
+	private static final int QUEST_ITEMS_SLOT = 35;
 	private static final int DISCARD_SLOT = 48;
 	private static final int SAVE_SLOT = 50;
 
@@ -129,6 +130,9 @@ class QuestEditMenu extends EditorMenu {
 					ChatColor.GRAY + "of the zone they are in.",
 					"", ChatColor.DARK_GRAY + "Click to switch");
 		}
+		int questItems = d.raw().getConfigurationSection("quest_items") == null ? 0 : d.raw().getConfigurationSection("quest_items").getKeys(false).size();
+		button(QUEST_ITEMS_SLOT, Material.AMETHYST_SHARD, ChatColor.YELLOW + "Quest items", ChatColor.WHITE + "" + questItems + " item(s)",
+				ChatColor.GRAY + "Special items bosses drop and", ChatColor.GRAY + "Find objectives hide.", "", ChatColor.DARK_GRAY + "Click to edit");
 		button(BACK_SLOT, Material.ARROW, ChatColor.YELLOW + (d.isTemplate() ? "All templates" : "All quests"), ChatColor.GRAY + "Your changes are kept.");
 		button(DISCARD_SLOT, Material.BARRIER, ChatColor.RED + "Discard changes",
 				isArmed(DISCARD_SLOT) ? ChatColor.RED + "" + ChatColor.BOLD + "Click again to discard!" : ChatColor.GRAY + "Click twice to throw your changes away.");
@@ -180,6 +184,7 @@ class QuestEditMenu extends EditorMenu {
 			d.maxCompletions = Math.max(0, d.maxCompletions + (click.isRightClick() ? -step : step));
 			draw();
 		}
+		case QUEST_ITEMS_SLOT -> new QuestItemsMenu(editor, player).show();
 		case AUTO_LEVEL_SLOT -> {
 			if (d.isTemplate()) {
 				d.levelAuto = !d.levelAuto;
