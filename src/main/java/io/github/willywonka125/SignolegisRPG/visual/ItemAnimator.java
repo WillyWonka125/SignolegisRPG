@@ -21,6 +21,8 @@ import io.github.willywonka125.SignolegisRPG.Signolegis;
  * Animated item names, done on the player's screen only (needs ProtocolLib). The real item never changes, so
  * stacking, clicking and saving behave normally. Outgoing item packets get the name rewritten with the current
  * animation frame, and a short repeating task resends the inventory of players who carry an animated item.
+ * The item held in either hand keeps its static name: a changing held item makes the client replay the
+ * item-switch bob on every frame.
  * <p>
  * To animate another item: {@code animator.add(new ItemAnimator.Animated() { ... })}.
  * (Items on the ground and inside open chests/menus other than the player's own inventory keep their static name
@@ -69,16 +71,23 @@ public class ItemAnimator extends PacketAdapter {
 			boolean changed = false;
 			if (e.getPacketType() == PacketType.Play.Server.SET_SLOT) {
 				ItemStack it = packet.getItemModifier().read(0);
-				ItemStack out = rewrite(it, now);
+				int window = packet.getIntegers().read(0);
+				int slot = packet.getIntegers().read(2);
+				ItemStack out = isHandSlot(e.getPlayer(), window, slot) ? it : rewrite(it, now);
 				if (out != it) {
 					packet.getItemModifier().write(0, out);
 					changed = true;
 				}
 			} else {
 				List<ItemStack> items = packet.getItemListModifier().read(0);
+				int window = packet.getIntegers().read(0);
 				List<ItemStack> outList = new ArrayList<>(items.size());
-				for (ItemStack it : items) {
-					ItemStack out = rewrite(it, now);
+				for (int slot = 0; slot < items.size(); slot++) {
+					ItemStack it = items.get(slot);
+					// Every window ends with the player's 36 slots; the hotbar is the last 9 of them.
+					boolean hand = window == 0 ? isHandSlot(e.getPlayer(), window, slot)
+							: slot == items.size() - 9 + e.getPlayer().getInventory().getHeldItemSlot();
+					ItemStack out = hand ? it : rewrite(it, now);
 					changed |= out != it;
 					outList.add(out);
 				}
@@ -93,6 +102,16 @@ public class ItemAnimator extends PacketAdapter {
 			// Never break a player's inventory over a cosmetic effect.
 			si.getLogger().fine("ItemAnimator skipped a packet: " + ex.getMessage());
 		}
+	}
+
+	/** @return true if this window slot is what the player holds in their main hand or offhand. */
+	private boolean isHandSlot(Player p, int window, int slot) {
+		int held = p.getInventory().getHeldItemSlot();
+		if (window == 0) { // the player's own inventory: hotbar is 36-44, offhand 45
+			return slot == 36 + held || slot == 45;
+		}
+		// An open menu: its own slots come first, then 27 storage slots, then the hotbar.
+		return slot == p.getOpenInventory().getTopInventory().getSize() + 27 + held;
 	}
 
 	private ItemStack rewrite(ItemStack item, long now) {
