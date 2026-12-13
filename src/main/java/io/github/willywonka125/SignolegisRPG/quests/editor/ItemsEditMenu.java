@@ -57,7 +57,7 @@ class ItemsEditMenu extends EditorMenu {
 		List<Map<String, Object>> items = items();
 		for (int i = 0; i < items.size() && i < MAX_ITEMS; i++) {
 			Map<String, Object> item = items.get(i);
-			Material material = Material.matchMaterial(String.valueOf(item.get("material")));
+			Material material = io.github.willywonka125.SignolegisRPG.quests.ItemSpec.previewMaterial(String.valueOf(item.get("material")));
 			int amount = amount(item);
 			List<String> lore = new ArrayList<>();
 			lore.add(ChatColor.WHITE + "Amount: " + amount);
@@ -74,7 +74,7 @@ class ItemsEditMenu extends EditorMenu {
 			lore.add(ChatColor.DARK_GRAY + "Left-click +1, shift + left-click +10");
 			lore.add(ChatColor.DARK_GRAY + "Right-click -1");
 			lore.add(deleteHint(i));
-			String name = ChatColor.YELLOW + Text.pretty(String.valueOf(item.get("material")));
+			String name = ChatColor.YELLOW + io.github.willywonka125.SignolegisRPG.quests.ItemSpec.labelFor(String.valueOf(item.get("material")));
 			ItemStack stack = QuestMenuItems.item(material == null || !material.isItem() ? Material.BARRIER : material, name, lore);
 			stack.setAmount(Math.max(1, Math.min(amount, stack.getMaxStackSize())));
 			inv.setItem(i, stack);
@@ -83,6 +83,9 @@ class ItemsEditMenu extends EditorMenu {
 				ChatColor.GRAY + "Click an item in your own inventory",
 				ChatColor.GRAY + "to add it (with its name and lore).",
 				ChatColor.GRAY + "Nothing is taken from you.");
+		button(GROUP_SLOT, Material.OAK_LOG, ChatColor.AQUA + "Add item group",
+				ChatColor.GRAY + "Any of a kind, like any log,",
+				ChatColor.GRAY + "any planks or any wool.");
 		backButton();
 	}
 
@@ -93,6 +96,17 @@ class ItemsEditMenu extends EditorMenu {
 		}
 		if (slot == BACK_SLOT) {
 			back.run();
+			return;
+		}
+		if (slot == GROUP_SLOT) {
+			new ItemGroupMenu(editor, player, group -> {
+				if (items().size() < MAX_ITEMS) {
+					Map<String, Object> item = new LinkedHashMap<>();
+					item.put("material", "#" + group);
+					item.put("amount", 1);
+					items().add(item);
+				}
+			}, this::show).show();
 			return;
 		}
 		List<Map<String, Object>> items = items();
@@ -149,6 +163,8 @@ class ItemsEditMenu extends EditorMenu {
 		items().add(item);
 		draw();
 	}
+
+	private static final int GROUP_SLOT = 47;
 
 	private static int amount(Map<String, Object> item) {
 		return item.get("amount") instanceof Number n ? n.intValue() : 1;
