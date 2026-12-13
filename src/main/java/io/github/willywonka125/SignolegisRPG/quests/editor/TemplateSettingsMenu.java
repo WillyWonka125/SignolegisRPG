@@ -50,7 +50,7 @@ class TemplateSettingsMenu extends EditorMenu {
 		button(WEIGHT, Material.ANVIL, ChatColor.YELLOW + "Weight", ChatColor.WHITE + String.valueOf(t.getInt("weight", 10)),
 				ChatColor.GRAY + "How often it's picked vs. others.", ChatColor.DARK_GRAY + "Left +1, right -1, shift = 10");
 		button(POOLS, Material.CHEST, ChatColor.YELLOW + "Pools (giver jobs)", ChatColor.WHITE + String.join(", ", pools(t)),
-				ChatColor.GRAY + "e.g. default, farmer, wizard", ChatColor.DARK_GRAY + "Click to change");
+				ChatColor.GRAY + "Which givers offer it.", ChatColor.DARK_GRAY + "Click to pick");
 		button(SHARED, Material.BEACON, ChatColor.YELLOW + "Shared", ChatColor.WHITE + (t.getBoolean("shared") ? "Yes" : "No"),
 				ChatColor.GRAY + "Yes = first player to finish claims it.", ChatColor.DARK_GRAY + "Click to switch");
 		button(COOLDOWN, Material.CLOCK, ChatColor.YELLOW + "Cooldown", ChatColor.WHITE + (t.getLong("cooldown", 0) == 0 ? "None" : Text.formatDuration(t.getLong("cooldown", 0))),
@@ -144,19 +144,7 @@ class TemplateSettingsMenu extends EditorMenu {
 		case CREATOR -> t.set("creator", t.getString("creator", "human").equalsIgnoreCase("human") ? "claude" : "human");
 		case WEIGHT -> t.set("weight", Math.max(1, t.getInt("weight", 10) + step * (click.isShiftClick() ? 10 : 1)));
 		case POOLS -> {
-			editor.prompt(player, "Type the pools, separated by commas (e.g. default, farmer).", text -> {
-				List<String> list = new ArrayList<>();
-				for (String p : text.split(",")) {
-					if (!p.isBlank()) {
-						list.add(p.trim().toLowerCase(Locale.ROOT));
-					}
-				}
-				if (list.isEmpty()) {
-					return "Give at least one pool.";
-				}
-				t.set("pools", list);
-				return null;
-			}, reopen());
+			new TemplatePoolsMenu(editor, player, 0).show();
 			return;
 		}
 		case SHARED -> t.set("shared", t.getBoolean("shared") ? null : true);
