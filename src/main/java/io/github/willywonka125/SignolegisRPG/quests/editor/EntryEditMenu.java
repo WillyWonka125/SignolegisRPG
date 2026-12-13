@@ -353,6 +353,7 @@ class EntryEditMenu extends EditorMenu {
 				case "dungeon" -> List.of("crypt", "deep");
 				case "site" -> List.of("inn", "farmstead", "windmill", "cottage", "wizard_tower", "shrine", "lookout", "stone_circle",
 						"graveyard", "mine", "bandit_camp", "ruin");
+				case "building" -> TemplateSubtypeMenu.BUILDING_KINDS;
 				default -> null;
 				};
 			}

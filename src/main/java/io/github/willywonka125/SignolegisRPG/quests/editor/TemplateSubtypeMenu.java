@@ -16,9 +16,14 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 /** Picks the subtypes of a template's target place (e.g. town and city): click to switch each on or off. */
 class TemplateSubtypeMenu extends EditorMenu {
 
+	/** Settlement building kinds: the PoiKind entries before the countryside ones. */
+	static final List<String> BUILDING_KINDS = java.util.Arrays.stream(io.github.willywonka125.SignolegisRPG.worldgen.api.PoiKind.values())
+			.takeWhile(k -> k != io.github.willywonka125.SignolegisRPG.worldgen.api.PoiKind.ROADSIDE_INN)
+			.map(k -> k.name().toLowerCase(java.util.Locale.ROOT)).toList();
 	private static final Map<String, List<String>> SUBTYPES = Map.of(
 			"settlement", List.of("hamlet", "village", "town", "city", "capitol", "ruins"),
 			"dungeon", List.of("crypt", "deep"),
+			"building", BUILDING_KINDS,
 			"site", List.of("inn", "farmstead", "windmill", "cottage", "wizard_tower", "shrine", "lookout", "stone_circle",
 					"graveyard", "mine", "bandit_camp", "ruin"));
 	private static final int ANY_SLOT = 49;
