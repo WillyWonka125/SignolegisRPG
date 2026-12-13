@@ -112,7 +112,11 @@ class EntryEditMenu extends EditorMenu {
 			entry.values.put(key, text);
 			return null;
 		}, reopen());
-		case INT -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a whole number).", text -> {
+		case INT -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a whole number)." + placeholderHint(), text -> {
+			if (isPlaceholder(text)) {
+				entry.values.put(key, text);
+				return null;
+			}
 			try {
 				entry.values.put(key, Integer.parseInt(text));
 				return null;
@@ -120,7 +124,11 @@ class EntryEditMenu extends EditorMenu {
 				return "That's not a whole number.";
 			}
 		}, reopen());
-		case DOUBLE -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a number).", text -> {
+		case DOUBLE -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a number)." + placeholderHint(), text -> {
+			if (isPlaceholder(text)) {
+				entry.values.put(key, text);
+				return null;
+			}
 			try {
 				entry.values.put(key, Double.parseDouble(text));
 				return null;
@@ -128,7 +136,11 @@ class EntryEditMenu extends EditorMenu {
 				return "That's not a number.";
 			}
 		}, reopen());
-		case DURATION -> editor.prompt(player, "Type the time: seconds, or e.g. 30m, 2h, 1d.", text -> {
+		case DURATION -> editor.prompt(player, "Type the time: seconds, or e.g. 30m, 2h, 1d." + placeholderHint(), text -> {
+			if (isPlaceholder(text)) {
+				entry.values.put(key, text);
+				return null;
+			}
 			long seconds = Text.parseDuration(text);
 			if (seconds <= 0) {
 				return "That's not a time (examples: 90, 30m, 2h).";
@@ -318,5 +330,16 @@ class EntryEditMenu extends EditorMenu {
 			}
 		}
 		return lines;
+	}
+
+	/** In a template, a number may be a placeholder like {reward.money} (filled in when a quest is made). */
+	private boolean isPlaceholder(String text) {
+		QuestDraft d = draft();
+		return d != null && d.isTemplate() && text.matches("\\{[a-z]+\\.[a-z0-9_]+\\}");
+	}
+
+	private String placeholderHint() {
+		QuestDraft d = editor.getDraft(player);
+		return d != null && d.isTemplate() ? " A placeholder like {reward.money} works too." : "";
 	}
 }

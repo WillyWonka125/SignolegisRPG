@@ -20,6 +20,9 @@ import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
  */
 public class QuestDraft {
 
+	/** Starts the draft file name of a template draft (ids can't contain a hyphen, so it can't clash). */
+	public static final String TEMPLATE_PREFIX = "tpl-";
+
 	/** Dialogue keys, in the order the editor shows them. */
 	public static final String[] DIALOGUE_KEYS = { "offer", "accept", "in_progress", "complete", "after" };
 
@@ -49,6 +52,7 @@ public class QuestDraft {
 	private final String id;
 	private final YamlConfiguration file;
 	private final boolean isNew;
+	private final boolean template;
 
 	public String name;
 	public String description;
@@ -64,10 +68,11 @@ public class QuestDraft {
 	public final List<Entry> rewards = new ArrayList<>();
 	public final Map<String, String> dialogue = new LinkedHashMap<>();
 
-	private QuestDraft(String id, YamlConfiguration file, boolean isNew) {
+	private QuestDraft(String id, YamlConfiguration file, boolean isNew, boolean template) {
 		this.id = id;
 		this.file = file;
 		this.isNew = isNew;
+		this.template = template;
 		name = file.getString("name", id);
 		description = file.getString("description", "");
 		maxCompletions = file.getInt("max_completions", 1);
@@ -114,20 +119,38 @@ public class QuestDraft {
 
 	/** Loads the quest's file for editing. */
 	public static QuestDraft load(String id, File f) {
-		return new QuestDraft(id, YamlConfiguration.loadConfiguration(f), false);
+		return new QuestDraft(id, YamlConfiguration.loadConfiguration(f), false, false);
+	}
+
+	/** Loads a quest template (quests/templates/&lt;id&gt;.yml) for editing. */
+	public static QuestDraft loadTemplate(String id, File f) {
+		return new QuestDraft(id, YamlConfiguration.loadConfiguration(f), false, true);
+	}
+
+	/** A brand-new template with one empty stage and default template settings. */
+	public static QuestDraft blankTemplate(String id) {
+		YamlConfiguration yml = new YamlConfiguration();
+		yml.set("template.creator", "human");
+		yml.set("template.weight", 10);
+		yml.set("template.pools", List.of("default"));
+		QuestDraft draft = new QuestDraft(id, yml, true, true);
+		StageDraft stage = new StageDraft();
+		stage.description = "Stage 1";
+		draft.stages.add(stage);
+		return draft;
 	}
 
 	/**
 	 * Loads a draft that was kept in quests/drafts/ over a restart.
 	 * @param isNew true if the quest has no file of its own yet.
 	 */
-	public static QuestDraft restore(String id, File f, boolean isNew) {
-		return new QuestDraft(id, YamlConfiguration.loadConfiguration(f), isNew);
+	public static QuestDraft restore(String id, File f, boolean isNew, boolean template) {
+		return new QuestDraft(id, YamlConfiguration.loadConfiguration(f), isNew, template);
 	}
 
 	/** A brand-new quest with one empty stage. */
 	public static QuestDraft blank(String id) {
-		QuestDraft draft = new QuestDraft(id, new YamlConfiguration(), true);
+		QuestDraft draft = new QuestDraft(id, new YamlConfiguration(), true, false);
 		StageDraft stage = new StageDraft();
 		stage.description = "Stage 1";
 		draft.stages.add(stage);
@@ -142,7 +165,22 @@ public class QuestDraft {
 		} catch (InvalidConfigurationException ex) {
 			throw new IllegalStateException(ex);
 		}
-		return new QuestDraft(newId, copy, true);
+		return new QuestDraft(newId, copy, true, template);
+	}
+
+	/** @return true if this is a quest template (quests/templates), not an ordinary quest. */
+	public boolean isTemplate() {
+		return template;
+	}
+
+	/** @return The loaded file's settings, for the template: section (kept as it is on save). */
+	public YamlConfiguration raw() {
+		return file;
+	}
+
+	/** @return What names this draft in the drafts folder: the id, or tpl-&lt;id&gt; for a template. */
+	public String draftKey() {
+		return template ? TEMPLATE_PREFIX + id : id;
 	}
 
 	public String getId() {

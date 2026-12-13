@@ -609,7 +609,7 @@ public void onEnable() {
 		   switch (sub) {
 		   case "getlore", "gl", "deletelore", "dl" -> options.addAll(loreNames());
 		   case "deletechest", "dc" -> cr.getChests().forEach(c -> options.add(c.getName()));
-		   case "quest", "q" -> options.addAll(List.of("edit", "reload", "list", "here", "start", "reset"));
+		   case "quest", "q" -> options.addAll(List.of("edit", "template", "reload", "list", "here", "start", "reset"));
 		   case "npcquest", "nq" -> options.addAll(List.of("add", "remove", "pool", "list"));
 		   case "gen" -> options.addAll(List.of("templates", "generate", "offers", "list", "install", "refresh"));
 		   case "givers" -> options.addAll(List.of("here", "fill", "reset", "clear", "chests", "list"));

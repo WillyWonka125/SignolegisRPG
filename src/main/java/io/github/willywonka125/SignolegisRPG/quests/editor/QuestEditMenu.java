@@ -37,7 +37,7 @@ class QuestEditMenu extends EditorMenu {
 	private static final int SAVE_SLOT = 50;
 
 	QuestEditMenu(QuestEditor editor, Player player) {
-		super(editor, player, 54, "Edit quest: " + editor.getDraft(player).getId());
+		super(editor, player, 54, (editor.getDraft(player).isTemplate() ? "Edit template: " : "Edit quest: ") + editor.getDraft(player).getId());
 	}
 
 	@Override
@@ -49,7 +49,8 @@ class QuestEditMenu extends EditorMenu {
 		inv.clear();
 		button(INFO_SLOT, Material.BOOK, ChatColor.GOLD + Text.color(d.name),
 				ChatColor.DARK_GRAY + "id: " + d.getId(),
-				d.isNew() ? ChatColor.GOLD + "New quest (not saved yet)" : ChatColor.GRAY + "File: quests/" + d.getId() + ".yml",
+				d.isNew() ? ChatColor.GOLD + "New " + (d.isTemplate() ? "template" : "quest") + " (not saved yet)"
+						: ChatColor.GRAY + "File: quests/" + (d.isTemplate() ? "templates/" : "") + d.getId() + ".yml",
 				"",
 				ChatColor.GRAY + "Changes are only live after Save.",
 				ChatColor.GRAY + "Closing the menu keeps them; reopen with",
@@ -69,7 +70,14 @@ class QuestEditMenu extends EditorMenu {
 				ChatColor.WHITE + (d.cooldown == 0 ? "None" : Text.formatDuration(d.cooldown)),
 				ChatColor.GRAY + "Wait before it can be repeated.",
 				"", ChatColor.DARK_GRAY + "Click to change");
-		button(GIVERS_SLOT, Material.VILLAGER_SPAWN_EGG, ChatColor.YELLOW + "Quest NPCs", giversLore(d));
+		if (d.isTemplate()) {
+			button(GIVERS_SLOT, Material.COMMAND_BLOCK, ChatColor.YELLOW + "Template settings",
+					ChatColor.GRAY + "Pools, weight, target place,",
+					ChatColor.GRAY + "reward amounts, creator...",
+					"", ChatColor.DARK_GRAY + "Click to edit");
+		} else {
+			button(GIVERS_SLOT, Material.VILLAGER_SPAWN_EGG, ChatColor.YELLOW + "Quest NPCs", giversLore(d));
+		}
 
 		button(ANNOUNCE_SLOT, Material.BELL, ChatColor.YELLOW + "Announce when available",
 				ChatColor.WHITE + (d.announce ? "Yes" : "No"),
@@ -113,11 +121,11 @@ class QuestEditMenu extends EditorMenu {
 				"", ChatColor.DARK_GRAY + "Left-click +1, right-click -1",
 				ChatColor.DARK_GRAY + "Shift = 10 at a time");
 
-		button(BACK_SLOT, Material.ARROW, ChatColor.YELLOW + "All quests", ChatColor.GRAY + "Your changes are kept.");
+		button(BACK_SLOT, Material.ARROW, ChatColor.YELLOW + (d.isTemplate() ? "All templates" : "All quests"), ChatColor.GRAY + "Your changes are kept.");
 		button(DISCARD_SLOT, Material.BARRIER, ChatColor.RED + "Discard changes",
 				isArmed(DISCARD_SLOT) ? ChatColor.RED + "" + ChatColor.BOLD + "Click again to discard!" : ChatColor.GRAY + "Click twice to throw your changes away.");
 		button(SAVE_SLOT, Material.EMERALD_BLOCK, ChatColor.GREEN + "" + ChatColor.BOLD + "Save",
-				ChatColor.GRAY + "Checks the quest, then makes it live.",
+				ChatColor.GRAY + (d.isTemplate() ? "Checks the template, then installs it." : "Checks the quest, then makes it live."),
 				ChatColor.GRAY + "Players on this quest keep their progress",
 				ChatColor.GRAY + "on objectives that still exist.");
 	}
@@ -178,6 +186,10 @@ class QuestEditMenu extends EditorMenu {
 			return null;
 		}, reopen());
 		case GIVERS_SLOT -> {
+			if (d.isTemplate()) {
+				new TemplateSettingsMenu(editor, player).show();
+				return;
+			}
 			if (d.isNew()) {
 				return;
 			}
@@ -210,21 +222,25 @@ class QuestEditMenu extends EditorMenu {
 		case STAGES_SLOT -> new StageListMenu(editor, player).show();
 		case REWARDS_SLOT -> new EntryListMenu(editor, player, EntryKind.REWARD).show();
 		case DIALOGUE_SLOT -> new DialogueMenu(editor, player).show();
-		case BACK_SLOT -> new QuestListEditMenu(editor, player, 0).show();
+		case BACK_SLOT -> listMenu(d).show();
 		case DISCARD_SLOT -> {
 			if (confirmClick(DISCARD_SLOT)) {
 				editor.discard(player);
-				new QuestListEditMenu(editor, player, 0).show();
+				listMenu(d).show();
 			} else {
 				draw();
 			}
 		}
 		case SAVE_SLOT -> {
 			if (editor.save(player)) {
-				new QuestListEditMenu(editor, player, 0).show();
+				listMenu(d).show();
 			}
 		}
 		default -> { }
 		}
+	}
+
+	private EditorMenu listMenu(QuestDraft d) {
+		return d.isTemplate() ? new TemplateListMenu(editor, player, 0) : new QuestListEditMenu(editor, player, 0);
 	}
 }

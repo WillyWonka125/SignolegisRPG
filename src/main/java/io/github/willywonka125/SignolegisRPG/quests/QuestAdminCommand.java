@@ -67,6 +67,19 @@ public class QuestAdminCommand {
 			}
 		}
 
+		case "template" -> {
+			if (args.length > 2) {
+				String id = args[2].toLowerCase();
+				if (si.getGeneratedQuests().getTemplateFolder().toPath().resolve(id + ".yml").toFile().exists()) {
+					si.getQuestEditor().editTemplate(player, id);
+				} else if (si.getQuestEditor().checkNewTemplateId(player, id)) {
+					si.getQuestEditor().createTemplate(player, id);
+				}
+			} else {
+				si.getQuestEditor().openTemplateList(player);
+			}
+		}
+
 		case "reload" -> Chat.ok(player, reloadQuests());
 
 		case "list" -> {
@@ -147,6 +160,7 @@ public class QuestAdminCommand {
 		default -> Chat.block(player,
 				Chat.title("Quest admin"),
 				Chat.cmd("/sg quest edit [id]", "Open the quest editor."),
+				Chat.cmd("/sg quest template [id]", "Open the template editor (new id = new template)."),
 				Chat.cmd("/sg quest reload", "Reload all quest files and templates."),
 				Chat.cmd("/sg quest list", "Browse loaded quests."),
 				Chat.cmd("/sg quest here", "Objective lines for where you stand."),

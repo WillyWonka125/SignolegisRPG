@@ -231,6 +231,32 @@ public class GeneratedQuests implements Listener {
 		return templates.size();
 	}
 
+	/** @return quests/templates. */
+	public File getTemplateFolder() {
+		return templateFolder;
+	}
+
+	/**
+	 * Checks a template (from the in-game editor) the same way loadTemplates() does.
+	 * @return The problems (empty = it would load fine).
+	 */
+	public List<String> checkTemplate(String id, ConfigurationSection yml) {
+		List<String> problems = new ArrayList<>();
+		if (!yml.isString("name") || !yml.isString("description")) {
+			problems.add("needs a name and a description");
+		}
+		if (!yml.isString("dialogue.offer") || !yml.isString("dialogue.complete")) {
+			problems.add("needs dialogue.offer and dialogue.complete (Dialogue page)");
+		}
+		try {
+			QuestTemplate t = QuestTemplate.load(id, yml);
+			problems.addAll(validate(t));
+		} catch (RuntimeException ex) {
+			problems.add(String.valueOf(ex.getMessage()));
+		}
+		return problems;
+	}
+
 	/** @return How many templates the last loadTemplates() skipped because of a problem (see the console). */
 	public int getLastSkipped() {
 		return lastSkipped;

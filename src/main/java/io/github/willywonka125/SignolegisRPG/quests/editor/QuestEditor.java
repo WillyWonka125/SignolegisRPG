@@ -70,8 +70,8 @@ public class QuestEditor implements Listener {
 		return new File(qr.getFolder(), "drafts");
 	}
 
-	private File draftFile(UUID uuid, String id) {
-		return new File(draftFolder(), uuid + DRAFT_SEPARATOR + id + ".yml");
+	private File draftFile(UUID uuid, QuestDraft draft) {
+		return new File(draftFolder(), uuid + DRAFT_SEPARATOR + draft.draftKey() + ".yml");
 	}
 
 	/** Loads the drafts kept in quests/drafts/ (one per admin). */
@@ -86,7 +86,13 @@ public class QuestEditor implements Listener {
 			try {
 				UUID uuid = UUID.fromString(name.substring(0, cut));
 				String id = name.substring(cut + DRAFT_SEPARATOR.length());
-				drafts.put(uuid, QuestDraft.restore(id, f, !qr.getFile(id).exists()));
+				boolean template = id.startsWith(QuestDraft.TEMPLATE_PREFIX);
+				if (template) {
+					id = id.substring(QuestDraft.TEMPLATE_PREFIX.length());
+					drafts.put(uuid, QuestDraft.restore(id, f, !templateFile(id).exists(), true));
+				} else {
+					drafts.put(uuid, QuestDraft.restore(id, f, !qr.getFile(id).exists(), false));
+				}
 			} catch (IllegalArgumentException ex) {
 				si.getLogger().warning("Ignoring quests/drafts/" + f.getName() + ": the name isn't <player uuid>__<quest id>.yml");
 			}
@@ -103,7 +109,7 @@ public class QuestEditor implements Listener {
 		java.util.Set<File> keep = new java.util.HashSet<>();
 		for (Map.Entry<UUID, QuestDraft> e : drafts.entrySet()) {
 			saveDraft(e.getKey(), e.getValue());
-			keep.add(draftFile(e.getKey(), e.getValue().getId()));
+			keep.add(draftFile(e.getKey(), e.getValue()));
 		}
 		if (old != null) {
 			for (File f : old) {
@@ -117,7 +123,7 @@ public class QuestEditor implements Listener {
 	private void saveDraft(UUID uuid, QuestDraft draft) {
 		try {
 			draftFolder().mkdirs();
-			draft.save(draftFile(uuid, draft.getId()));
+			draft.save(draftFile(uuid, draft));
 		} catch (IOException ex) {
 			si.getLogger().log(Level.WARNING, "Could not keep the quest editor draft of " + uuid, ex);
 		}
@@ -125,7 +131,7 @@ public class QuestEditor implements Listener {
 
 	/** Removes a player's kept draft file (after Save or Discard). */
 	private void forgetDraft(UUID uuid, QuestDraft draft) {
-		draftFile(uuid, draft.getId()).delete();
+		draftFile(uuid, draft).delete();
 	}
 
 	public Signolegis getPlugin() {
@@ -147,7 +153,7 @@ public class QuestEditor implements Listener {
 	/** Starts (or resumes) editing a quest and opens its menu. */
 	public void edit(Player player, String id) {
 		QuestDraft current = getDraft(player);
-		if (current != null && current.getId().equals(id)) {
+		if (current != null && current.getId().equals(id) && !current.isTemplate()) {
 			Chat.send(player, ChatColor.YELLOW + "Resuming your unsaved changes to '" + id + "'.");
 			new QuestEditMenu(this, player).show();
 			return;
@@ -173,9 +179,69 @@ public class QuestEditor implements Listener {
 		start(player, copy);
 	}
 
+	// -- Quest templates (quests/templates) ---------
+
+	private File templateFile(String id) {
+		return new File(si.getGeneratedQuests().getTemplateFolder(), id + ".yml");
+	}
+
+	/** Opens the list of quest templates. */
+	public void openTemplateList(Player player) {
+		new TemplateListMenu(this, player, 0).show();
+	}
+
+	/** Starts (or resumes) editing a quest template. */
+	public void editTemplate(Player player, String id) {
+		QuestDraft current = getDraft(player);
+		if (current != null && current.isTemplate() && current.getId().equals(id)) {
+			Chat.send(player, ChatColor.YELLOW + "Resuming your unsaved changes to template '" + id + "'.");
+			new QuestEditMenu(this, player).show();
+			return;
+		}
+		File file = templateFile(id);
+		if (!file.exists()) {
+			Chat.send(player, ChatColor.RED + "There's no template file at quests/templates/" + id + ".yml.");
+			return;
+		}
+		start(player, QuestDraft.loadTemplate(id, file));
+	}
+
+	/** Starts a new, empty quest template. */
+	public void createTemplate(Player player, String id) {
+		start(player, QuestDraft.blankTemplate(id));
+	}
+
+	/** @return true if the id is free for a new template (and valid); otherwise tells the player why not. */
+	public boolean checkNewTemplateId(Player player, String id) {
+		if (!QuestRegister.ID_PATTERN.matcher(id).matches()) {
+			Chat.send(player, ChatColor.RED + "Template ids can only use a-z, 0-9 and _, like lost_ring.");
+			return false;
+		}
+		if (templateFile(id).exists()) {
+			Chat.send(player, ChatColor.RED + "A template with id '" + id + "' already exists.");
+			return false;
+		}
+		return true;
+	}
+
+	/** Deletes a template (after /sg confirm). The file is moved to quests/templates/deleted/. */
+	public void deleteTemplate(Player player, String id) {
+		si.queueConfirm(player, () -> {
+			File folder = new File(si.getGeneratedQuests().getTemplateFolder(), "deleted");
+			folder.mkdirs();
+			File target = new File(folder, id + "-" + System.currentTimeMillis() + ".yml");
+			if (templateFile(id).exists() && !templateFile(id).renameTo(target)) {
+				Chat.send(player, ChatColor.RED + "Couldn't move the template file, so nothing was deleted.");
+				return;
+			}
+			si.getGeneratedQuests().loadTemplates();
+			Chat.send(player, ChatColor.GREEN + "Deleted template '" + id + "'. The file was moved to quests/templates/deleted/" + target.getName() + ".");
+		}, "delete template " + id, "Delete template '" + id + "'? Its file moves to quests/templates/deleted/.");
+	}
+
 	private void start(Player player, QuestDraft draft) {
 		QuestDraft old = drafts.put(player.getUniqueId(), draft);
-		if (old != null && !old.getId().equals(draft.getId())) {
+		if (old != null && !old.draftKey().equals(draft.draftKey())) {
 			forgetDraft(player.getUniqueId(), old);
 			Chat.send(player, ChatColor.YELLOW + "Your unsaved changes to '" + old.getId() + "' were dropped.");
 		}
@@ -186,7 +252,7 @@ public class QuestEditor implements Listener {
 	/** Two admins editing the same quest: whoever saves last overwrites the other. */
 	private void warnOtherEditors(Player player, String id) {
 		for (Map.Entry<UUID, QuestDraft> e : drafts.entrySet()) {
-			if (!e.getKey().equals(player.getUniqueId()) && e.getValue().getId().equals(id)) {
+			if (!e.getKey().equals(player.getUniqueId()) && e.getValue().getId().equals(id) && !e.getValue().isTemplate()) {
 				Player other = Bukkit.getPlayer(e.getKey());
 				String name = other != null ? other.getName() : "someone";
 				Chat.send(player, ChatColor.GOLD + name + " is also editing '" + id + "'. Whoever saves last overwrites the other's changes.");
@@ -221,7 +287,8 @@ public class QuestEditor implements Listener {
 			return false;
 		}
 		String id = draft.getId();
-		List<String> problems = qr.check(id, draft.toYaml());
+		List<String> problems = draft.isTemplate() ? si.getGeneratedQuests().checkTemplate(id, draft.toYaml())
+				: qr.check(id, draft.toYaml());
 		if (!problems.isEmpty()) {
 			Chat.Lines lines = Chat.lines().add(ChatColor.RED + "Not saved. Fix these first:");
 			for (int i = 0; i < problems.size() && i < 8; i++) {
@@ -236,6 +303,22 @@ public class QuestEditor implements Listener {
 			}
 			lines.send(player);
 			return false;
+		}
+		if (draft.isTemplate()) {
+			try {
+				File file = templateFile(id);
+				file.getParentFile().mkdirs();
+				draft.save(file);
+			} catch (IOException ex) {
+				si.getLogger().log(Level.SEVERE, "Could not save quests/templates/" + id + ".yml", ex);
+				Chat.send(player, ChatColor.RED + "Couldn't write the file. See the console.");
+				return false;
+			}
+			si.getGeneratedQuests().loadTemplates();
+			drafts.remove(player.getUniqueId());
+			forgetDraft(player.getUniqueId(), draft);
+			Chat.send(player, ChatColor.GREEN + "Saved template '" + id + "' and reloaded templates. Try it: /sg gen generate " + id);
+			return true;
 		}
 		try {
 			draft.save(qr.getFile(id));
