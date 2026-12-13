@@ -448,6 +448,21 @@ public class QuestManager {
 		return quest.getStages().get(aq.getStage());
 	}
 
+	/** A PAY objective's money has been taken: saved straight away, before the stage is checked. */
+	void markPaid(Player player, String questId, String objectiveId) {
+		ActiveQuest aq = getData(player).getActive(questId);
+		if (aq != null) {
+			aq.setProgress(objectiveId, 1);
+			getData(player).setDirty(true);
+			store.save(player.getUniqueId());
+		}
+	}
+
+	/** @return The confirm screen for PAY objectives. */
+	PayScreen getPayments() {
+		return si.getPayScreen();
+	}
+
 	/**
 	 * Completes one counted objective of the current stage (e.g. a conversation finished), then checks the stage.
 	 * @return false if the quest isn't active or the objective isn't in its current stage.

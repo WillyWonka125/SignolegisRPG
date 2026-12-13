@@ -360,7 +360,11 @@ public class GeneratedQuests implements Listener {
 		t.buildings().forEach(b -> b.putExample(values, "world"));
 		t.people().forEach(person -> person.putExample(values));
 		@SuppressWarnings("unchecked")
-		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(ItemPools.choose(t.body(), null, values), values);
+		Map<String, Object> picks = ItemPools.choose(t.body(), null, values);
+		Map<String, Object> pays = payments(picks, values, null);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(picks, values);
+		setPayments(body, pays);
 		List<String> problems = new ArrayList<>();
 		Set<String> unknown = Placeholders.leftovers(body);
 		if (!unknown.isEmpty()) {
@@ -625,6 +629,53 @@ public class GeneratedQuests implements Listener {
 			}
 		}
 		return list.get(list.size() - 1);
+	}
+
+	/** @return The PAY objectives of a quest body, by objective id. */
+	@SuppressWarnings("unchecked")
+	private static Map<String, Map<String, Object>> payObjectives(Map<String, Object> body) {
+		Map<String, Map<String, Object>> out = new java.util.LinkedHashMap<>();
+		if (body.get("stages") instanceof List<?> stages) {
+			for (Object stage : stages) {
+				if (stage instanceof Map<?, ?> m && m.get("objectives") instanceof Map<?, ?> objectives) {
+					objectives.forEach((id, o) -> {
+						if (o instanceof Map<?, ?> om && "PAY".equalsIgnoreCase(String.valueOf(om.get("type")))) {
+							out.put(String.valueOf(id), (Map<String, Object>) om);
+						}
+					});
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Settles what each PAY objective asks (random from min_amount up to amount, if it has one) and adds the
+	 * {pay.&lt;objective&gt;} values. @param random null = checking a template.
+	 */
+	static Map<String, Object> payments(Map<String, Object> body, Map<String, Object> values, Random random) {
+		Map<String, Object> out = new HashMap<>();
+		payObjectives(body).forEach((id, o) -> {
+			Object amount = Placeholders.apply(o.get("amount"), values);
+			Object min = Placeholders.apply(o.get("min_amount"), values);
+			if (amount instanceof Number high && min instanceof Number low && random != null && high.intValue() > low.intValue()) {
+				amount = low.intValue() + random.nextInt(high.intValue() - low.intValue() + 1);
+			}
+			if (amount != null) {
+				out.put(id, amount);
+				values.put("pay." + id, amount);
+			}
+		});
+		return out;
+	}
+
+	private static void setPayments(Map<String, Object> body, Map<String, Object> pays) {
+		payObjectives(body).forEach((id, o) -> {
+			if (pays.containsKey(id)) {
+				o.put("amount", pays.get(id));
+				o.remove("min_amount");
+			}
+		});
 	}
 
 	/** Gives a target's placeholders its own name too: {camp.name} like {place2.name}. */
@@ -900,7 +951,10 @@ public class GeneratedQuests implements Listener {
 		}
 
 		@SuppressWarnings("unchecked")
+		Map<String, Object> pays = payments(picks, values, random); // fills in {pay.<objective>}
+		@SuppressWarnings("unchecked")
 		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(picks, values);
+		setPayments(body, pays);
 		prepareBody(body);
 		body.putIfAbsent("level", zoneLevel);
 		body.put("travel", (int) Math.round(distance)); // counts toward the quest's complexity

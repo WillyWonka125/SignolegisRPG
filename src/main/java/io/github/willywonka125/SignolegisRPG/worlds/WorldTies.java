@@ -35,6 +35,8 @@ final class WorldTies {
 			return npcs.contains(o.getNpcId());
 		} else if (objective instanceof DeliverObjective o) {
 			return npcs.contains(o.getNpcId());
+		} else if (objective instanceof io.github.willywonka125.SignolegisRPG.quests.objectives.PayObjective o) {
+			return npcs.contains(o.getNpcId());
 		}
 		return world.equalsIgnoreCase(where);
 	}

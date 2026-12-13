@@ -53,6 +53,18 @@ public class MoneyReward implements Reward {
 		return response == null || (boolean) response.getClass().getMethod("transactionSuccess").invoke(response);
 	}
 
+	/** @return The player's money. */
+	public static double balance(Object economy, Player player) throws ReflectiveOperationException {
+		return (double) Class.forName(ECONOMY_CLASS).getMethod("getBalance", OfflinePlayer.class).invoke(economy, player);
+	}
+
+	/** Takes money from the player. @return Whether the economy did it. */
+	public static boolean withdraw(Object economy, Player player, double amount) throws ReflectiveOperationException {
+		Object response = Class.forName(ECONOMY_CLASS).getMethod("withdrawPlayer", OfflinePlayer.class, double.class)
+				.invoke(economy, player, amount);
+		return response != null && (boolean) response.getClass().getMethod("transactionSuccess").invoke(response);
+	}
+
 	/**
 	 * @return The amount as "12 ⛃" (the symbol is currency.symbol in config.yml, default ⛃, which is CrownEconomy's).
 	 * Done here instead of with Vault's format text, which can come back with colour codes or another symbol.

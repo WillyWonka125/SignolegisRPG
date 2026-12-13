@@ -89,6 +89,11 @@ public final class EditorSchemas {
 				new Field("npc", FieldKind.NPC, "NPC", true, "Who to bring the items to."),
 				new Field("items", FieldKind.ITEMS, "Items", true, "Click items in your inventory to add them."),
 				DESCRIPTION);
+		objective("PAY", Material.GOLD_INGOT, "Pay money to an NPC.", Map.of("amount", 50),
+				new Field("npc", FieldKind.NPC, "NPC", true, "Who to pay."),
+				new Field("amount", FieldKind.INT, "Amount", true, "How much money."),
+				new Field("min_amount", FieldKind.INT, "Lowest amount", false, "Templates: ask a random amount from this up to Amount."),
+				DESCRIPTION);
 		objective("TALK", Material.PLAYER_HEAD, "Right-click an NPC.", Map.of(),
 				new Field("npc", FieldKind.NPC, "NPC", true, "Who to talk to."),
 				DESCRIPTION);

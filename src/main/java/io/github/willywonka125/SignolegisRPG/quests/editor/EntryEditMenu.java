@@ -99,7 +99,7 @@ class EntryEditMenu extends EditorMenu {
 
 	/** @return true if this is an objective that can have a conversation. */
 	private boolean talks() {
-		return kind == EntryKind.OBJECTIVE && (entry.getType().equals("TALK") || entry.getType().equals("DELIVER"));
+		return kind == EntryKind.OBJECTIVE && (entry.getType().equals("TALK") || entry.getType().equals("DELIVER") || entry.getType().equals("PAY"));
 	}
 
 	@Override
@@ -139,9 +139,9 @@ class EntryEditMenu extends EditorMenu {
 		if (isTemplate() && usesAmountMenu(field)) {
 			// Fixed, or scaling with how hard and far the target is.
 			String type = entry.getType();
-			String suggested = key.equals("amount") && type.equals("MONEY") ? "money" : key.equals("amount") && type.equals("XP") ? "xp"
+			String suggested = key.equals("amount") && type.equals("PAY") ? "pay" : key.equals("amount") && type.equals("MONEY") ? "money" : key.equals("amount") && type.equals("XP") ? "xp"
 					: key.equals("amount") && type.equals("KILL") ? "kills" : key;
-			int fallback = type.equals("MONEY") ? 25 : type.equals("XP") ? 30 : 1;
+			int fallback = type.equals("PAY") ? 50 : type.equals("MONEY") ? 25 : type.equals("XP") ? 30 : 1;
 			new AmountMenu(editor, player, field.label(), () -> entry.values.get(key), v -> setNumber(key, v), suggested, fallback, this::show).show();
 			return;
 		}
@@ -394,7 +394,7 @@ class EntryEditMenu extends EditorMenu {
 		}
 		String type = entry.getType();
 		return AmountMenu.isScaling(entry.values.get(field.key()))
-				|| field.key().equals("amount") && (type.equals("MONEY") || type.equals("XP") || type.equals("KILL"));
+				|| field.key().equals("amount") && (type.equals("MONEY") || type.equals("XP") || type.equals("KILL") || type.equals("PAY"));
 	}
 
 	private boolean isTemplate() {

@@ -117,6 +117,7 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private FindSpots findSpots = null;
 	private Gear gear = null;
 	private io.github.willywonka125.SignolegisRPG.quests.DeliveryScreen deliveryScreen = null;
+	private io.github.willywonka125.SignolegisRPG.quests.PayScreen payScreen = null;
 	private io.github.willywonka125.SignolegisRPG.visual.ItemAnimator itemAnimator;
 	private final io.github.willywonka125.SignolegisRPG.progression.EnchantMenu enchantMenu = new io.github.willywonka125.SignolegisRPG.progression.EnchantMenu(this);
 	private final io.github.willywonka125.SignolegisRPG.progression.GearUpgrades gearUpgrades = new io.github.willywonka125.SignolegisRPG.progression.GearUpgrades(this);
@@ -196,6 +197,7 @@ public void onEnable() {
 		questListener = new QuestListener(this);
 		questNPCListener = new QuestNPCListener(this);
 		deliveryScreen = new io.github.willywonka125.SignolegisRPG.quests.DeliveryScreen(this);
+		payScreen = new io.github.willywonka125.SignolegisRPG.quests.PayScreen(this);
 		questNotifier = new QuestNotifier(this);
 		questMarkers = new QuestMarkers(this);
 		questWaypoints = new QuestWaypoints(this);
@@ -256,6 +258,7 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(new io.github.willywonka125.SignolegisRPG.skills.CraftingSkills(this, skills), this);
 		getServer().getPluginManager().registerEvents(enchantMenu, this);
 		getServer().getPluginManager().registerEvents(deliveryScreen, this);
+		getServer().getPluginManager().registerEvents(payScreen, this);
 		getServer().getPluginManager().registerEvents(levelRewards, this);
 		getServer().getPluginManager().registerEvents(questItems, this);
 		getServer().getPluginManager().registerEvents(mobGuards, this);
@@ -736,6 +739,7 @@ public void onEnable() {
    public Gear getGear() { return gear; }
 
    public io.github.willywonka125.SignolegisRPG.quests.DeliveryScreen getDeliveryScreen() { return deliveryScreen; }
+   public io.github.willywonka125.SignolegisRPG.quests.PayScreen getPayScreen() { return payScreen; }
    public io.github.willywonka125.SignolegisRPG.progression.EnchantMenu getEnchantMenu() { return enchantMenu; }
    public io.github.willywonka125.SignolegisRPG.progression.GearUpgrades getGearUpgrades() { return gearUpgrades; }
    public io.github.willywonka125.SignolegisRPG.combat.GearListener getGearListener() { return gearListener; }

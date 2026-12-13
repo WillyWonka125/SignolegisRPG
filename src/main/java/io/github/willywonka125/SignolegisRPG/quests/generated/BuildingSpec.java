@@ -42,7 +42,7 @@ record BuildingSpec(String id, List<String> kinds, String in) {
 			"guardhouse", "dock", "barn", "tower", "gatehouse", "plaza");
 
 	/** Placeholder groups that already mean something else. */
-	static final Set<String> RESERVED = Set.of("giver", "place", "reward", "zone", "boss", "relic", "item", "items", "player");
+	static final Set<String> RESERVED = Set.of("giver", "place", "reward", "zone", "boss", "relic", "item", "items", "player", "pay");
 
 	/** @param settlements which targets are settlements, e.g. ["target", "target3"] */
 	static BuildingSpec load(String id, ConfigurationSection s, List<String> settlements) {

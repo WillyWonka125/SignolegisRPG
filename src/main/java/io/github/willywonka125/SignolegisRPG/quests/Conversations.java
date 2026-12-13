@@ -12,6 +12,7 @@ import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
 import io.github.willywonka125.SignolegisRPG.quests.objectives.DeliverObjective;
+import io.github.willywonka125.SignolegisRPG.quests.objectives.PayObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.TalkObjective;
 import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
 import io.github.willywonka125.SignolegisRPG.util.Text;
@@ -97,6 +98,7 @@ public class Conversations {
 					continue;
 				}
 				boolean here = obj instanceof TalkObjective t ? t.getNpcId() == npc.getId()
+						: obj instanceof PayObjective p ? p.getNpcId() == npc.getId()
 						: obj instanceof DeliverObjective d && d.getNpcId() == npc.getId() && d.hasItems(player);
 				if (here) {
 					Talk started = new Talk(quest.getId(), aq.getStage(), e.getKey(), npc.getId(), e.getValue(), nextToken++);
@@ -273,6 +275,16 @@ public class Conversations {
 			}
 			String questId = talk.questId, objectiveId = talk.objectiveId;
 			qm.getDeliveries().open(player, questId, talk.stage, objectiveId, speakerName(player, talk, null), () -> {
+				ActiveQuest now = qm.getData(player).getActive(questId);
+				if (now != null) {
+					complete(player, now, questId, objectiveId, choice);
+				}
+			});
+			return;
+		}
+		if (stage.getObjectives().get(talk.objectiveId) instanceof PayObjective) {
+			String questId = talk.questId, objectiveId = talk.objectiveId;
+			qm.getPayments().open(player, questId, talk.stage, objectiveId, speakerName(player, talk, null), () -> {
 				ActiveQuest now = qm.getData(player).getActive(questId);
 				if (now != null) {
 					complete(player, now, questId, objectiveId, choice);

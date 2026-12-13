@@ -270,6 +270,9 @@ public class QuestWaypoints implements Listener {
 		if (obj instanceof DeliverObjective deliver) {
 			return npcLocation(deliver.getNpcId());
 		}
+		if (obj instanceof io.github.willywonka125.SignolegisRPG.quests.objectives.PayObjective pay) {
+			return npcLocation(pay.getNpcId());
+		}
 		if (obj instanceof EnterObjective enter) {
 			if (enter.getId() != null) {
 				World w = Bukkit.getWorld(enter.getWorld());

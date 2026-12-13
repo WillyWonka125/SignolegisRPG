@@ -37,6 +37,7 @@ import io.github.willywonka125.SignolegisRPG.quests.objectives.CollectObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.FindObjective;
 import io.github.willywonka125.SignolegisRPG.quests.rewards.GearReward;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.DeliverObjective;
+import io.github.willywonka125.SignolegisRPG.quests.objectives.PayObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.EnterObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.KillObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.LevelObjective;
@@ -88,6 +89,7 @@ public class QuestRegister {
 		objectives.register("KILL", KillObjective::new);
 		objectives.register("COLLECT", CollectObjective::new);
 		objectives.register("DELIVER", DeliverObjective::new);
+		objectives.register("PAY", PayObjective::new);
 		objectives.register("TALK", TalkObjective::new);
 		objectives.register("LOCATION", LocationObjective::new);
 		objectives.register("WAIT", WaitObjective::new);
@@ -390,8 +392,8 @@ public class QuestRegister {
 				}
 				stageObjectives.put(objId, o);
 				if (os != null && os.isSet("conversation")) {
-					if (!(o instanceof TalkObjective) && !(o instanceof DeliverObjective)) {
-						logger.warning("Quest (" + where + ", " + objId + "): only TALK and DELIVER objectives can have a conversation.");
+					if (!(o instanceof TalkObjective) && !(o instanceof DeliverObjective) && !(o instanceof PayObjective)) {
+						logger.warning("Quest (" + where + ", " + objId + "): only TALK, DELIVER and PAY objectives can have a conversation.");
 						return null;
 					}
 					try {
@@ -587,7 +589,8 @@ public class QuestRegister {
 			for (int i = 0; i < quest.getStages().size(); i++) {
 				for (Map.Entry<String, Objective> e : quest.getStages().get(i).getObjectives().entrySet()) {
 					int npcId = e.getValue() instanceof TalkObjective t ? t.getNpcId()
-							: e.getValue() instanceof DeliverObjective d ? d.getNpcId() : -1;
+							: e.getValue() instanceof DeliverObjective d ? d.getNpcId()
+							: e.getValue() instanceof PayObjective p ? p.getNpcId() : -1;
 					if (npcId >= 0 && Npcs.get(npcId) == null) {
 						logger.warning("Quest (" + quest.getId() + ", stage " + (i + 1) + ", " + e.getKey()
 								+ "): there is no NPC with id " + npcId + " (use /npc select, then /npc id).");
