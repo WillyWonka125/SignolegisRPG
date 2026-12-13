@@ -211,6 +211,19 @@ public class QuestEditor implements Listener {
 		start(player, QuestDraft.blankTemplate(id));
 	}
 
+	/** Starts a new template that is a copy of an existing one. */
+	public void copyTemplate(Player player, String sourceId, String newId) {
+		File file = templateFile(sourceId);
+		if (!file.exists()) {
+			Chat.send(player, ChatColor.RED + "There's no template file at quests/templates/" + sourceId + ".yml.");
+			return;
+		}
+		QuestDraft source = QuestDraft.loadTemplate(sourceId, file);
+		QuestDraft copy = source.copyAs(newId);
+		copy.name = source.name + " (copy)";
+		start(player, copy);
+	}
+
 	/** @return true if the id is free for a new template (and valid); otherwise tells the player why not. */
 	public boolean checkNewTemplateId(Player player, String id) {
 		if (!QuestRegister.ID_PATTERN.matcher(id).matches()) {

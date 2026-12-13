@@ -68,7 +68,12 @@ public class QuestAdminCommand {
 		}
 
 		case "template" -> {
-			if (args.length > 2) {
+			if (args.length > 4 && args[2].equalsIgnoreCase("copy")) {
+				String to = args[4].toLowerCase();
+				if (si.getQuestEditor().checkNewTemplateId(player, to)) {
+					si.getQuestEditor().copyTemplate(player, args[3].toLowerCase(), to);
+				}
+			} else if (args.length > 2) {
 				String id = args[2].toLowerCase();
 				if (si.getGeneratedQuests().getTemplateFolder().toPath().resolve(id + ".yml").toFile().exists()) {
 					si.getQuestEditor().editTemplate(player, id);
@@ -161,6 +166,7 @@ public class QuestAdminCommand {
 				Chat.title("Quest admin"),
 				Chat.cmd("/sg quest edit [id]", "Open the quest editor."),
 				Chat.cmd("/sg quest template [id]", "Open the template editor (new id = new template)."),
+				Chat.cmd("/sg quest template copy <from> <to>", "Copy a template."),
 				Chat.cmd("/sg quest reload", "Reload all quest files and templates."),
 				Chat.cmd("/sg quest list", "Browse loaded quests."),
 				Chat.cmd("/sg quest here", "Objective lines for where you stand."),

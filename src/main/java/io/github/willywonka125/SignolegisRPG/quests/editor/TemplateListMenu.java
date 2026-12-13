@@ -56,6 +56,7 @@ class TemplateListMenu extends EditorMenu {
 			}
 			lore.add("");
 			lore.add(ChatColor.DARK_GRAY + "Left-click to edit");
+			lore.add(ChatColor.DARK_GRAY + "Right-click to copy");
 			lore.add(ChatColor.DARK_GRAY + "Shift + right-click to delete");
 			button(i, loaded ? Material.WRITABLE_BOOK : Material.BARRIER, ChatColor.GOLD + Text.color(yml.getString("name", id)), lore);
 		}
@@ -111,6 +112,22 @@ class TemplateListMenu extends EditorMenu {
 		String id = ids.get(page * PER_PAGE + slot);
 		if (click == ClickType.LEFT) {
 			editor.editTemplate(player, id);
+		} else if (click == ClickType.RIGHT) {
+			String[] chosen = new String[1];
+			editor.prompt(player, "Type the id for the copy of '" + id + "'.", text -> {
+				String newId = text.toLowerCase();
+				if (!editor.checkNewTemplateId(player, newId)) {
+					return "Pick another id.";
+				}
+				chosen[0] = newId;
+				return null;
+			}, () -> {
+				if (chosen[0] != null) {
+					editor.copyTemplate(player, id, chosen[0]);
+				} else {
+					show();
+				}
+			});
 		} else if (click == ClickType.SHIFT_RIGHT) {
 			player.closeInventory();
 			editor.deleteTemplate(player, id);
