@@ -48,6 +48,8 @@ public class GatheringSkills implements Listener {
 	private final Set<String> placed = new HashSet<>();
 	/** Players whose block breaks are being done by an ability: these give XP only. */
 	private final Set<UUID> chaining = new HashSet<>();
+	/** Placed blocks that were just broken: their drops get no skill bonus (set in onBreak, read in onDrops). */
+	private final Set<String> noBonus = new HashSet<>();
 
 	public GatheringSkills(Signolegis instance, Skills skills) {
 		si = instance;
@@ -90,6 +92,8 @@ public class GatheringSkills implements Listener {
 
 	private static int excavationXp(Material m) {
 		if (!Tag.MINEABLE_SHOVEL.isTagged(m)) return 0;
+		// Not natural ground: made by snow golems, shovels, hoes or landed falling blocks (those are marked as placed too).
+		if (m == Material.SNOW || m == Material.SNOW_BLOCK || m == Material.POWDER_SNOW || m == Material.DIRT_PATH || m == Material.FARMLAND) return 0;
 		return m == Material.CLAY || m == Material.GRAVEL || m == Material.SOUL_SAND || m == Material.SOUL_SOIL ? 2 : 1;
 	}
 
@@ -170,6 +174,17 @@ public class GatheringSkills implements Listener {
 		}
 	}
 
+	/** A falling block (sand, gravel...) that lands is no longer natural ground: no XP or treasure from it. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onLand(org.bukkit.event.entity.EntityChangeBlockEvent e) {
+		if (e.getEntity() instanceof org.bukkit.entity.FallingBlock && !e.getTo().isAir() && excavationXp(e.getTo()) > 0) {
+			if (placed.size() > 200_000) {
+				placed.clear();
+			}
+			placed.add(key(e.getBlock()));
+		}
+	}
+
 	// -- Breaking blocks ----------------------------
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -184,6 +199,12 @@ public class GatheringSkills implements Listener {
 		Material t = Tools.type(tool);
 		boolean chain = chaining.contains(p.getUniqueId());
 		boolean wasPlaced = placed.remove(key(b));
+		if (wasPlaced) {
+			if (noBonus.size() > 1000) {
+				noBonus.clear();
+			}
+			noBonus.add(key(b));
+		}
 
 		if (Tools.isPickaxe(t)) {
 			int xp = miningXp(m);
@@ -320,13 +341,21 @@ public class GatheringSkills implements Listener {
 		skills.addXp(p, Skill.EXCAVATION, jackpot ? 25 : 6);
 	}
 
+	/** @return 0 = common, 1 = middle, 2 = rare: from skills.loot.<name>.rare / .mid (chances; they rise a little with level). */
+	private int lootTier(String name, int level, boolean boost, double defRare, double defMid) {
+		double rare = si.getConfig().getDouble("skills.loot." + name + ".rare", defRare) * (1 + level / 100.0) * (boost ? 2 : 1);
+		double mid = si.getConfig().getDouble("skills.loot." + name + ".mid", defMid) * (1 + level / 200.0);
+		double r = skills.random().nextDouble();
+		return r < rare ? 2 : r < rare + mid ? 1 : 0;
+	}
+
 	private ItemStack digLoot(int level, boolean jackpot) {
-		double r = skills.random().nextDouble() + level / 200.0 + (jackpot ? 0.5 : 0);
-		if (r < 0.6) {
+		int tier = lootTier("excavation", level, jackpot, 0.02, 0.25);
+		if (tier == 0) {
 			Material[] common = { Material.BONE, Material.CLAY_BALL, Material.FLINT, Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.STICK };
 			return new ItemStack(common[skills.random().nextInt(common.length)], 1 + skills.random().nextInt(3));
 		}
-		if (r < 1.1) {
+		if (tier == 1) {
 			Material[] mid = { Material.GOLD_INGOT, Material.IRON_INGOT, Material.COPPER_INGOT, Material.LAPIS_LAZULI, Material.AMETHYST_SHARD, Material.EMERALD };
 			return new ItemStack(mid[skills.random().nextInt(mid.length)], 1 + skills.random().nextInt(2));
 		}
@@ -427,8 +456,15 @@ public class GatheringSkills implements Listener {
 		if (p.getGameMode() == GameMode.CREATIVE || chaining.contains(p.getUniqueId())) {
 			return;
 		}
+		if (noBonus.remove(key(e.getBlock()))) {
+			return; // a block a player placed: no bonus drops
+		}
 		Material m = e.getBlockState().getType();
-		Material t = Tools.type(p.getInventory().getItemInMainHand());
+		ItemStack held = p.getInventory().getItemInMainHand();
+		Material t = Tools.type(held);
+		if (held.containsEnchantment(org.bukkit.enchantments.Enchantment.SILK_TOUCH)) {
+			return; // silk-touched blocks drop themselves: doubling them would be a copy trick
+		}
 		double chance = 0;
 		if (Tools.isPickaxe(t) && isOre(m)) {
 			chance = skills.perk(p, Skill.MINING, "lucky_strike", 0.40) + (active(p, Skill.MINING) ? 0.25 : 0);
@@ -456,8 +492,8 @@ public class GatheringSkills implements Listener {
 		if (e.getState() == PlayerFishEvent.State.FISHING) {
 			var hook = e.getHook();
 			if (active(p, Skill.FISHING)) {
-				hook.setMinWaitTime(10);
-				hook.setMaxWaitTime(30);
+				hook.setMinWaitTime(Math.max(5, si.getConfig().getInt("skills.ability.frenzy_min_wait_ticks", 60)));
+				hook.setMaxWaitTime(Math.max(10, si.getConfig().getInt("skills.ability.frenzy_max_wait_ticks", 140)));
 			} else {
 				double factor = 1 - skills.perk(p, Skill.FISHING, "master_angler", 0.5);
 				hook.setMinWaitTime(Math.max(5, (int) (hook.getMinWaitTime() * factor)));
@@ -485,12 +521,12 @@ public class GatheringSkills implements Listener {
 	}
 
 	private ItemStack fishLoot(int level) {
-		double r = skills.random().nextDouble() + level / 200.0;
-		if (r < 0.6) {
+		int tier = lootTier("fishing", level, false, 0.02, 0.25);
+		if (tier == 0) {
 			Material[] low = { Material.NAME_TAG, Material.LEAD, Material.GOLD_NUGGET, Material.INK_SAC, Material.BOWL };
 			return new ItemStack(low[skills.random().nextInt(low.length)], 1 + skills.random().nextInt(3));
 		}
-		if (r < 1.1) {
+		if (tier == 1) {
 			Material[] mid = { Material.SADDLE, Material.NAUTILUS_SHELL, Material.GOLD_INGOT, Material.EMERALD, Material.PRISMARINE_CRYSTALS };
 			return new ItemStack(mid[skills.random().nextInt(mid.length)]);
 		}

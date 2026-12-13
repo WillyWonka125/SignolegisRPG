@@ -133,6 +133,13 @@ skills:
     duration_base: 6        # seconds at level 1; timed abilities last base + per_level x level
     duration_per_level: 0.12
     cooldown_seconds: 60
+    frenzy_min_wait_ticks: 60   # Feeding Frenzy: a fish bites after this many ticks at the soonest (20 ticks = 1 s)
+    frenzy_max_wait_ticks: 140
+  # Chance of a find being from a better tier (rises with the skill level; a jackpot doubles the rare chance).
+  # Anything not rare or middle is common. Applies to Buried Treasure (excavation) and Treasure Hunter (fishing).
+  loot:
+    excavation: { mid: 0.25, rare: 0.02 }
+    fishing: { mid: 0.25, rare: 0.02 }
 
 # Player levels, zones and gear (SignolegisRPG's own XP: vanilla XP, enchanting and anvils are untouched).
 # Numbers marked DRAFT are placeholders to tune. /sg reload applies changes.

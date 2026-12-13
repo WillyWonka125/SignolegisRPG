@@ -175,30 +175,13 @@ public final class Build {
 
     public void spawn(int lx, int y, int lz, EntityType type) {
         if (!inBounds(lx, y, lz)) return;
-        try {
-            Location loc = new Location(ctx.liveWorld, ctx.baseX + lx + 0.5, y, ctx.baseZ + lz + 0.5);
-            ctx.region.spawnEntity(loc, type);
-        } catch (RuntimeException e) {
-            if (!warnedEntity) {
-                warnedEntity = true;
-                ctx.log.log(Level.WARNING, "Could not spawn " + type + " during generation (further errors hidden)", e);
-            }
-        }
+        ctx.queueSpawn(lx, y, lz, type, false); // spawned (and checked) once the whole chunk is built
     }
 
     /** A villager (adult or child) standing at this spot. */
     public void spawnVillager(int lx, int y, int lz, boolean child) {
         if (!inBounds(lx, y, lz)) return;
-        try {
-            Location loc = new Location(ctx.liveWorld, ctx.baseX + lx + 0.5, y, ctx.baseZ + lz + 0.5);
-            org.bukkit.entity.Entity e = ctx.region.spawnEntity(loc, EntityType.VILLAGER);
-            if (child && e instanceof org.bukkit.entity.Ageable a) a.setBaby();
-        } catch (RuntimeException e) {
-            if (!warnedEntity) {
-                warnedEntity = true;
-                ctx.log.log(Level.WARNING, "Could not spawn a villager during generation (further errors hidden)", e);
-            }
-        }
+        ctx.queueSpawn(lx, y, lz, EntityType.VILLAGER, child);
     }
 
     // ---------------------------------------------------------------- decay

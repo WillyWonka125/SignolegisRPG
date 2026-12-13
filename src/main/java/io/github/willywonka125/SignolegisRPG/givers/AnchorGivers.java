@@ -22,6 +22,8 @@ import org.bukkit.Registry;
 import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
@@ -66,6 +68,10 @@ public class AnchorGivers implements Listener {
 	/** Tries (one per RETRY_MS with a player present) before a place without NPC spots gets the fallback giver. */
 	private static final int FALLBACK_AFTER = 10;
 	private static final String FILE = "givers.yml";
+	/** Givers made per fill step: more are made a couple of ticks later, so a capitol doesn't spawn them all at once. */
+	private static final int PER_STEP = 2;
+	private static final long NPC_CACHE_MS = 5_000L;
+	private static final long WARM_MS = 120_000L;
 
 	/** What's known about one place. */
 	static final class PlaceState {
@@ -90,6 +96,13 @@ public class AnchorGivers implements Listener {
 	/** By place key. */
 	private final Map<String, PlaceState> states = new LinkedHashMap<>();
 	private boolean citizensReady = false;
+	private boolean dirty = false;
+	/** Auto-givers by place key, rebuilt at most every few seconds (the Citizens registry is walked in full to make it). */
+	private Map<String, List<NPC>> npcCache = null;
+	private long npcCacheAt = 0;
+	/** Places whose map data was read from disk lately (off the main thread), so reading it again is quick. */
+	private final Map<String, Long> warmAt = new java.util.HashMap<>();
+	private final Set<String> warming = new HashSet<>();
 
 	public AnchorGivers(Signolegis instance) {
 		si = instance;
@@ -193,6 +206,7 @@ public class AnchorGivers implements Listener {
 
 	/** Every few seconds: fill the places players are standing in (already inside at startup, retries). */
 	private void scan() {
+		flush();
 		if (!citizensReady || !isEnabled()) {
 			return;
 		}
@@ -237,6 +251,9 @@ public class AnchorGivers implements Listener {
 		if (!force && (state.done || now - state.lastTry < RETRY_MS)) {
 			return 0;
 		}
+		if (!force && !warm(w, p, key)) {
+			return 0; // reading the place's data in the background; the next scan carries on
+		}
 		state.lastTry = now;
 		state.attempts++;
 
@@ -262,7 +279,12 @@ public class AnchorGivers implements Listener {
 		if (all) {
 			need = free.size();
 		}
+		boolean more = false;
 		while (need > 0) {
+			if (made >= PER_STEP) {
+				more = true;
+				break;
+			}
 			// Best free spot in a loaded chunk: a job not here yet, then by job_order.
 			AnchorRef best = free.stream().filter(a -> w.isChunkLoaded(a.x() >> 4, a.z() >> 4))
 					.min(Comparator.comparingInt((AnchorRef a) -> usedJobs.contains(a.hint().trim().toLowerCase(Locale.ROOT)) ? 1 : 0)
@@ -282,6 +304,12 @@ public class AnchorGivers implements Listener {
 			}
 		}
 
+		if (more) {
+			// The rest a couple of ticks later (forced: it isn't a new try).
+			Bukkit.getScheduler().runTaskLater(si, () -> fill(w, p, true, all), 2L);
+			save();
+			return made;
+		}
 		if (need <= 0) {
 			state.done = true;
 		} else if (state.attempts >= FALLBACK_AFTER) {
@@ -331,8 +359,21 @@ public class AnchorGivers implements Listener {
 			}
 			npc.getOrAddTrait(QuestNPC.class).setPools(pools);
 			npc.getOrAddTrait(AnchorNpc.class).set(key, w.getName(), w.getUID().toString(), job, spot);
-			at.setYaw(random.nextFloat() * 360f);
-			npc.spawn(at);
+			Location safe = safeSpot(at);
+			if (safe == null) {
+				logger.warning("Quest giver spot at " + p.name() + " (" + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ()
+						+ ") has no free space (blocked or no floor); skipped.");
+				npc.destroy();
+				return null;
+			}
+			safe.setYaw(random.nextFloat() * 360f);
+			// A villager the world generator put on this spot would stand inside the giver.
+			for (Entity e : safe.getWorld().getNearbyEntities(safe, 1.5, 2, 1.5, en -> en instanceof Villager && !en.hasMetadata("NPC"))) {
+				e.remove();
+			}
+			npc.spawn(safe);
+			npcCache = null;
+			at = safe;
 		} catch (RuntimeException ex) {
 			logger.log(Level.WARNING, "Could not create a quest giver (" + job + ") at " + p.name(), ex);
 			return null;
@@ -340,6 +381,41 @@ public class AnchorGivers implements Listener {
 		logger.info("Quest giver " + name + " (#" + npc.getId() + ") created at " + p.name() + " (" + at.getBlockX() + " " + at.getBlockY()
 				+ " " + at.getBlockZ() + ").");
 		return npc;
+	}
+
+	/** @return The spot itself, or the first free one up to 2 blocks above it (feet and head free, floor below); null if none. */
+	private static Location safeSpot(Location at) {
+		Block b = at.getBlock();
+		for (int dy = 0; dy <= 2; dy++) {
+			Block feet = b.getRelative(0, dy, 0);
+			if (feet.isPassable() && !feet.isLiquid() && feet.getRelative(0, 1, 0).isPassable() && !feet.getRelative(0, 1, 0).isLiquid()
+					&& feet.getRelative(0, -1, 0).getType().isSolid()) {
+				return new Location(at.getWorld(), feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
+			}
+		}
+		return null;
+	}
+
+	/** @return true if the place's map data is in memory; if not, starts reading it off the main thread. */
+	private boolean warm(World w, PlaceRef p, String key) {
+		Long t = warmAt.get(key);
+		if (t != null && System.currentTimeMillis() - t < WARM_MS) {
+			return true;
+		}
+		if (warming.add(key)) {
+			Bukkit.getScheduler().runTaskAsynchronously(si, () -> {
+				try {
+					si.getPlaces().anchorsOf(w, p.kind(), p.id(), "NPC"); // loads the place's files; the store is thread-safe
+				} catch (RuntimeException ex) {
+					logger.log(Level.WARNING, "Could not read the map data of " + p.name(), ex);
+				}
+				Bukkit.getScheduler().runTask(si, () -> {
+					warming.remove(key);
+					warmAt.put(key, System.currentTimeMillis());
+				});
+			});
+		}
+		return false;
 	}
 
 	private String randomName() {
@@ -444,14 +520,13 @@ public class AnchorGivers implements Listener {
 
 	/** @return The auto-givers of a place that still exist. */
 	public List<NPC> npcsOf(String placeKey) {
-		List<NPC> out = new ArrayList<>();
-		for (NPC npc : CitizensAPI.getNPCRegistry()) {
-			AnchorNpc t = npc.getTraitNullable(AnchorNpc.class);
-			if (t != null && t.getPlace().equals(placeKey)) {
-				out.add(npc);
-			}
+		long now = System.currentTimeMillis();
+		if (npcCache == null || now - npcCacheAt > NPC_CACHE_MS) {
+			npcCache = allNpcs();
+			npcCacheAt = now;
 		}
-		return out;
+		List<NPC> cached = npcCache.get(placeKey);
+		return cached == null ? new ArrayList<>() : new ArrayList<>(cached);
 	}
 
 	/** @return Every auto-giver, by place key. */
@@ -476,6 +551,7 @@ public class AnchorGivers implements Listener {
 		List<NPC> npcs = npcsOf(key);
 		npcs.forEach(npc -> si.getChestRegister().deleteGiverChests(Giver.npcKey(npc.getId())));
 		npcs.forEach(NPC::destroy);
+		npcCache = null;
 		if (again) {
 			states.remove(key);
 		} else {
@@ -511,6 +587,7 @@ public class AnchorGivers implements Listener {
 			if (w != null && !w.getUID().toString().equals(t.getWorldUid())) {
 				si.getChestRegister().deleteGiverChests(Giver.npcKey(npc.getId()));
 				npc.destroy();
+				npcCache = null;
 				removed++;
 			}
 		}
@@ -552,7 +629,21 @@ public class AnchorGivers implements Listener {
 		}
 	}
 
+	/** Marks givers.yml as changed; it is written by the next scan (every 10 s) or on shutdown. */
 	private void save() {
+		dirty = true;
+	}
+
+	/** Writes givers.yml if something changed. */
+	public void flush() {
+		if (!dirty) {
+			return;
+		}
+		dirty = false;
+		write();
+	}
+
+	private void write() {
 		YamlConfiguration yml = new YamlConfiguration();
 		yml.options().setHeader(List.of("Places that got quest givers (world/kind:id). Managed by the plugin.",
 				"Remove a place's entry (server stopped) or use /sg givers reset to let it get new givers."));

@@ -448,7 +448,31 @@ public class GeneratedQuests implements Listener {
 		}
 	}
 
+	private boolean stateDirty = false;
+
+	/** Marks the state as changed; it is written a few seconds later (many changes in a row make one write). */
 	private void saveState() {
+		stateDirty = true;
+		if (si.isEnabled() && !flushScheduled) {
+			flushScheduled = true;
+			Bukkit.getScheduler().runTaskLater(si, () -> {
+				flushScheduled = false;
+				flush();
+			}, 100L);
+		}
+	}
+
+	private boolean flushScheduled = false;
+
+	/** Writes the state now if it changed (also called on shutdown). */
+	public void flush() {
+		if (stateDirty) {
+			stateDirty = false;
+			writeState();
+		}
+	}
+
+	private void writeState() {
 		YamlConfiguration yml = new YamlConfiguration();
 		yml.options().setHeader(List.of("Generated quest state: offers, who is doing what, claims. Managed by the plugin; don't edit while the server runs."));
 		yml.set("last_refresh", lastRefresh);
