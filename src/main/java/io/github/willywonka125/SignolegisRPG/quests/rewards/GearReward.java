@@ -158,6 +158,11 @@ public class GearReward implements Reward {
 		}
 		meta.setDisplayName(name != null ? name : generatedName(m, good));
 		item.setItemMeta(meta);
+		si.getGear().rollRarity(item, good ? strength() : 0);
+		if (random.nextDouble() < (good ? 0.25 : 0.05)) {
+			io.github.willywonka125.SignolegisRPG.progression.GearSet[] sets = io.github.willywonka125.SignolegisRPG.progression.GearSet.values();
+			si.getGear().setSet(item, sets[random.nextInt(sets.length)]); // armour only; ignored for weapons
+		}
 		si.getGear().setLevel(item, level);
 		return item;
 	}

@@ -96,6 +96,11 @@ public class CombatListener implements Listener {
 			return;
 		}
 		Entity damager = e.getDamager();
+		if (victim instanceof Player dodger && random.nextDouble() < stats.total(dodger, false).get(Stat.DODGE)) {
+			e.setCancelled(true);
+			actionBar(dodger, ChatColor.AQUA + "Dodged!");
+			return;
+		}
 		Entity source = damager instanceof Projectile pr && pr.getShooter() instanceof Entity s ? s : damager;
 		double damage;
 		boolean crit = false;
@@ -137,6 +142,12 @@ public class CombatListener implements Listener {
 			lastCrit = e;
 			victim.getWorld().spawnParticle(Particle.CRIT, victim.getLocation().add(0, victim.getHeight() * 0.7, 0), 18, 0.3, 0.3, 0.3, 0.2);
 			victim.getWorld().playSound(victim.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1f);
+		}
+		if (source instanceof Player thief) {
+			double steal = stats.total(thief, damager instanceof Projectile).get(Stat.LIFESTEAL);
+			if (steal > 0) {
+				heal(thief, finalDamage * steal);
+			}
 		}
 		if (source instanceof LivingEntity mob && mobs.modifierOf(mob) == MobModifier.VAMPIRIC) {
 			heal(mob, finalDamage * 0.3);

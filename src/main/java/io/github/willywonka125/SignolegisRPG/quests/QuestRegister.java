@@ -102,6 +102,7 @@ public class QuestRegister {
 		rewards.register("COMMAND", CommandReward::new);
 		rewards.register("MONEY", s -> new MoneyReward(s, logger));
 		rewards.register("GEAR", GearReward::new);
+		rewards.register("SKILL_XP", io.github.willywonka125.SignolegisRPG.skills.SkillXpReward::new);
 
 		conditions = new TypeRegistry<>("condition", logger);
 		conditions.register("QUEST_COMPLETED", s -> new QuestCompletedCondition(s, si));

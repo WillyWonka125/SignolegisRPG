@@ -130,6 +130,47 @@ public class LevelCommand {
 			Chat.ok(player, "The item in your hand is now level " + set + "."
 					+ (set < level ? ChatColor.GRAY + " Its material caps it at " + set + "." : ""));
 		}
+		case "rarity" -> {
+			Rarity r = Rarity.parse(args.length > 2 ? args[2] : "");
+			if (r == null) {
+				Chat.usage(player, "/sg gear rarity <crappy|common|uncommon|rare|epic|legendary|mythic|godlike>");
+				return;
+			}
+			if (!gear.setRarity(item, r)) {
+				Chat.error(player, "Only weapons, tools and armour have a rarity.");
+				return;
+			}
+			si.getGearListener().refreshWarnings(player);
+			Chat.ok(player, "The item in your hand is now " + r.display() + ChatColor.GREEN + " (level " + gear.getLevel(item) + ", cap " + gear.cap(item) + ").");
+		}
+		case "set" -> {
+			GearSet set = GearSet.parse(args.length > 2 ? args[2] : "");
+			if (!gear.setSet(item, args.length > 2 && args[2].equalsIgnoreCase("none") ? null : set)) {
+				Chat.error(player, "Hold a piece of armour. Usage: /sg gear set <duelist|warden|wanderer|bloodthirster|nightstalker|ironbound|none>");
+				return;
+			}
+			Chat.ok(player, "Set changed.");
+		}
+		case "essence" -> {
+			int n = 1;
+			try {
+				n = args.length > 2 ? Math.max(1, Math.min(64, Integer.parseInt(args[2]))) : 1;
+			} catch (NumberFormatException ignored) {
+				// keep 1
+			}
+			player.getInventory().addItem(si.getGearUpgrades().essence(n));
+			Chat.ok(player, "Given " + n + " Arcane Essence.");
+		}
+		case "stone" -> {
+			int n = 1;
+			try {
+				n = args.length > 2 ? Math.max(1, Math.min(64, Integer.parseInt(args[2]))) : 1;
+			} catch (NumberFormatException ignored) {
+				// keep 1
+			}
+			player.getInventory().addItem(si.getGearUpgrades().stone(n));
+			Chat.ok(player, "Given " + n + " upgrade stone" + (n == 1 ? "" : "s") + ".");
+		}
 		case "clear" -> {
 			gear.clear(item);
 			Chat.ok(player, "The item in your hand is a plain level 1 item again. Its stats re-roll when it's set up.");
@@ -142,7 +183,7 @@ public class LevelCommand {
 			}
 			int playerLevel = si.getLevels().getLevel(player);
 			double eff = gear.effectiveness(item, playerLevel);
-			int cap = gear.cap(item.getType());
+			int cap = gear.cap(item);
 			Chat.Lines lines = Chat.lines().add(Chat.title("Gear level " + level + (cap == Integer.MAX_VALUE ? "" : " / " + cap))
 					+ ChatColor.GRAY + " - " + Math.round(eff * 100) + "% effective at your level (" + playerLevel + ")");
 			gear.stats(item).asMap().forEach((stat, v) -> {

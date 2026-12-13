@@ -1,0 +1,290 @@
+package io.github.willywonka125.SignolegisRPG.progression;
+
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+
+import org.bukkit.ChatColor;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Monster;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.skills.CraftingSkills;
+import io.github.willywonka125.SignolegisRPG.skills.Skill;
+import io.github.willywonka125.SignolegisRPG.skills.Skills;
+import io.github.willywonka125.SignolegisRPG.quests.rewards.MoneyReward;
+import io.github.willywonka125.SignolegisRPG.util.Chat;
+
+/**
+ * Two ways to raise an item's gear level (all numbers are drafts, in config under gear_upgrades):
+ * <ul>
+ * <li>Upgrade stones: drop from hostile mobs; put one on gear in your inventory (click the gear while holding the stone) for +1 level.</li>
+ * <li>Smithing table: hold gear and right-click a smithing table to upgrade it for materials and coins
+ * (sneak + right-click shows the price). Cost rises with level and rarity.</li>
+ * </ul>
+ */
+public class GearUpgrades implements Listener {
+
+	private final Signolegis si;
+	private final NamespacedKey stoneKey;
+	private final NamespacedKey essenceKey;
+	private final Random random = new Random();
+
+	public GearUpgrades(Signolegis si) {
+		this.si = si;
+		stoneKey = new NamespacedKey(si, "upgrade_stone");
+		essenceKey = new NamespacedKey(si, "arcane_essence");
+	}
+
+	// -- Stones -------------------------------------
+
+	public ItemStack stone(int amount) {
+		ItemStack item = new ItemStack(Material.AMETHYST_SHARD, amount);
+		ItemMeta meta = item.getItemMeta();
+		meta.setDisplayName(ChatColor.LIGHT_PURPLE + "Upgrade Stone");
+		meta.setLore(List.of(ChatColor.GRAY + "Click gear in your inventory with this", ChatColor.GRAY + "to raise its level by 1."));
+		meta.getPersistentDataContainer().set(stoneKey, PersistentDataType.BYTE, (byte) 1);
+		item.setItemMeta(meta);
+		return item;
+	}
+
+	public boolean isStone(ItemStack item) {
+		return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(stoneKey, PersistentDataType.BYTE);
+	}
+
+	// -- Arcane Essence (paid for enchanting) -------
+
+	public ItemStack essence(int amount) {
+		ItemStack item = new ItemStack(Material.PRISMARINE_CRYSTALS, amount);
+		ItemMeta meta = item.getItemMeta();
+		meta.setDisplayName(ChatColor.DARK_AQUA + "Arcane Essence");
+		meta.setLore(List.of(ChatColor.GRAY + "Used to pay for enchanting at an", ChatColor.GRAY + "enchanting table or an Enchantress."));
+		meta.getPersistentDataContainer().set(essenceKey, PersistentDataType.BYTE, (byte) 1);
+		item.setItemMeta(meta);
+		return item;
+	}
+
+	public boolean isEssence(ItemStack item) {
+		return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(essenceKey, PersistentDataType.BYTE);
+	}
+
+	/** @return How much Arcane Essence the player carries. */
+	public int countEssence(Player p) {
+		int n = 0;
+		for (ItemStack it : p.getInventory().getContents()) {
+			if (isEssence(it)) {
+				n += it.getAmount();
+			}
+		}
+		return n;
+	}
+
+	/** Takes this much Arcane Essence (call only after countEssence says it is there). */
+	public void takeEssence(Player p, int amount) {
+		ItemStack[] contents = p.getInventory().getContents();
+		for (int i = 0; i < contents.length && amount > 0; i++) {
+			ItemStack it = contents[i];
+			if (isEssence(it)) {
+				int take = Math.min(amount, it.getAmount());
+				it.setAmount(it.getAmount() - take);
+				p.getInventory().setItem(i, it.getAmount() > 0 ? it : null);
+				amount -= take;
+			}
+		}
+	}
+
+	@EventHandler(ignoreCancelled = true)
+	public void onClick(InventoryClickEvent e) {
+		ItemStack cursor = e.getCursor();
+		ItemStack target = e.getCurrentItem();
+		if (!(e.getWhoClicked() instanceof Player player) || !isStone(cursor) || !Gear.isGear(target)) {
+			return;
+		}
+		e.setCancelled(true);
+		Gear gear = si.getGear();
+		if (gear.getLevel(target) >= gear.cap(target)) {
+			Chat.warn(player, "That item is at its level cap (" + gear.cap(target) + ").");
+			return;
+		}
+		gear.setLevel(target, gear.getLevel(target) + 1);
+		cursor.setAmount(cursor.getAmount() - 1);
+		e.getView().setCursor(cursor.getAmount() > 0 ? cursor : null);
+		si.getGearListener().refreshWarnings(player);
+		Chat.ok(player, "Upgraded to level " + gear.getLevel(target) + ".");
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onMobDeath(EntityDeathEvent e) {
+		if (e.getEntity().getKiller() == null || !(e.getEntity() instanceof Monster)) {
+			return;
+		}
+		if (random.nextDouble() < si.getConfig().getDouble("gear_upgrades.stone_drop_chance", 0.02)) {
+			e.getDrops().add(stone(1));
+		}
+		if (random.nextDouble() < si.getConfig().getDouble("gear_upgrades.essence_drop_chance", 0.05)) {
+			e.getDrops().add(essence(1));
+		}
+	}
+
+	// -- Smithing table -----------------------------
+
+	/** The material an upgrade is paid in, from the item's material (iron, diamond...). */
+	static Material costMaterial(Material m) {
+		String n = m.name();
+		if (n.startsWith("NETHERITE_")) return Material.NETHERITE_INGOT;
+		if (n.startsWith("DIAMOND_")) return Material.DIAMOND;
+		if (n.startsWith("GOLDEN_")) return Material.GOLD_INGOT;
+		if (n.startsWith("STONE_")) return Material.COBBLESTONE;
+		if (n.startsWith("LEATHER_")) return Material.LEATHER;
+		if (n.startsWith("WOODEN_") || n.equals("BOW") || n.equals("CROSSBOW")) return Material.OAK_PLANKS;
+		return Material.IRON_INGOT;
+	}
+
+	/** @return Materials needed to go from this level to the next. */
+	int materialCost(int level) {
+		return 1 + (int) (level * si.getConfig().getDouble("gear_upgrades.materials_per_level", 0.2));
+	}
+
+	/** @return Coins needed to go from this level to the next, scaled up by rarity. */
+	double coinCost(int level, Rarity rarity) {
+		return Math.round(level * si.getConfig().getDouble("gear_upgrades.coins_per_level", 20) * (1 + 0.25 * rarity.ordinal()));
+	}
+
+	@EventHandler(ignoreCancelled = true)
+	public void onSmithingTable(PlayerInteractEvent e) {
+		if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND || e.getClickedBlock() == null) {
+			return;
+		}
+		Material block = e.getClickedBlock().getType();
+		boolean reforge = block == Material.BLAST_FURNACE;
+		if (block != Material.SMITHING_TABLE && !reforge) {
+			return;
+		}
+		Player player = e.getPlayer();
+		ItemStack item = player.getInventory().getItemInMainHand();
+		if (!Gear.isGear(item)) {
+			return; // normal smithing table / blast furnace
+		}
+		e.setCancelled(true);
+		Gear gear = si.getGear();
+		int level = gear.getLevel(item);
+		int cap = gear.cap(item);
+		Rarity rarity = gear.getRarity(item);
+		if (!reforge && level >= cap) {
+			Chat.warn(player, "That item is at its level cap (" + cap + ").");
+			return;
+		}
+		Skill skill = CraftingSkills.skillFor(item.getType());
+		Material mat = costMaterial(item.getType());
+		int mats = reforge ? 2 * materialCost(level) : materialCost(level);
+		double coins = coinCost(level, rarity) * (reforge ? 1.5 : 1);
+		Object econ = MoneyReward.economy();
+		String price = mats + " " + mat.name().toLowerCase(Locale.ROOT).replace('_', ' ')
+				+ (econ != null ? " and " + MoneyReward.format(econ, coins) : "");
+		String what = reforge ? "Reforging this" : "Upgrading to level " + (level + 1);
+		if (player.isSneaking()) {
+			Chat.ok(player, what + " costs " + price + ". Right-click without sneaking to pay."
+					+ (reforge ? " Rerolls its bonus stats, with a " + Math.round(bumpChance(rarity) * 100) + "% chance of a better rarity." : ""));
+			return;
+		}
+		String missing = missing(player, mat, mats, econ, coins);
+		if (missing != null) {
+			Chat.error(player, missing);
+			return;
+		}
+		if (econ != null && !withdraw(econ, player, coins)) {
+			Chat.error(player, "The payment didn't go through.");
+			return;
+		}
+		Skills skills = si.getSkills();
+		boolean frugal = !reforge && skills != null && skill != null && skills.roll(skills.perk(player, skill, "frugal", 0.30));
+		if (!frugal) {
+			player.getInventory().removeItem(new ItemStack(mat, mats));
+		}
+		if (reforge) {
+			Rarity next = Rarity.values()[Math.min(Rarity.values().length - 1, rarity.ordinal() + 1)];
+			boolean bump = next != rarity && random.nextDouble() < bumpChance(rarity);
+			gear.setRarity(item, bump ? next : rarity);
+			si.getGearListener().refreshWarnings(player);
+			Chat.ok(player, "Reforged! " + (bump ? "It is now " + gear.getRarity(item).display() + ChatColor.GREEN + "." : "Its bonus stats were rerolled."));
+		} else {
+			gear.setLevel(item, level + 1);
+			si.getGearListener().refreshWarnings(player);
+			Chat.ok(player, "Upgraded to level " + gear.getLevel(item) + (frugal ? ", and your Frugal Smith saved the materials!" : " for " + price + "."));
+		}
+		if (skills != null && skill != null) {
+			skills.addXp(player, skill, 5 + level);
+		}
+	}
+
+	/** @return The chance a reforge raises rarity: halves for each tier above Epic, none for Godlike. */
+	double bumpChance(Rarity r) {
+		if (r == Rarity.values()[Rarity.values().length - 1]) {
+			return 0;
+		}
+		return si.getConfig().getDouble("gear_upgrades.reforge_bump_chance", 0.05) * Math.pow(0.5, Math.max(0, r.ordinal() - Rarity.EPIC.ordinal()));
+	}
+
+	/**
+	 * @return "You are missing 3 iron ingot and 12 ⛃" listing only what is short, or null if the player has it all.
+	 * econ may be null (no coin cost).
+	 */
+	public static String missing(Player player, Material mat, int mats, Object econ, double coins) {
+		List<String> parts = new java.util.ArrayList<>();
+		int have = 0;
+		for (ItemStack it : player.getInventory().getContents()) {
+			if (it != null && it.getType() == mat && !it.hasItemMeta()) {
+				have += it.getAmount();
+			}
+		}
+		if (have < mats) {
+			parts.add((mats - have) + " " + mat.name().toLowerCase(Locale.ROOT).replace('_', ' '));
+		}
+		if (econ != null) {
+			double short_ = coins - balance(econ, player);
+			if (short_ > 0.0001) {
+				parts.add(MoneyReward.format(econ, Math.ceil(short_)));
+			}
+		}
+		return parts.isEmpty() ? null : "You are missing " + String.join(" and ", parts) + ".";
+	}
+
+	/** @return The player's Vault balance (0 if it can't be read). */
+	public static double balance(Object econ, Player player) {
+		try {
+			Class<?> c = Class.forName("net.milkbowl.vault.economy.Economy");
+			return ((Number) c.getMethod("getBalance", org.bukkit.OfflinePlayer.class).invoke(econ, player)).doubleValue();
+		} catch (ReflectiveOperationException ex) {
+			return 0;
+		}
+	}
+
+	/** Takes coins through Vault if the player has them. */
+	public static boolean withdraw(Object econ, Player player, double amount) {
+		try {
+			Class<?> c = Class.forName("net.milkbowl.vault.economy.Economy");
+			Method has = c.getMethod("has", org.bukkit.OfflinePlayer.class, double.class);
+			if (!(boolean) has.invoke(econ, player, amount)) {
+				return false;
+			}
+			Object r = c.getMethod("withdrawPlayer", org.bukkit.OfflinePlayer.class, double.class).invoke(econ, player, amount);
+			return r == null || (boolean) r.getClass().getMethod("transactionSuccess").invoke(r);
+		} catch (ReflectiveOperationException ex) {
+			return false;
+		}
+	}
+}

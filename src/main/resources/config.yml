@@ -70,7 +70,7 @@ swg:
     # Jobs (swg's NPC spot hints) that never become givers.
     excluded_jobs: [bandit, prisoner, gate guard, lord, monarch]
     # Jobs listed first are picked first; different jobs come before repeats.
-    job_order: [innkeeper, priest, blacksmith, merchant, librarian, steward, guard, watchman, wizard,
+    job_order: [innkeeper, priest, enchantress, blacksmith, merchant, librarian, steward, guard, watchman, wizard,
       farmer, miller, herder, woodcutter, miner, gravedigger, baker, apothecary, watch captain, bishop,
       chancellor, master, stablehand, fisherman, servant]
     # A settlement with no NPC spots gets one giver with this job at its plaza.
@@ -86,6 +86,7 @@ swg:
     professions:
       innkeeper: butcher
       priest: cleric
+      enchantress: cleric
       blacksmith: armorer
       merchant: cartographer
       librarian: librarian
@@ -111,6 +112,27 @@ swg:
     names: [Aldric, Mara, Edwin, Isolde, Garrick, Wren, Tobias, Elspeth, Bram, Rowena, Osric, Maud,
       Cedric, Hilda, Fenwick, Agnes, Leofric, Brenna, Godwin, Ysolde, Corin, Ethel, Hamund, Tamsin,
       Alaric, Sybil, Dunstan, Merry, Oswin, Gwen, Rolf, Edith, Percival, Nell, Thorne, Avice]
+
+# Player skills (Mining, Woodcutting, Herbalism, Excavation, Fishing, Swords, Axes, Archery, Unarmed, Acrobatics).
+# All numbers are DRAFT. Skill levels are separate from the player level. /sg reload applies changes.
+# Perk strengths have defaults in the code; override one with skills.perks.<skill>.<perk>.max (the chance or
+# bonus at full level, 0.25 = 25%) and .full_level, e.g. skills.perks.mining.lucky_strike.max: 0.5
+skills:
+  max_level: 100
+  # XP needed to go from level L to L+1: base x L ^ exponent.
+  xp:
+    base: 20
+    exponent: 1.6
+  xp_multiplier: 1.0
+  xp_popup: true            # action-bar "+3 XP" on each gain
+  combat_xp_per_damage: 0.5 # combat skill XP per point of damage dealt to a mob (max 40 per hit)
+  quest_xp_factor: 0.5      # { type: SKILL_XP, size: ... } gives this share of the same-size XP reward
+  unlock_active: 5          # level the active ability unlocks at
+  unlock_rare: 70           # level the rare passive unlocks at
+  ability:
+    duration_base: 6        # seconds at level 1; timed abilities last base + per_level x level
+    duration_per_level: 0.12
+    cooldown_seconds: 60
 
 # Player levels, zones and gear (SignolegisRPG's own XP: vanilla XP, enchanting and anvils are untouched).
 # Numbers marked DRAFT are placeholders to tune. /sg reload applies changes.
@@ -269,3 +291,39 @@ combat:
     # Mob XP = xp_base x level ^ xp_exponent x the mob's strength (its type and modifier).
     xp_base: 2
     xp_exponent: 1.3
+
+# Ways to raise gear level (DRAFT numbers). Stones drop from hostile mobs killed by players; the smithing table
+# (right-click it holding gear; sneak to see the price) costs materials (from the item's material) and coins (Vault).
+gear_upgrades:
+  stone_drop_chance: 0.02
+  materials_per_level: 0.2   # materials = 1 + level x this
+  coins_per_level: 20        # coins = level x this x (1 + 0.25 per rarity step above Crappy)
+  essence_drop_chance: 0.05  # Arcane Essence (pays for enchanting) from hostile mobs
+  reforge_bump_chance: 0.05  # reforging (right-click a blast furnace holding gear): chance of +1 rarity, halves above Epic
+
+# Enchanting (DRAFT numbers). Enchanting table (right-click holding gear, or sneak for the normal table) and
+# Enchantress NPCs. Each level costs lapis lazuli = the level, coins, and Arcane Essence. The table can fail
+# (chance below; the Enchanting skill lowers it) and a failure can curse the item (-5% stats). Enchantresses
+# never fail, charge more, and sell exclusive enchants, and can lift curses.
+gear_enchanting:
+  coins_per_level: 50
+  essence_per_level: 1
+  custom_cost_multiplier: 2     # Signolegis enchants cost this much more coins than vanilla ones
+  enchantress_multiplier: 2     # coin price at an Enchantress
+  fail_base: 0.05               # failure chance = fail_base + fail_per_level x (new level - 1), x1.5 for Signolegis enchants
+  fail_per_level: 0.07
+  fail_max: 0.75
+  curse_chance_on_fail: 0.25
+  uncurse_coins: 300
+  uncurse_essence: 5
+
+# Gear found in loot chests becomes Signolegis gear (DRAFT): rarity rolled with this luck (0 = normal odds,
+# 1 = strongly toward rare); level = zone level x a random 60%-100%.
+gear_loot:
+  enabled: true
+  luck: 0.15
+  min_fraction: 0.6
+
+# How money is shown in prices, rewards and menus: "12 <symbol>". CrownEconomy's symbol is the coin stack.
+currency:
+  symbol: "⛃"

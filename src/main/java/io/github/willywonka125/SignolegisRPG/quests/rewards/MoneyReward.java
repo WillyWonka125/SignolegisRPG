@@ -53,23 +53,27 @@ public class MoneyReward implements Reward {
 		return response == null || (boolean) response.getClass().getMethod("transactionSuccess").invoke(response);
 	}
 
-	/** @return The amount with the economy's currency name, or "N coins" if it can't say. */
+	/**
+	 * @return The amount as "12 ⛃" (the symbol is currency.symbol in config.yml, default ⛃, which is CrownEconomy's).
+	 * Done here instead of with Vault's format text, which can come back with colour codes or another symbol.
+	 */
 	public static String format(Object economy, double amount) {
+		String symbol = "\u26c3";
 		try {
-			Method format = Class.forName(ECONOMY_CLASS).getMethod("format", double.class);
-			String text = (String) format.invoke(economy, amount);
-			if (text != null && !text.isBlank()) {
-				return text;
-			}
-		} catch (ReflectiveOperationException ex) {
-			// fall back to coins
+			symbol = org.bukkit.plugin.java.JavaPlugin.getPlugin(io.github.willywonka125.SignolegisRPG.Signolegis.class)
+					.getConfig().getString("currency.symbol", symbol);
+		} catch (RuntimeException ex) {
+			// keep the default
 		}
-		return coins(amount);
+		return coins(amount, symbol);
 	}
 
 	private static String coins(double amount) {
-		// Whole numbers without ".0"
-		return (amount == Math.rint(amount) ? String.valueOf((long) amount) : String.valueOf(amount)) + " coins";
+		return coins(amount, "\u26c3");
+	}
+
+	private static String coins(double amount, String symbol) {
+		return (amount == Math.rint(amount) ? String.valueOf((long) amount) : String.valueOf(amount)) + " " + symbol;
 	}
 
 	@Override
@@ -90,6 +94,7 @@ public class MoneyReward implements Reward {
 
 	@Override
 	public String getDescription() {
-		return coins(amount);
+		Object economy = economy();
+		return format(economy(), amount);
 	}
 }

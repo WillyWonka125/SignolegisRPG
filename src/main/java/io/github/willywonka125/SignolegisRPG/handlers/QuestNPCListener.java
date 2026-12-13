@@ -96,6 +96,13 @@ public class QuestNPCListener implements Listener {
 					+ o.describeMissing(player) + ".");
 		}
 
+		// Enchantress: opens the enchanting menu (safe, pricey, exclusive enchants).
+		io.github.willywonka125.SignolegisRPG.givers.AnchorNpc anchorNpc = npc.getTraitNullable(io.github.willywonka125.SignolegisRPG.givers.AnchorNpc.class);
+		if (anchorNpc != null && "enchantress".equalsIgnoreCase(anchorNpc.getJob())) {
+			si.getEnchantMenu().open(player, true);
+			return;
+		}
+
 		// 2. Quest giver.
 		QuestNPC trait = npc.getTraitNullable(QuestNPC.class);
 		if (trait == null) {
