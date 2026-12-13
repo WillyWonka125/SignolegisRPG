@@ -171,8 +171,27 @@ public class Gear {
 		}
 	}
 
+	/**
+	 * @return true for a lore line this class wrote: the level line, a stat line, a Signolegis enchant line or a set
+	 * line. Judged by the visible text, because the server rewrites invisible colour-code markers in lore
+	 * (which made old lines stick around and pile up).
+	 */
 	private static boolean isOwnLine(String line) {
-		return line.startsWith(LORE_PREFIX) || line.startsWith(STAT_PREFIX) || line.startsWith(ENCH_PREFIX) || line.startsWith(SET_PREFIX);
+		if (line.startsWith(LORE_PREFIX)) {
+			return true;
+		}
+		String t = ChatColor.stripColor(line).trim();
+		for (Stat st : Stat.values()) {
+			if (t.matches("\\+[0-9.,]+%? " + java.util.regex.Pattern.quote(st.label()))) {
+				return true;
+			}
+		}
+		for (CustomEnchant ce : CustomEnchant.values()) {
+			if (t.matches(java.util.regex.Pattern.quote(ce.label) + " (I|II|III|IV|V)")) {
+				return true;
+			}
+		}
+		return t.endsWith(" set (wear 2 or 4)") || t.startsWith("(2) +") || t.startsWith("(4) +");
 	}
 
 	// -- Sets and Signolegis enchants ---------------
