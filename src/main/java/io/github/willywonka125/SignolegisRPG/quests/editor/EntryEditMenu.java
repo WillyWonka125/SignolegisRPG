@@ -341,7 +341,7 @@ class EntryEditMenu extends EditorMenu {
 		return d != null && d.isTemplate();
 	}
 
-	/** @return Mob types that can be picked (living, spawnable), by name. */
+	/** @return Mob types that can be picked (living, spawnable), in alphabetical order. */
 	private static List<String> mobTypes() {
 		List<String> list = new java.util.ArrayList<>();
 		for (EntityType t : EntityType.values()) {
@@ -349,6 +349,7 @@ class EntryEditMenu extends EditorMenu {
 				list.add(t.name());
 			}
 		}
+		java.util.Collections.sort(list);
 		return list;
 	}
 
