@@ -310,3 +310,7 @@ gear_loot:
   enabled: true
   luck: 0.15
   min_fraction: 0.6
+
+# How money is shown in prices, rewards and menus: "12 <symbol>". CrownEconomy's symbol is the coin stack.
+currency:
+  symbol: "⛃"
