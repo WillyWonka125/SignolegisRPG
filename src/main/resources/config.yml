@@ -71,7 +71,9 @@ swg:
     # For settlement types not listed above.
     default_max: 1
     # Jobs (swg's NPC spot hints) that never become givers.
-    excluded_jobs: [bandit, prisoner, gate guard, lord, monarch]
+    excluded_jobs: [bandit, prisoner, gate guard]
+    # Jobs that always get their NPC, on top of the place's cap, but never offer quests.
+    always_present: [monarch, lord]
     # Jobs listed first are picked first; different jobs come before repeats.
     job_order: [innkeeper, priest, enchantress, blacksmith, merchant, librarian, steward, guard, watchman, wizard,
       farmer, miller, herder, woodcutter, miner, gravedigger, baker, apothecary, watch captain, bishop,

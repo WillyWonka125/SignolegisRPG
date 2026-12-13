@@ -19,6 +19,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -79,6 +80,8 @@ public class AnchorGivers implements Listener {
 		final String worldUid;
 		int attempts;
 		boolean done;
+		/** The monarch or lord has been seen to. */
+		boolean residents;
 		long lastTry;
 
 		PlaceState(String world, String worldUid, int attempts, boolean done) {
@@ -133,6 +136,39 @@ public class AnchorGivers implements Listener {
 
 	private boolean excluded(String job) {
 		return config().getStringList("excluded_jobs").stream().anyMatch(j -> j.equalsIgnoreCase(job));
+	}
+
+	/** @return true for jobs like monarch and lord: always there, but never quest givers (swg.givers.always_present). */
+	private boolean resident(String job) {
+		return config().getStringList("always_present").stream().anyMatch(j -> j.equalsIgnoreCase(job));
+	}
+
+	/**
+	 * Spawns the place's monarch or lord, outside its cap, even if its givers are finished.
+	 * @param force Try again even if it was done.
+	 */
+	private void residents(World w, PlaceRef p, String key, PlaceState state, boolean force) {
+		if (state.residents && !force) {
+			return;
+		}
+		Set<String> used = new HashSet<>();
+		for (NPC npc : npcsOf(key)) {
+			used.add(npc.getTraitNullable(AnchorNpc.class).getSpot());
+		}
+		boolean unloaded = false;
+		for (AnchorRef a : si.getPlaces().anchorsOf(w, p.kind(), p.id(), "NPC")) {
+			String job = a.hint().trim();
+			if (!resident(job) || used.contains(spot(a))) {
+				continue;
+			}
+			if (!w.isChunkLoaded(a.x() >> 4, a.z() >> 4)) {
+				unloaded = true;
+			} else {
+				spawn(w, p, key, job, new Location(w, a.x() + 0.5, a.y(), a.z() + 0.5), spot(a));
+			}
+		}
+		state.residents = !unloaded;
+		dirty = true;
 	}
 
 	/** @return The job's place in job_order (unlisted jobs after the listed ones). */
@@ -248,16 +284,22 @@ public class AnchorGivers implements Listener {
 		String key = placeKey(p);
 		PlaceState state = states.computeIfAbsent(key, k -> new PlaceState(w.getName(), w.getUID().toString(), 0, false));
 		long now = System.currentTimeMillis();
-		if (!force && (state.done || now - state.lastTry < RETRY_MS)) {
+		if (!force && ((state.done && state.residents) || now - state.lastTry < RETRY_MS)) {
 			return 0;
 		}
 		if (!force && !warm(w, p, key)) {
 			return 0; // reading the place's data in the background; the next scan carries on
 		}
 		state.lastTry = now;
+		residents(w, p, key, state, force);
+		if (!force && state.done) {
+			save();
+			return 0;
+		}
 		state.attempts++;
 
-		List<NPC> existing = npcsOf(key);
+		List<NPC> existing = new ArrayList<>(npcsOf(key));
+		existing.removeIf(npc -> resident(npc.getTraitNullable(AnchorNpc.class).getJob()));
 		int need = cap(p) - existing.size();
 		int made = 0;
 		Set<String> usedSpots = new HashSet<>();
@@ -271,7 +313,7 @@ public class AnchorGivers implements Listener {
 		List<AnchorRef> free = new ArrayList<>();
 		for (AnchorRef a : si.getPlaces().anchorsOf(w, p.kind(), p.id(), "NPC")) {
 			String job = a.hint().trim();
-			if (!job.isEmpty() && !excluded(job) && !usedSpots.contains(spot(a))) {
+			if (!job.isEmpty() && !excluded(job) && !resident(job) && !usedSpots.contains(spot(a))) {
 				free.add(a);
 			}
 		}
@@ -357,8 +399,13 @@ public class AnchorGivers implements Listener {
 			if (!pools.contains("default")) {
 				pools.add("default");
 			}
-			npc.getOrAddTrait(QuestNPC.class).setPools(pools);
+			if (!resident(job)) {
+				npc.getOrAddTrait(QuestNPC.class).setPools(pools);
+			}
 			npc.getOrAddTrait(AnchorNpc.class).set(key, w.getName(), w.getUID().toString(), job, spot);
+			if (resident(job)) {
+				npc.getOrAddTrait(AnchorNpc.class).setChestsLinked(true); // a giver chest needs quests to unlock it
+			}
 			Location safe = safeSpot(at);
 			if (safe == null) {
 				logger.warning("Quest giver spot at " + p.name() + " (" + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ()
@@ -378,7 +425,7 @@ public class AnchorGivers implements Listener {
 			logger.log(Level.WARNING, "Could not create a quest giver (" + job + ") at " + p.name(), ex);
 			return null;
 		}
-		logger.info("Quest giver " + name + " (#" + npc.getId() + ") created at " + p.name() + " (" + at.getBlockX() + " " + at.getBlockY()
+		logger.info((resident(job) ? "NPC " : "Quest giver ") + name + " (#" + npc.getId() + ") created at " + p.name() + " (" + at.getBlockX() + " " + at.getBlockY()
 				+ " " + at.getBlockZ() + ").");
 		return npc;
 	}
@@ -388,7 +435,8 @@ public class AnchorGivers implements Listener {
 		Block b = at.getBlock();
 		for (int dy = 0; dy <= 2; dy++) {
 			Block feet = b.getRelative(0, dy, 0);
-			if (feet.isPassable() && !feet.isLiquid() && feet.getRelative(0, 1, 0).isPassable() && !feet.getRelative(0, 1, 0).isLiquid()
+			// A carpet (the throne room's) is fine to stand on.
+			if ((feet.isPassable() || Tag.WOOL_CARPETS.isTagged(feet.getType())) && !feet.isLiquid() && feet.getRelative(0, 1, 0).isPassable() && !feet.getRelative(0, 1, 0).isLiquid()
 					&& feet.getRelative(0, -1, 0).getType().isSolid()) {
 				return new Location(at.getWorld(), feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
 			}
@@ -558,6 +606,7 @@ public class AnchorGivers implements Listener {
 			World w = Bukkit.getWorld(p.world());
 			PlaceState state = states.computeIfAbsent(key, k -> new PlaceState(p.world(), w != null ? w.getUID().toString() : "", 0, true));
 			state.done = true;
+			state.residents = true; // removed on purpose: don't bring the monarch or lord back either
 		}
 		save();
 		return npcs.size();
@@ -623,8 +672,10 @@ public class AnchorGivers implements Listener {
 		for (String key : places.getKeys(false)) {
 			ConfigurationSection s = places.getConfigurationSection(key);
 			if (s != null && key.contains("/")) {
-				states.put(key, new PlaceState(s.getString("world", key.substring(0, key.indexOf('/'))), s.getString("world_uid", ""),
-						s.getInt("attempts"), s.getBoolean("done")));
+				PlaceState state = new PlaceState(s.getString("world", key.substring(0, key.indexOf('/'))), s.getString("world_uid", ""),
+						s.getInt("attempts"), s.getBoolean("done"));
+				state.residents = s.getBoolean("residents");
+				states.put(key, state);
 			}
 		}
 	}
@@ -653,6 +704,7 @@ public class AnchorGivers implements Listener {
 			s.set("world_uid", e.getValue().worldUid);
 			s.set("attempts", e.getValue().attempts);
 			s.set("done", e.getValue().done);
+			s.set("residents", e.getValue().residents);
 		}
 		try {
 			yml.save(file);
