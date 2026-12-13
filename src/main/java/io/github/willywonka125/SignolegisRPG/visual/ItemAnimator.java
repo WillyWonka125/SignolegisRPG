@@ -52,7 +52,7 @@ public class ItemAnimator extends PacketAdapter {
 	/** Starts listening for packets and the refresh task. */
 	public void start() {
 		com.comphenix.protocol.ProtocolLibrary.getProtocolManager().addPacketListener(this);
-		Bukkit.getScheduler().runTaskTimer(si, this::refresh, 20L, 4L);
+		Bukkit.getScheduler().runTaskTimer(si, this::refresh, 20L, Math.max(1, si.getConfig().getInt("visual.animated_names.interval_ticks", 4)));
 	}
 
 	public void stop() {
@@ -156,11 +156,11 @@ public class ItemAnimator extends PacketAdapter {
 	 * A gradient that ripples: each letter blends between two hex colours following a moving wave.
 	 * @param millis The animation time; one full ripple takes {@code periodMillis}.
 	 */
-	public static String wave(String text, int from, int to, long millis, long periodMillis) {
+	public static String wave(String text, int from, int to, long millis, long periodMillis, double ripple) {
 		StringBuilder sb = new StringBuilder();
 		double phase = (millis % periodMillis) / (double) periodMillis * Math.PI * 2;
 		for (int i = 0; i < text.length(); i++) {
-			double t = 0.5 + 0.5 * Math.sin(phase - i * 0.55);
+			double t = 0.5 + 0.5 * Math.sin(phase - i * ripple);
 			int r = (int) Math.round(((from >> 16) & 0xFF) * (1 - t) + ((to >> 16) & 0xFF) * t);
 			int g = (int) Math.round(((from >> 8) & 0xFF) * (1 - t) + ((to >> 8) & 0xFF) * t);
 			int b = (int) Math.round((from & 0xFF) * (1 - t) + (to & 0xFF) * t);

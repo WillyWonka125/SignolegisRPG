@@ -262,7 +262,7 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(combatListener, this);
 		getServer().getPluginManager().registerEvents(gearUpgrades, this);
 		// Animated item names (Arcane Essence ripples purple/blue) need ProtocolLib; without it the static gradient shows.
-		if (getServer().getPluginManager().isPluginEnabled("ProtocolLib")) {
+		if (getConfig().getBoolean("visual.animated_names.enabled", true) && getServer().getPluginManager().isPluginEnabled("ProtocolLib")) {
 			try {
 				itemAnimator = new io.github.willywonka125.SignolegisRPG.visual.ItemAnimator(this);
 				itemAnimator.add(new io.github.willywonka125.SignolegisRPG.visual.ItemAnimator.Animated() {
@@ -273,7 +273,9 @@ public void onEnable() {
 
 					@Override
 					public String name(long millis) {
-						return io.github.willywonka125.SignolegisRPG.visual.ItemAnimator.wave("Arcane Essence", 0xB05CFF, 0x4C6FFF, millis, 2400);
+						return io.github.willywonka125.SignolegisRPG.visual.ItemAnimator.wave("Arcane Essence", 0xB05CFF, 0x4C6FFF, millis,
+								Math.max(200, getConfig().getLong("visual.animated_names.period_ms", 2400)),
+								getConfig().getDouble("visual.animated_names.ripple", 0.55));
 					}
 				});
 				itemAnimator.start();
