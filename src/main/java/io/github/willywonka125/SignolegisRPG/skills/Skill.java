@@ -23,7 +23,7 @@ public enum Skill {
 			"Keen Edge (damage, crit), Rupture (bleed), Blade Dance (rare)"),
 	AXES("Axes", ChatColor.DARK_RED, "Berserker Rage", "Right-click with an axe (not at a log)",
 			"Executioner (more damage to weak mobs), Cleave (hit a second mob), Skullsplitter (rare)"),
-	ARCHERY("Archery", ChatColor.YELLOW, "Explosive Shot", "Right-click with a bow or crossbow",
+	ARCHERY("Archery", ChatColor.YELLOW, "Explosive Shot", "Left-click with a bow or crossbow",
 			"Steady Aim (damage by distance), Killshot (crit), Piercing Volley (rare)"),
 	UNARMED("Unarmed", ChatColor.LIGHT_PURPLE, "Shockwave", "Sneak + right-click with an empty hand",
 			"Iron Fists (punch damage), Thick Skin (take less damage), Haymaker (rare)"),

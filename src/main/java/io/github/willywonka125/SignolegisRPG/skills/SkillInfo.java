@@ -99,7 +99,7 @@ public class SkillInfo {
 			out.add(rare(p, s, "Glancing Blow", "chance a hit does only 30% damage", chance(p, s, "glancing_blow", 0.10)));
 		}
 		}
-		if (!s.crafting()) {
+		if (!s.crafting() && Abilities.hasAbility(s)) {
 			out.add(ability(p, s, level, pow));
 		}
 		return out;
