@@ -63,7 +63,8 @@ class EntryEditMenu extends EditorMenu {
 		for (Field field : info.fields()) {
 			List<String> lore = new ArrayList<>();
 			lore.add((isSet(entry, field) ? ChatColor.WHITE : field.required() ? ChatColor.RED : ChatColor.DARK_GRAY) + display(entry, field, editor.getPlugin().getQuestRegister()));
-			lore.addAll(wrapped(field.help()));
+			lore.addAll(wrapped(field.kind() == FieldKind.LOCATION && isTemplate()
+					? "Where it happens. Pick the target place's hiding or boss spot, or a fixed spot where you stand." : field.help()));
 			lore.add("");
 			lore.add(ChatColor.DARK_GRAY + clickHint(field));
 			if (!field.required() && field.kind() != FieldKind.BOOL && isSet(entry, field)) {
@@ -107,12 +108,21 @@ class EntryEditMenu extends EditorMenu {
 			return;
 		}
 		String key = field.key();
+		if (isTemplate() && click == ClickType.RIGHT && List.of(FieldKind.INT, FieldKind.DOUBLE, FieldKind.DURATION).contains(field.kind())
+				&& !autoOptions(field).isEmpty()) {
+			// Templates: right-click cycles the automatic values ({zone.level}, {reward.money}...).
+			List<String> options = autoOptions(field);
+			int at = options.indexOf(String.valueOf(entry.values.get(key)));
+			entry.values.put(key, options.get((at + 1) % options.size()));
+			draw();
+			return;
+		}
 		switch (field.kind()) {
-		case TEXT -> editor.prompt(player, "Type the " + field.label().toLowerCase() + ".", text -> {
-			entry.values.put(key, text);
-			return null;
-		}, reopen());
-		case INT -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a whole number).", text -> {
+		case INT -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a whole number)." + placeholderHint(), text -> {
+			if (isPlaceholder(text)) {
+				entry.values.put(key, text);
+				return null;
+			}
 			try {
 				entry.values.put(key, Integer.parseInt(text));
 				return null;
@@ -120,7 +130,11 @@ class EntryEditMenu extends EditorMenu {
 				return "That's not a whole number.";
 			}
 		}, reopen());
-		case DOUBLE -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a number).", text -> {
+		case DOUBLE -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a number)." + placeholderHint(), text -> {
+			if (isPlaceholder(text)) {
+				entry.values.put(key, text);
+				return null;
+			}
 			try {
 				entry.values.put(key, Double.parseDouble(text));
 				return null;
@@ -128,7 +142,11 @@ class EntryEditMenu extends EditorMenu {
 				return "That's not a number.";
 			}
 		}, reopen());
-		case DURATION -> editor.prompt(player, "Type the time: seconds, or e.g. 30m, 2h, 1d.", text -> {
+		case DURATION -> editor.prompt(player, "Type the time: seconds, or e.g. 30m, 2h, 1d." + placeholderHint(), text -> {
+			if (isPlaceholder(text)) {
+				entry.values.put(key, text);
+				return null;
+			}
 			long seconds = Text.parseDuration(text);
 			if (seconds <= 0) {
 				return "That's not a time (examples: 90, 30m, 2h).";
@@ -144,18 +162,88 @@ class EntryEditMenu extends EditorMenu {
 			}
 			draw();
 		}
-		case NPC -> editor.pickNpc(player, "Which NPC?", npc -> entry.values.put(key, npc.getId()), reopen());
-		case ENTITY -> editor.prompt(player, "Type the mob type (e.g. zombie, skeleton, cave_spider).", text -> {
-			try {
-				EntityType type = EntityType.valueOf(text.toUpperCase().replace(' ', '_'));
-				entry.values.put(key, type.name());
-				return null;
-			} catch (IllegalArgumentException ex) {
-				return "Unknown mob type '" + text + "'.";
+		case NPC -> {
+			QuestDraft d = draft();
+			if (d != null && d.isTemplate()) {
+				// Templates have no fixed NPCs: the quest giver, or another NPC, is filled in when the quest is made.
+				boolean other = "{other.npc}".equals(entry.values.get(key));
+				if (other && click.isRightClick()) {
+					new OtherNpcMenu(editor, player, this::show).show();
+				} else if (other) {
+					entry.values.put(key, "{giver.npc}");
+					draw();
+				} else if ("{giver.npc}".equals(entry.values.get(key))) {
+					entry.values.put(key, "{other.npc}");
+					new OtherNpcMenu(editor, player, this::show).show();
+				} else {
+					entry.values.put(key, "{giver.npc}"); // unset, or an old fixed NPC
+					draw();
+				}
+			} else {
+				editor.pickNpc(player, "Which NPC?", npc -> entry.values.put(key, npc.getId()), reopen());
 			}
-		}, reopen());
+		}
+		case ENTITY -> new OptionPickerMenu(editor, player, "Pick a mob type", mobTypes(), name -> {
+			Material egg = Material.matchMaterial(name + "_SPAWN_EGG");
+			return egg != null ? egg : Material.ZOMBIE_HEAD;
+		}, false, () -> entry.values.get(key) == null ? List.of() : List.of(String.valueOf(entry.values.get(key)).toUpperCase()),
+				picked -> entry.values.put(key, picked.get(0)), this::show, 0).show();
+		case TEXT -> {
+			List<String> allowed = textOptions(field);
+			if (allowed == null) {
+				editor.prompt(player, "Type the " + field.label().toLowerCase() + ".", text -> {
+					entry.values.put(key, text);
+					return null;
+				}, reopen());
+			} else if (allowed.isEmpty()) {
+				Chat.send(player, ChatColor.RED + "Nothing to pick yet: this quest has no quest items. Add some under Quest items on the quest's main page.");
+			} else {
+				boolean multi = field.key().equals("abilities");
+				new OptionPickerMenu(editor, player, "Pick " + field.label().toLowerCase(), allowed, o -> null, multi, () -> {
+					Object v = entry.values.get(key);
+					List<String> l = new java.util.ArrayList<>();
+					if (v != null) {
+						for (String p : String.valueOf(v).split(",")) {
+							if (!p.isBlank()) {
+								l.add(p.trim());
+							}
+						}
+					}
+					return l;
+				}, picked -> {
+					if (picked.isEmpty()) {
+						entry.values.remove(key);
+					} else {
+						entry.values.put(key, String.join(", ", picked));
+					}
+				}, this::show, 0).show();
+			}
+		}
 		case ITEMS -> new ItemsEditMenu(editor, player, entry, key, this::show).show();
 		case LOCATION -> {
+			if (isTemplate()) {
+				List<String> options = List.of("Target place: hiding spot", "Target place: boss spot", "Where I'm standing now");
+				new OptionPickerMenu(editor, player, "Pick the spot", options, o -> null, false, () -> {
+					Object x = entry.values.get("x");
+					return "{place.hide_x}".equals(x) ? List.of(options.get(0)) : "{place.boss_x}".equals(x) ? List.of(options.get(1)) : List.of();
+				}, picked -> {
+					String choice = picked.get(0);
+					if (choice.equals(options.get(2))) {
+						Location here = player.getLocation();
+						entry.values.put("world", here.getWorld().getName());
+						entry.values.put("x", here.getBlockX());
+						entry.values.put("y", here.getBlockY());
+						entry.values.put("z", here.getBlockZ());
+					} else {
+						String spot = choice.equals(options.get(0)) ? "hide" : "boss";
+						entry.values.put("world", "{place.world}");
+						entry.values.put("x", "{place." + spot + "_x}");
+						entry.values.put("y", "{place." + spot + "_y}");
+						entry.values.put("z", "{place." + spot + "_z}");
+					}
+				}, this::show, 0).show();
+				return;
+			}
 			Location loc = player.getLocation();
 			entry.values.put("world", loc.getWorld().getName());
 			entry.values.put("x", loc.getBlockX());
@@ -178,12 +266,96 @@ class EntryEditMenu extends EditorMenu {
 			}
 			draw();
 		}
-		case PLACE -> pickPlace();
+		case PLACE -> {
+			if (isTemplate()) {
+				clearPlace();
+				entry.values.put("place", "{place.kind}");
+				entry.values.put("id", "{place.id}");
+				Chat.send(player, ChatColor.GREEN + "Set to the target place. Needs a target place in Template settings.");
+				draw();
+			} else {
+				pickPlace();
+			}
+		}
 		case QUEST -> {
 			Object current = entry.values.get(key);
 			new QuestPickerMenu(editor, player, id -> entry.values.put(key, id), this::show,
 					current == null ? null : String.valueOf(current), 0).show();
 		}
+		}
+	}
+
+	/** Template mode: values a number field can take that are filled in when the quest is made. */
+	private List<String> autoOptions(Field field) {
+		String type = entry.getType();
+		if (field.key().equals("level") && (type.equals("LEVEL"))) {
+			return List.of("{zone.level}");
+		}
+		if (field.key().equals("amount") && (type.equals("MONEY") || type.equals("XP"))) {
+			QuestDraft d = draft();
+			if (d == null) {
+				return List.of();
+			}
+			var amounts = d.raw().getConfigurationSection("template.reward_amounts");
+			if (amounts == null || amounts.getKeys(false).isEmpty()) {
+				String name = type.equals("MONEY") ? "money" : "xp";
+				d.raw().set("template.reward_amounts." + name, type.equals("MONEY") ? 25 : 30);
+				amounts = d.raw().getConfigurationSection("template.reward_amounts");
+			}
+			List<String> options = new java.util.ArrayList<>();
+			for (String name : amounts.getKeys(false)) {
+				options.add("{reward." + name + "}");
+			}
+			return options;
+		}
+		return List.of();
+	}
+
+	private boolean isTemplate() {
+		QuestDraft d = editor.getDraft(player);
+		return d != null && d.isTemplate();
+	}
+
+	/** @return Mob types that can be picked (living, spawnable), by name. */
+	private static List<String> mobTypes() {
+		List<String> list = new java.util.ArrayList<>();
+		for (EntityType t : EntityType.values()) {
+			if (t != EntityType.UNKNOWN && t.isAlive() && t.isSpawnable()) {
+				list.add(t.name());
+			}
+		}
+		return list;
+	}
+
+	/**
+	 * @return The only values a text field accepts (shown as a menu), an empty list if there are none to pick yet,
+	 *         or null if it's free text.
+	 */
+	private List<String> textOptions(Field field) {
+		String type = entry.getType();
+		switch (field.key()) {
+		case "abilities":
+			return List.of("slam", "summon", "fire", "teleport");
+		case "drop", "item":
+			if (type.equals("BOSS") || type.equals("FIND")) {
+				QuestDraft d = draft();
+				var items = d == null ? null : d.raw().getConfigurationSection("quest_items");
+				return items == null ? List.of() : new java.util.ArrayList<>(items.getKeys(false));
+			}
+			return null;
+		case "subtype":
+			if (type.equals("ENTER")) {
+				return switch (String.valueOf(entry.values.get("place")).toLowerCase()) {
+				case "settlement" -> List.of("hamlet", "village", "town", "city", "capitol", "ruins");
+				case "dungeon" -> List.of("crypt", "deep");
+				case "site" -> List.of("inn", "farmstead", "windmill", "cottage", "wizard_tower", "shrine", "lookout", "stone_circle",
+						"graveyard", "mine", "bandit_camp", "ruin");
+				default -> null;
+				};
+			}
+			return null;
+		default:
+			return null;
 		}
 	}
 
@@ -228,17 +400,22 @@ class EntryEditMenu extends EditorMenu {
 		draw();
 	}
 
-	private static String clickHint(Field field) {
+	private String clickHint(Field field) {
 		return switch (field.kind()) {
 			case BOOL -> "Click to switch";
-			case NPC -> "Click, then right-click the NPC";
+			case NPC -> draft() != null && draft().isTemplate() ? "Click to switch: quest giver, another NPC (random). Right-click: its settings" : "Click, then right-click the NPC";
 			case ITEMS -> "Click to edit the items";
 			case QUEST -> "Click to pick the quest";
-			case LOCATION -> "Click to use where you stand";
+			case LOCATION -> isTemplate() ? "Click to choose the spot" : "Click to use where you stand";
 			case CHOICE -> "Left-click: next, right-click: previous";
-			case PLACE -> "Click to use the place you stand in";
-			default -> "Click to change";
+			case PLACE -> isTemplate() ? "Click to use the target place" : "Click to use the place you stand in";
+			default -> isTemplate() && hasAuto(field) ? "Click to type. Right-click: automatic value" : "Click to change";
 		};
+	}
+
+	private boolean hasAuto(Field field) {
+		String type = entry.getType();
+		return (field.key().equals("level") && type.equals("LEVEL")) || (field.key().equals("amount") && (type.equals("MONEY") || type.equals("XP")));
 	}
 
 	private static Material icon(FieldKind kind) {
@@ -276,13 +453,14 @@ class EntryEditMenu extends EditorMenu {
 		}
 		Object value = entry.values.get(field.key());
 		return switch (field.kind()) {
-			case LOCATION -> entry.values.get("world") + " (" + entry.values.get("x") + ", "
+			case LOCATION -> "{place.hide_x}".equals(entry.values.get("x")) ? "Target place: hiding spot"
+					: "{place.boss_x}".equals(entry.values.get("x")) ? "Target place: boss spot" : entry.values.get("world") + " (" + entry.values.get("x") + ", "
 					+ (entry.values.containsKey("y") ? entry.values.get("y") + ", " : "") + entry.values.get("z") + ")";
 			case PLACE -> (entry.values.get("name") != null ? Text.color(String.valueOf(entry.values.get("name"))) : "#" + value)
 					+ " (" + entry.values.get("world") + " " + entry.values.get("x") + ", " + entry.values.get("z") + ")";
 			case CHOICE -> Text.pretty(String.valueOf(value));
 			case ITEMS -> itemsText((List<?>) value);
-			case NPC -> value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
+			case NPC -> "{giver.npc}".equals(value) ? "The quest giver" : "{other.npc}".equals(value) ? "Another NPC (random)" : value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
 			case DURATION -> value instanceof Number n ? Text.formatDuration(n.longValue()) : String.valueOf(value);
 			case BOOL -> Boolean.TRUE.equals(value) ? "Yes" : "No";
 			case ENTITY -> Text.pretty(String.valueOf(value));
@@ -318,5 +496,16 @@ class EntryEditMenu extends EditorMenu {
 			}
 		}
 		return lines;
+	}
+
+	/** In a template, a number may be a placeholder like {reward.money} (filled in when a quest is made). */
+	private boolean isPlaceholder(String text) {
+		QuestDraft d = draft();
+		return d != null && d.isTemplate() && text.matches("\\{[a-z]+\\.[a-z0-9_]+\\}");
+	}
+
+	private String placeholderHint() {
+		QuestDraft d = editor.getDraft(player);
+		return d != null && d.isTemplate() ? " A placeholder like {reward.money} works too." : "";
 	}
 }

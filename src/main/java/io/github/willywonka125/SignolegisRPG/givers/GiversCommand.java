@@ -44,6 +44,12 @@ public class GiversCommand {
 	public void handle(Player player, String[] args) {
 		AnchorGivers givers = si.getAnchorGivers();
 		String sub = args.length > 1 ? args[1].toLowerCase() : "";
+		if (sub.isEmpty() || sub.equals("here")) {
+			NPC selected = net.citizensnpcs.api.CitizensAPI.getDefaultNPCSelector().getSelected(player);
+			if (selected != null && showNpc(player, givers, selected)) {
+				return;
+			}
+		}
 		if (sub.equals("list")) {
 			list(player, givers);
 			return;
@@ -89,6 +95,29 @@ public class GiversCommand {
 		}
 		default -> help(player);
 		}
+	}
+
+	/** Shows what a selected NPC is as a quest giver. @return false if it isn't one. */
+	private boolean showNpc(Player player, AnchorGivers givers, NPC npc) {
+		QuestNPC q = npc.getTraitNullable(QuestNPC.class);
+		String place = null;
+		for (Map.Entry<String, List<NPC>> e : givers.allNpcs().entrySet()) {
+			if (e.getValue().stream().anyMatch(n -> n.getId() == npc.getId())) {
+				place = e.getKey();
+			}
+		}
+		if (q == null && place == null) {
+			return false;
+		}
+		Chat.Lines lines = Chat.lines();
+		lines.add(ChatColor.GOLD + npc.getName() + ChatColor.GRAY + " #" + npc.getId() + (npc.isSpawned() ? "" : ", not spawned"));
+		lines.add(ChatColor.GRAY + " Place: " + ChatColor.WHITE + (place == null ? "not a generated-place giver" : place));
+		if (q != null) {
+			lines.add(ChatColor.GRAY + " Pools: " + ChatColor.WHITE + (q.getPools().isEmpty() ? "none" : String.join(", ", q.getPools())));
+			lines.add(ChatColor.GRAY + " Fixed quests: " + ChatColor.WHITE + (q.getQuests().isEmpty() ? "none" : String.join(", ", q.getQuests())));
+		}
+		lines.send(player);
+		return true;
 	}
 
 	private void here(Player player, AnchorGivers givers, PlaceRef place) {

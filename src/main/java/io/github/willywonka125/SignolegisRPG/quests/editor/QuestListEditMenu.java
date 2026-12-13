@@ -44,7 +44,7 @@ class QuestListEditMenu extends EditorMenu {
 			List<String> lore = new ArrayList<>();
 			lore.add(ChatColor.DARK_GRAY + "id: " + quest.getId());
 			lore.add(ChatColor.GRAY + "" + quest.getStages().size() + " stage(s)");
-			if (draft != null && draft.getId().equals(quest.getId())) {
+			if (draft != null && !draft.isTemplate() && draft.getId().equals(quest.getId())) {
 				lore.add(ChatColor.GOLD + "You have unsaved changes");
 			}
 			lore.add("");
@@ -60,7 +60,8 @@ class QuestListEditMenu extends EditorMenu {
 			button(NEXT_SLOT, Material.ARROW, ChatColor.YELLOW + "Next page");
 		}
 		button(ADD_SLOT, Material.LIME_DYE, ChatColor.GREEN + "New quest", ChatColor.GRAY + "You'll be asked for its id.");
-		if (draft != null && draft.isNew()) {
+		button(53, Material.COMMAND_BLOCK, ChatColor.AQUA + "Quest templates", ChatColor.GRAY + "Edit the templates generated quests are made from.");
+		if (draft != null && draft.isNew() && !draft.isTemplate()) {
 			button(BACK_SLOT, Material.WRITABLE_BOOK, ChatColor.GOLD + "Unsaved new quest: " + draft.getId(),
 					ChatColor.GRAY + "Click to keep editing it.");
 		}
@@ -80,7 +81,11 @@ class QuestListEditMenu extends EditorMenu {
 			askId("Type the new quest's id (a-z, 0-9 and _, e.g. lost_ring).", id -> editor.create(player, id));
 			return;
 		}
-		if (slot == BACK_SLOT && editor.getDraft(player) != null && editor.getDraft(player).isNew()) {
+		if (slot == 53) {
+			new TemplateListMenu(editor, player, 0).show();
+			return;
+		}
+		if (slot == BACK_SLOT && editor.getDraft(player) != null && editor.getDraft(player).isNew() && !editor.getDraft(player).isTemplate()) {
 			new QuestEditMenu(editor, player).show();
 			return;
 		}

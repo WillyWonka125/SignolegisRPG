@@ -4,7 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import java.util.Locale;
+
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Tag;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -15,6 +20,8 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 /**
  * A hand-written item from quests.yml: { material: WHEAT, amount: 16, name: "&6...", lore: [...] }.
  * name and lore are optional; if given, only items with exactly that name/lore match.
+ * material can also be an item group (a Minecraft item tag): "#logs" or tag:logs matches any log. (Write "#logs"
+ * in quotes in YAML, or use tag:logs, because an unquoted # starts a comment.)
  * Or a quest item of the same quest: { quest_item: relic } (see QuestItems; matched by its hidden tag).
  */
 public final class ItemSpec {
@@ -24,6 +31,8 @@ public final class ItemSpec {
 	private final String name;        // colored, or null
 	private final List<String> lore;  // colored, or null
 	private final String questTag;    // "<quest id>:<key>" for quest items, else null
+	private Tag<Material> tag;        // item group like logs, or null
+	private String tagName;           // its name without #, or null
 
 	private ItemSpec(Material material, int amount, String name, List<String> lore) {
 		this(material, amount, name, lore, null);
@@ -74,7 +83,20 @@ public final class ItemSpec {
 		if (matObj == null) {
 			throw new IllegalArgumentException("item has no 'material'");
 		}
-		Material material = Material.matchMaterial(matObj.toString());
+		String matText = matObj.toString().trim();
+		Tag<Material> tag = null;
+		String tagName = null;
+		Material material;
+		if (isTagText(matText)) {
+			tagName = tagNameOf(matText);
+			tag = findTag(tagName);
+			if (tag == null) {
+				throw new IllegalArgumentException("unknown item group '" + matText + "' (try #logs, #planks, #wool)");
+			}
+			material = previewMaterial(matText);
+		} else {
+			material = Material.matchMaterial(matText);
+		}
 		if (material == null || !material.isItem() || material.isAir()) {
 			throw new IllegalArgumentException("unknown item material '" + matObj + "'");
 		}
@@ -94,7 +116,59 @@ public final class ItemSpec {
 				lore.add(Text.color(String.valueOf(line)));
 			}
 		}
-		return new ItemSpec(material, amount, name, lore);
+		ItemSpec spec = new ItemSpec(material, amount, name, lore);
+		spec.tag = tag;
+		spec.tagName = tagName;
+		return spec;
+	}
+
+	/** @return true for "#logs" or "tag:logs". */
+	public static boolean isTagText(String material) {
+		String m = material == null ? "" : material.trim().toLowerCase(Locale.ROOT);
+		return m.startsWith("#") || m.startsWith("tag:");
+	}
+
+	private static String tagNameOf(String material) {
+		String m = material.trim().toLowerCase(Locale.ROOT);
+		m = m.startsWith("#") ? m.substring(1) : m.substring("tag:".length());
+		return m.startsWith("minecraft:") ? m.substring("minecraft:".length()) : m;
+	}
+
+	/** @return The item group (e.g. "logs"), or null if there is none by that name (or no server is running). */
+	public static Tag<Material> findTag(String name) {
+		try {
+			return Bukkit.getTag(Tag.REGISTRY_ITEMS, NamespacedKey.minecraft(name), Material.class);
+		} catch (RuntimeException ex) {
+			return null;
+		}
+	}
+
+	/** @return A material to show for this material text: itself, or the first item of a group. Null if unknown. */
+	public static Material previewMaterial(String material) {
+		if (!isTagText(material)) {
+			return Material.matchMaterial(String.valueOf(material));
+		}
+		Tag<Material> t = findTag(tagNameOf(material));
+		if (t == null) {
+			return null;
+		}
+		return t.getValues().stream().filter(m -> m.isItem() && !m.isAir()).sorted().findFirst().orElse(null);
+	}
+
+	/** @return e.g. "any log" for "#logs", else the pretty material name. */
+	public static String labelFor(String material) {
+		return isTagText(material) ? "any " + singular(tagNameOf(material)) : Text.pretty(String.valueOf(material));
+	}
+
+	private static String singular(String tagName) {
+		String w = tagName.replace('_', ' ');
+		if (w.endsWith("ves")) {
+			return w.substring(0, w.length() - 3) + "f";
+		}
+		if (w.endsWith("shes")) {
+			return w.substring(0, w.length() - 2);
+		}
+		return w.endsWith("s") && !w.endsWith("ss") ? w.substring(0, w.length() - 1) : w;
 	}
 
 	/** @return The item's material (for quest items, what it looks like). */
@@ -116,7 +190,7 @@ public final class ItemSpec {
 		if (questTag != null) {
 			return questTag.equals(QuestItems.tagOf(item));
 		}
-		if (item == null || item.getType() != material) {
+		if (item == null || (tag != null ? !tag.isTagged(item.getType()) : item.getType() != material)) {
 			return false;
 		}
 		if (name == null && lore == null) {
@@ -190,12 +264,15 @@ public final class ItemSpec {
 
 	/** @return The item's name without the amount, e.g. "Wheat" or "Baker's Special". */
 	public String label() {
+		if (name == null && tag != null) {
+			return "any " + singular(tagName);
+		}
 		return name != null ? Text.strip(name) : Text.pretty(material.name());
 	}
 
 	/** @return e.g. "16 Wheat" or "1 Baker's Special". */
 	public String describe() {
-		return amount + " " + label();
+		return tag != null && name == null ? amount + " of " + label() : amount + " " + label();
 	}
 
 	/** @return The items described and joined, e.g. "16 Wheat, 3 Egg". */
