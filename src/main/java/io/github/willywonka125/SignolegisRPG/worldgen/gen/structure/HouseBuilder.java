@@ -510,6 +510,11 @@ public final class HouseBuilder {
             p.set(w / 2, (i + 1) * fh - 1, d / 2 - 1, Blocks.lantern(true));
         }
         p.anchor(AnchorRole.NPC, w / 2, 1, d / 2 - 1, "librarian");
+        if (w >= 7 && d >= 7) {
+            // An Enchantress works here: an enchanting table beside the lectern, her spot next to it.
+            p.set(w / 2 + 1, 1, d / 2, Material.ENCHANTING_TABLE);
+            p.anchor(AnchorRole.NPC, w / 2 + 1, 1, d / 2 + 1, "enchantress");
+        }
         if (s.villager() && !p.b.ruined()) p.spawn(w / 2, 1, d / 2 - 1, EntityType.VILLAGER);
     }
 

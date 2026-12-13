@@ -151,6 +151,16 @@ public class LevelCommand {
 			}
 			Chat.ok(player, "Set changed.");
 		}
+		case "essence" -> {
+			int n = 1;
+			try {
+				n = args.length > 2 ? Math.max(1, Math.min(64, Integer.parseInt(args[2]))) : 1;
+			} catch (NumberFormatException ignored) {
+				// keep 1
+			}
+			player.getInventory().addItem(si.getGearUpgrades().essence(n));
+			Chat.ok(player, "Given " + n + " Arcane Essence.");
+		}
 		case "stone" -> {
 			int n = 1;
 			try {

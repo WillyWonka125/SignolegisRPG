@@ -41,11 +41,13 @@ public class GearUpgrades implements Listener {
 
 	private final Signolegis si;
 	private final NamespacedKey stoneKey;
+	private final NamespacedKey essenceKey;
 	private final Random random = new Random();
 
 	public GearUpgrades(Signolegis si) {
 		this.si = si;
 		stoneKey = new NamespacedKey(si, "upgrade_stone");
+		essenceKey = new NamespacedKey(si, "arcane_essence");
 	}
 
 	// -- Stones -------------------------------------
@@ -62,6 +64,47 @@ public class GearUpgrades implements Listener {
 
 	public boolean isStone(ItemStack item) {
 		return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(stoneKey, PersistentDataType.BYTE);
+	}
+
+	// -- Arcane Essence (paid for enchanting) -------
+
+	public ItemStack essence(int amount) {
+		ItemStack item = new ItemStack(Material.PRISMARINE_CRYSTALS, amount);
+		ItemMeta meta = item.getItemMeta();
+		meta.setDisplayName(ChatColor.DARK_AQUA + "Arcane Essence");
+		meta.setLore(List.of(ChatColor.GRAY + "Used to pay for enchanting at an", ChatColor.GRAY + "enchanting table or an Enchantress."));
+		meta.getPersistentDataContainer().set(essenceKey, PersistentDataType.BYTE, (byte) 1);
+		item.setItemMeta(meta);
+		return item;
+	}
+
+	public boolean isEssence(ItemStack item) {
+		return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(essenceKey, PersistentDataType.BYTE);
+	}
+
+	/** @return How much Arcane Essence the player carries. */
+	public int countEssence(Player p) {
+		int n = 0;
+		for (ItemStack it : p.getInventory().getContents()) {
+			if (isEssence(it)) {
+				n += it.getAmount();
+			}
+		}
+		return n;
+	}
+
+	/** Takes this much Arcane Essence (call only after countEssence says it is there). */
+	public void takeEssence(Player p, int amount) {
+		ItemStack[] contents = p.getInventory().getContents();
+		for (int i = 0; i < contents.length && amount > 0; i++) {
+			ItemStack it = contents[i];
+			if (isEssence(it)) {
+				int take = Math.min(amount, it.getAmount());
+				it.setAmount(it.getAmount() - take);
+				p.getInventory().setItem(i, it.getAmount() > 0 ? it : null);
+				amount -= take;
+			}
+		}
 	}
 
 	@EventHandler(ignoreCancelled = true)
@@ -91,6 +134,9 @@ public class GearUpgrades implements Listener {
 		}
 		if (random.nextDouble() < si.getConfig().getDouble("gear_upgrades.stone_drop_chance", 0.02)) {
 			e.getDrops().add(stone(1));
+		}
+		if (random.nextDouble() < si.getConfig().getDouble("gear_upgrades.essence_drop_chance", 0.05)) {
+			e.getDrops().add(essence(1));
 		}
 	}
 

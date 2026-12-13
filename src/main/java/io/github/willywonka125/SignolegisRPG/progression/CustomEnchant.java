@@ -13,7 +13,10 @@ public enum CustomEnchant {
 	FEROCITY("Ferocity", 3, true, false, Stat.CRIT_DAMAGE, 0.10),
 	EVASIVE("Evasive", 3, false, true, Stat.DODGE, 0.02),
 	FORTIFIED("Fortified", 3, false, true, Stat.HEALTH, 4),
-	SWIFT("Swift", 3, false, true, Stat.SPEED, 0.02);
+	SWIFT("Swift", 3, false, true, Stat.SPEED, 0.02),
+	/** Exclusive enchants: only an Enchantress NPC can add these. */
+	BLOODBOUND("Bloodbound", 3, true, false, Stat.LIFESTEAL, 0.04, true),
+	PHANTOM("Phantom", 3, false, true, Stat.DODGE, 0.04, true);
 
 	public final String label;
 	public final int maxLevel;
@@ -21,8 +24,14 @@ public enum CustomEnchant {
 	public final boolean forArmor;
 	public final Stat stat;
 	public final double perLevel;
+	public final boolean exclusive;
 
 	CustomEnchant(String label, int maxLevel, boolean forHand, boolean forArmor, Stat stat, double perLevel) {
+		this(label, maxLevel, forHand, forArmor, stat, perLevel, false);
+	}
+
+	CustomEnchant(String label, int maxLevel, boolean forHand, boolean forArmor, Stat stat, double perLevel, boolean exclusive) {
+		this.exclusive = exclusive;
 		this.label = label;
 		this.maxLevel = maxLevel;
 		this.forHand = forHand;

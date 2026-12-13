@@ -116,6 +116,7 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private io.github.willywonka125.SignolegisRPG.combat.CombatListener combatListener = null;
 	private FindSpots findSpots = null;
 	private Gear gear = null;
+	private final io.github.willywonka125.SignolegisRPG.progression.EnchantMenu enchantMenu = new io.github.willywonka125.SignolegisRPG.progression.EnchantMenu(this);
 	private final io.github.willywonka125.SignolegisRPG.progression.GearUpgrades gearUpgrades = new io.github.willywonka125.SignolegisRPG.progression.GearUpgrades(this);
 	private final io.github.willywonka125.SignolegisRPG.combat.GearListener gearListener = new io.github.willywonka125.SignolegisRPG.combat.GearListener(this);
 	private LevelCommand levelCommand = null;
@@ -249,7 +250,7 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(combatSkills, this);
 		getServer().getPluginManager().registerEvents(skillAbilities, this);
 		getServer().getPluginManager().registerEvents(new io.github.willywonka125.SignolegisRPG.skills.CraftingSkills(this, skills), this);
-		getServer().getPluginManager().registerEvents(new io.github.willywonka125.SignolegisRPG.progression.EnchantMenu(this), this);
+		getServer().getPluginManager().registerEvents(enchantMenu, this);
 		getServer().getPluginManager().registerEvents(levelRewards, this);
 		getServer().getPluginManager().registerEvents(questItems, this);
 		getServer().getPluginManager().registerEvents(mobGuards, this);
@@ -645,7 +646,7 @@ public void onEnable() {
 			   options.addAll(List.of("set", "give", "zone"));
 			   getServer().getOnlinePlayers().forEach(p -> options.add(p.getName()));
 		   }
-		   case "gear" -> options.addAll(List.of("level", "rarity", "set", "stone", "clear"));
+		   case "gear" -> options.addAll(List.of("level", "rarity", "set", "stone", "essence", "clear"));
 		   default -> { }
 		   }
 	   } else if (args.length == 3) {
@@ -699,6 +700,7 @@ public void onEnable() {
    public MobGuards getMobGuards() { return mobGuards; }
    public KillEncounters getKillEncounters() { return killEncounters; }
    public Gear getGear() { return gear; }
+   public io.github.willywonka125.SignolegisRPG.progression.EnchantMenu getEnchantMenu() { return enchantMenu; }
    public io.github.willywonka125.SignolegisRPG.progression.GearUpgrades getGearUpgrades() { return gearUpgrades; }
    public io.github.willywonka125.SignolegisRPG.combat.GearListener getGearListener() { return gearListener; }
    public io.github.willywonka125.SignolegisRPG.combat.MobLevels getMobLevels() { return mobLevels; }

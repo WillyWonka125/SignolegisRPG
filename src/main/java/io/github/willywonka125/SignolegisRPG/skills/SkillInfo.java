@@ -87,6 +87,11 @@ public class SkillInfo {
 			out.add(passive("Frugal Smith", "chance an upgrade at a smithing table costs no materials", chance(p, s, "frugal", 0.30)));
 			out.add(rare(p, s, "Masterwork", "chance new gear is crafted a rarity tier luckier", chance(p, s, "masterwork", 0.25)));
 		}
+		case ENCHANTING -> {
+			out.add(passive("Calm Hands", "less chance an enchant fails or curses (reduction)", chance(p, s, "calm_hands", 0.60)));
+			out.add(passive("Thrifty Caster", "chance an enchant costs no lapis or essence", chance(p, s, "thrifty", 0.30)));
+			out.add(rare(p, s, "Arcane Surge", "chance a successful enchant gives one extra level", chance(p, s, "arcane_surge", 0.15)));
+		}
 		case ACROBATICS -> {
 			out.add(passive("Nimble", "chance to dodge a hit; roll out of a fall " + pct(current(p, s, "nimble_roll", 0.60)),
 					chance(p, s, "nimble_dodge", 0.25)));
@@ -163,7 +168,7 @@ public class SkillInfo {
 		case ARCHERY -> "arrows explode (radius " + (Math.round((2.5 + 2 * pow) * 10) / 10.0) + ") for " + time;
 		case UNARMED -> "slam: damages and launches mobs within " + (Math.round((3.5 + 3 * pow) * 10) / 10.0) + " blocks (x" + (Math.round((1 + 2 * pow) * 10) / 10.0) + " Attack)";
 		case ACROBATICS -> "Speed and Jump Boost " + ROMAN[pow > 0.5 ? 2 : 1] + " for " + time;
-		case SMITHING, WOODWORKING, TAILORING -> "";
+		case SMITHING, WOODWORKING, TAILORING, ENCHANTING -> "";
 		};
 		return head + ChatColor.WHITE + effect + ChatColor.DARK_GRAY + " (" + cooldown + ") " + abilities.status(p, s);
 	}

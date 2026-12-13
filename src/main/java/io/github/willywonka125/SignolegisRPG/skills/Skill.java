@@ -34,7 +34,9 @@ public enum Skill {
 	WOODWORKING("Woodworking", ChatColor.YELLOW, "", "",
 			"Fine Craft (new bows and wooden gear start higher), Frugal Smith (save materials upgrading), Masterwork (rare: better rarity)"),
 	TAILORING("Tailoring", ChatColor.LIGHT_PURPLE, "", "",
-			"Fine Craft (new leather gear starts higher), Frugal Smith (save materials upgrading), Masterwork (rare: better rarity)");
+			"Fine Craft (new leather gear starts higher), Frugal Smith (save materials upgrading), Masterwork (rare: better rarity)"),
+	ENCHANTING("Enchanting", ChatColor.DARK_PURPLE, "", "",
+			"Calm Hands (enchants fail less, curses less often), Thrifty Caster (save lapis and essence), Arcane Surge (rare: free extra level)");
 
 	private final String label;
 	private final ChatColor color;
@@ -50,8 +52,8 @@ public enum Skill {
 		this.perks = perks;
 	}
 
-	/** @return true for crafting skills: no active ability. */
-	public boolean crafting() { return this == SMITHING || this == WOODWORKING || this == TAILORING; }
+	/** @return true for skills without an active ability (crafting skills and Enchanting). */
+	public boolean crafting() { return this == SMITHING || this == WOODWORKING || this == TAILORING || this == ENCHANTING; }
 
 	public String label() { return label; }
 	public ChatColor color() { return color; }

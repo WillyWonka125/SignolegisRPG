@@ -69,6 +69,7 @@ public class Gear {
 	private final NamespacedKey rarityKey;
 	private final NamespacedKey setKey;
 	private final NamespacedKey enchKey;
+	private final NamespacedKey curseKey;
 	private final Random random = new Random();
 
 	public Gear(Signolegis instance, Progression progression) {
@@ -80,6 +81,7 @@ public class Gear {
 		rarityKey = new NamespacedKey(instance, "gear_rarity");
 		setKey = new NamespacedKey(instance, "gear_set");
 		enchKey = new NamespacedKey(instance, "gear_enchants");
+		curseKey = new NamespacedKey(instance, "gear_curse");
 	}
 
 	// -- Kinds and caps -----------------------------
@@ -191,7 +193,28 @@ public class Gear {
 				return true;
 			}
 		}
-		return t.endsWith(" set (wear 2 or 4)") || t.startsWith("(2) +") || t.startsWith("(4) +");
+		return t.equals("Cursed (-5% stats)") || t.endsWith(" set (wear 2 or 4)") || t.startsWith("(2) +") || t.startsWith("(4) +");
+	}
+
+	// -- Curse ----------------------------------------
+
+	/** A cursed item has its stats cut by 5% (a failed enchant can curse it; an Enchantress lifts it). */
+	public boolean isCursed(ItemStack item) {
+		return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(curseKey, PersistentDataType.BYTE);
+	}
+
+	public void setCursed(ItemStack item, boolean cursed) {
+		if (!isGear(item)) {
+			return;
+		}
+		ItemMeta meta = item.getItemMeta();
+		if (cursed) {
+			meta.getPersistentDataContainer().set(curseKey, PersistentDataType.BYTE, (byte) 1);
+		} else {
+			meta.getPersistentDataContainer().remove(curseKey);
+		}
+		item.setItemMeta(meta);
+		updateLore(item);
 	}
 
 	// -- Sets and Signolegis enchants ---------------
@@ -317,6 +340,7 @@ public class Gear {
 		meta.getPersistentDataContainer().remove(rarityKey);
 		meta.getPersistentDataContainer().remove(setKey);
 		meta.getPersistentDataContainer().remove(enchKey);
+		meta.getPersistentDataContainer().remove(curseKey);
 		List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
 		if (meta.getPersistentDataContainer().has(warningKey, PersistentDataType.BYTE)) {
 			lore = withWarning(lore, List.of());
@@ -417,6 +441,9 @@ public class Gear {
 				out.add(ce.stat, ce.perLevel * cl);
 			}
 		}
+		if (isCursed(item)) {
+			out.asMap().replaceAll((st, v) -> v * 0.95);
+		}
 		// Enchantments as stats.
 		Map<Enchantment, Integer> ench = item.getEnchantments();
 		ench.forEach((e, lvl) -> {
@@ -479,6 +506,9 @@ public class Gear {
 			if (cl > 0) {
 				top.add(ENCH_PREFIX + ce.display(cl));
 			}
+		}
+		if (isCursed(item)) {
+			top.add(ChatColor.DARK_RED + "Cursed (-5% stats)");
 		}
 		GearSet set = getSet(item);
 		if (set != null) {
