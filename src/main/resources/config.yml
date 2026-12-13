@@ -138,6 +138,8 @@ skills:
   xp_popup: true            # action-bar "+3 XP" on each gain
   combat_xp_per_damage: 0.5 # combat skill XP per point of damage dealt to a mob (max 40 per hit)
   quest_xp_factor: 0.5      # { type: SKILL_XP, size: ... } gives this share of the same-size XP reward
+  # Herbalism XP for planting a crop or seed (DRAFT). One spot pays again only after the cooldown.
+  planting: { xp: 1, cooldown_minutes: 15 }
   unlock_active: 5          # level the active ability unlocks at
   unlock_rare: 70           # level the rare passive unlocks at
   ability:

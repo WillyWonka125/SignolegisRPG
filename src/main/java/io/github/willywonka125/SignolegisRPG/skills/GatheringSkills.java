@@ -2,8 +2,10 @@ package io.github.willywonka125.SignolegisRPG.skills;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -50,6 +52,9 @@ public class GatheringSkills implements Listener {
 	private final Set<UUID> chaining = new HashSet<>();
 	/** Placed blocks that were just broken: their drops get no skill bonus (set in onBreak, read in onDrops). */
 	private final Set<String> noBonus = new HashSet<>();
+
+	/** When each spot last gave planting XP (remembered until the server restarts). */
+	private final Map<String, Long> plantedAt = new HashMap<>();
 
 	public GatheringSkills(Signolegis instance, Skills skills) {
 		si = instance;
@@ -177,6 +182,34 @@ public class GatheringSkills implements Listener {
 			}
 			placed.add(key(e.getBlockPlaced()));
 		}
+	}
+
+	/**
+	 * Planting a crop gives a little Herbalism XP. The same spot pays again only after a cooldown, so planting,
+	 * breaking and planting again earns nothing.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onPlant(BlockPlaceEvent e) {
+		Player p = e.getPlayer();
+		if (p.getGameMode() == GameMode.CREATIVE || !isCropBlock(e.getBlockPlaced().getType())) {
+			return;
+		}
+		long xp = si.getConfig().getLong("skills.planting.xp", 1);
+		if (xp <= 0) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		long wait = si.getConfig().getLong("skills.planting.cooldown_minutes", 15) * 60_000L;
+		String spot = key(e.getBlockPlaced());
+		Long last = plantedAt.get(spot);
+		if (last != null && now - last < wait) {
+			return;
+		}
+		if (plantedAt.size() > 100_000) {
+			plantedAt.values().removeIf(t -> now - t >= wait);
+		}
+		plantedAt.put(spot, now);
+		skills.addXp(p, Skill.HERBALISM, xp);
 	}
 
 	/** A falling block (sand, gravel...) that lands is no longer natural ground: no XP or treasure from it. */
