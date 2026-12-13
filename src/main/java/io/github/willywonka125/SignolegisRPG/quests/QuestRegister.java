@@ -339,7 +339,8 @@ public class QuestRegister {
 					return null;
 				}
 				try {
-					questItems.put(key, QuestItemDef.parse(key, toPlainMap(itemSection.getConfigurationSection(key))));
+					questItems.put(key, QuestItemDef.parse(key, toPlainMap(itemSection.getConfigurationSection(key)),
+							Math.max(1, s.getInt("level", 1))));
 				} catch (IllegalArgumentException ex) {
 					logger.warning("Quest (" + id + "): " + ex.getMessage());
 					return null;

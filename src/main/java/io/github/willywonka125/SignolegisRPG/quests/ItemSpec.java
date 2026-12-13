@@ -62,7 +62,7 @@ public final class ItemSpec {
 			if (map.get("quest_item") != null) {
 				items.add(parseQuestItem(section, map));
 			} else {
-				items.add(parse(map));
+				items.add(parse(map, section.getInt("quest_level", 0)));
 			}
 		}
 		return items;
@@ -80,7 +80,7 @@ public final class ItemSpec {
 		return new ItemSpec(Material.PAPER, amount, names.getString(key), null, QuestItems.tag(questId, key));
 	}
 
-	private static ItemSpec parse(Map<?, ?> map) {
+	private static ItemSpec parse(Map<?, ?> map, int questLevel) {
 		Object matObj = map.get("material");
 		if (matObj == null) {
 			throw new IllegalArgumentException("item has no 'material'");
@@ -120,7 +120,7 @@ public final class ItemSpec {
 		}
 		GearData data = null;
 		if (tag == null && Gear.kindOf(material) != null) {
-			data = GearData.read(map, lore);
+			data = GearData.read(map, lore, questLevel);
 			lore = GearData.ownLore(lore);
 		}
 		ItemSpec spec = new ItemSpec(material, amount, name, lore);

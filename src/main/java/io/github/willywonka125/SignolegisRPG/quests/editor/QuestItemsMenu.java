@@ -36,6 +36,10 @@ class QuestItemsMenu extends EditorMenu {
 		return s != null ? s : d.raw().createSection("quest_items");
 	}
 
+	private static boolean isGearItem(ConfigurationSection item) {
+		return item.contains("gear_level") || item.contains("gear_match");
+	}
+
 	@Override
 	protected void draw() {
 		QuestDraft d = draft();
@@ -56,7 +60,13 @@ class QuestItemsMenu extends EditorMenu {
 			for (String line : item.getStringList("lore")) {
 				lore.add(ChatColor.GRAY + Text.color(line));
 			}
+			if (isGearItem(item)) {
+				lore.add(ChatColor.GRAY + GearData.describe(item.getValues(false)));
+			}
 			lore.add("");
+			if (d.isTemplate() && isGearItem(item)) {
+				lore.add(ChatColor.DARK_GRAY + "Left-click: level and rarity");
+			}
 			lore.add(deleteHint(keys.size()));
 			button(keys.size(), m == null || !m.isItem() ? Material.BARRIER : m, Text.color(item.getString("name", key)), lore);
 			keys.add(key);
@@ -76,6 +86,11 @@ class QuestItemsMenu extends EditorMenu {
 		}
 		if (slot == BACK_SLOT) {
 			new QuestEditMenu(editor, player).show();
+		} else if (slot < keys.size() && click == ClickType.LEFT && d.isTemplate()) {
+			ConfigurationSection item = items(d).getConfigurationSection(keys.get(slot));
+			if (item != null && isGearItem(item)) {
+				new GearMenu(editor, player, item::get, item::set, this::show).show();
+			}
 		} else if (slot < keys.size() && click == ClickType.SHIFT_RIGHT) {
 			if (confirmClick(slot)) {
 				items(d).set(keys.get(slot), null);
@@ -114,6 +129,9 @@ class QuestItemsMenu extends EditorMenu {
 			if (gear.isSetUp(clicked)) {
 				items.set(key + ".gear_level", gear.getLevel(clicked));
 				items.set(key + ".rarity", gear.getRarity(clicked).name().toLowerCase(Locale.ROOT));
+			}
+			if (d.isTemplate()) {
+				items.set(key + ".gear_match", 0); // follows the quest's level unless changed
 			}
 		}
 		if (saved != null) {

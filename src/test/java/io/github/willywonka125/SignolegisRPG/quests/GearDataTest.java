@@ -21,14 +21,24 @@ class GearDataTest {
 
 	@Test
 	void readsAnOldSavedItemAndKeepsOnlyItsOwnLore() {
-		assertEquals(new GearData(12, Rarity.RARE), GearData.read(Map.of(), SAVED));
+		assertEquals(new GearData(12, 0, Rarity.RARE, Rarity.RARE), GearData.read(Map.of(), SAVED, 40));
 		assertEquals(List.of(ChatColor.GRAY + "Forged in the north."), GearData.ownLore(SAVED));
 		assertNull(GearData.ownLore(SAVED.subList(0, 3)));
 	}
 
 	@Test
 	void savedKeysWin() {
-		assertEquals(new GearData(5, Rarity.EPIC), GearData.read(Map.of("gear_level", 5, "rarity", "epic"), SAVED));
-		assertNull(GearData.read(Map.of(), List.of("just lore")));
+		assertEquals(new GearData(5, 0, Rarity.EPIC, Rarity.EPIC), GearData.read(Map.of("gear_level", 5, "rarity", "epic"), SAVED, 40));
+		assertNull(GearData.read(Map.of(), List.of("just lore"), 40));
+	}
+
+	@Test
+	void followsTheQuestLevelAndRollsInTheRange() {
+		Map<String, Object> item = Map.of("gear_level", 15, "gear_match", 2, "gear_spread", 3, "rarity", "common", "rarity_max", "rare");
+		GearData data = GearData.read(item, null, 40);
+		assertEquals(new GearData(42, 3, Rarity.COMMON, Rarity.RARE), data);
+		assertEquals(Rarity.COMMON, data.pickRarity(0));
+		assertEquals(Rarity.RARE, data.pickRarity(0.999));
+		assertEquals("Level: quest level +2 ±3, Common to Rare", GearData.describe(item));
 	}
 }

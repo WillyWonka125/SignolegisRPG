@@ -85,8 +85,11 @@ class ItemsEditMenu extends EditorMenu {
 					}
 				}
 			}
-			if (item.get("gear_level") != null) {
-				lore.add(ChatColor.GRAY + "Level " + item.get("gear_level") + ", " + Text.pretty(String.valueOf(item.get("rarity"))));
+			if (isGearItem(item)) {
+				lore.add(ChatColor.GRAY + GearData.describe(item));
+				if (draft().isTemplate() && !isObjective()) {
+					lore.add(ChatColor.DARK_GRAY + "Press 1: level and rarity");
+				}
 			}
 			if (material == null || !material.isItem()) {
 				lore.add(ChatColor.RED + "Unknown material: " + item.get("material"));
@@ -182,6 +185,19 @@ class ItemsEditMenu extends EditorMenu {
 			draw();
 			return;
 		}
+		if (click == ClickType.NUMBER_KEY) {
+			player.updateInventory();
+			if (draft().isTemplate() && !isObjective() && isGearItem(item)) {
+				new GearMenu(editor, player, item::get, (k, v) -> {
+					if (v == null) {
+						item.remove(k);
+					} else {
+						item.put(k, v);
+					}
+				}, this::show).show();
+			}
+			return;
+		}
 		if (draft().isTemplate() && (click == ClickType.DROP || AmountMenu.isScaling(item.get("amount")) && click != ClickType.SHIFT_RIGHT)) {
 			String material = String.valueOf(item.get("material")).toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "");
 			new AmountMenu(editor, player, "Item amount", () -> item.get("amount"), v -> item.put("amount", v), material, 1, this::show).show();
@@ -214,12 +230,17 @@ class ItemsEditMenu extends EditorMenu {
 			item.put("name", uncolor(meta.getDisplayName()));
 		}
 		List<String> saved = meta != null && meta.hasLore() ? meta.getLore() : null;
+		// Rewards in templates follow the quest's level unless changed.
+		boolean follow = draft().isTemplate() && !isObjective();
 		Gear gear = Gear.active();
 		if (gear != null && Gear.isGear(clicked)) {
 			saved = GearData.ownLore(saved); // level, stats and warnings are written again on the item
 			if (gear.isSetUp(clicked)) {
 				item.put("gear_level", gear.getLevel(clicked));
 				item.put("rarity", gear.getRarity(clicked).name().toLowerCase(java.util.Locale.ROOT));
+			}
+			if (follow) {
+				item.put("gear_match", 0);
 			}
 		}
 		if (saved != null) {
@@ -251,6 +272,10 @@ class ItemsEditMenu extends EditorMenu {
 		}
 		items().add(item);
 		draw();
+	}
+
+	private static boolean isGearItem(Map<String, Object> item) {
+		return item.get("gear_level") != null || item.get("gear_match") != null;
 	}
 
 	private static boolean isExact(Map<String, Object> item) {

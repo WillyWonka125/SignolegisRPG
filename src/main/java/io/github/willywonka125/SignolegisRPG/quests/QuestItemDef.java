@@ -23,7 +23,7 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 public record QuestItemDef(String key, Material material, String name, List<String> lore, boolean glint, GearData gear) {
 
 	/** @throws IllegalArgumentException if a setting is missing or wrong. */
-	public static QuestItemDef parse(String key, Map<?, ?> map) {
+	public static QuestItemDef parse(String key, Map<?, ?> map, int questLevel) {
 		Object mat = map.get("material");
 		Material material = mat == null ? null : Material.matchMaterial(mat.toString());
 		if (material == null || !material.isItem() || material.isAir()) {
@@ -44,7 +44,7 @@ public record QuestItemDef(String key, Material material, String name, List<Stri
 		boolean glint = !(map.get("glint") instanceof Boolean b) || b;
 		GearData gear = null;
 		if (Gear.kindOf(material) != null) {
-			gear = GearData.read(map, lore);
+			gear = GearData.read(map, lore, questLevel);
 			lore.removeIf(Gear::isGeneratedLine);
 		}
 		return new QuestItemDef(key, material, Text.color(name.toString()), List.copyOf(lore), glint, gear);
