@@ -159,9 +159,17 @@ class EntryEditMenu extends EditorMenu {
 		case NPC -> {
 			QuestDraft d = draft();
 			if (d != null && d.isTemplate()) {
-				// Templates have no fixed NPCs: the quest giver is filled in when the quest is made.
-				entry.values.put(key, "{giver.npc}");
-				draw();
+				// Templates have no fixed NPCs: the quest giver, or another NPC, is filled in when the quest is made.
+				boolean other = "{other.npc}".equals(entry.values.get(key));
+				if (other && click.isRightClick()) {
+					new OtherNpcMenu(editor, player, this::show).show();
+				} else if (other) {
+					entry.values.put(key, "{giver.npc}");
+					draw();
+				} else {
+					entry.values.put(key, "{other.npc}");
+					new OtherNpcMenu(editor, player, this::show).show();
+				}
 			} else {
 				editor.pickNpc(player, "Which NPC?", npc -> entry.values.put(key, npc.getId()), reopen());
 			}
@@ -252,7 +260,7 @@ class EntryEditMenu extends EditorMenu {
 	private String clickHint(Field field) {
 		return switch (field.kind()) {
 			case BOOL -> "Click to switch";
-			case NPC -> draft() != null && draft().isTemplate() ? "Click to use the quest giver" : "Click, then right-click the NPC";
+			case NPC -> draft() != null && draft().isTemplate() ? "Click: quest giver / another NPC. Right-click: other NPC settings" : "Click, then right-click the NPC";
 			case ITEMS -> "Click to edit the items";
 			case QUEST -> "Click to pick the quest";
 			case LOCATION -> "Click to use where you stand";
@@ -303,7 +311,7 @@ class EntryEditMenu extends EditorMenu {
 					+ " (" + entry.values.get("world") + " " + entry.values.get("x") + ", " + entry.values.get("z") + ")";
 			case CHOICE -> Text.pretty(String.valueOf(value));
 			case ITEMS -> itemsText((List<?>) value);
-			case NPC -> "{giver.npc}".equals(value) ? "The quest giver" : value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
+			case NPC -> "{giver.npc}".equals(value) ? "The quest giver" : "{other.npc}".equals(value) ? "Another NPC (random)" : value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
 			case DURATION -> value instanceof Number n ? Text.formatDuration(n.longValue()) : String.valueOf(value);
 			case BOOL -> Boolean.TRUE.equals(value) ? "Yes" : "No";
 			case ENTITY -> Text.pretty(String.valueOf(value));

@@ -26,20 +26,29 @@ class TemplatePoolsMenu extends EditorMenu {
 			"baker", "apothecary", "watch_captain", "stablehand", "fisherman", "bishop", "chancellor", "master", "servant");
 
 	private final int page;
+	/** Where the pool list is kept in the file, e.g. template.pools. */
+	private final String path;
+	/** Reopens the menu this one came from. */
+	private final Runnable back;
+	/** true = the list may be empty (meaning any); false = at least "default" stays on. */
+	private final boolean mayBeEmpty;
 	private final List<String> all = new ArrayList<>();
 
 	TemplatePoolsMenu(QuestEditor editor, Player player, int page) {
+		this(editor, player, page, "template.pools", () -> new TemplateSettingsMenu(editor, player).show(), false);
+	}
+
+	TemplatePoolsMenu(QuestEditor editor, Player player, int page, String path, Runnable back, boolean mayBeEmpty) {
 		super(editor, player, 54, "Template pools");
 		this.page = page;
+		this.path = path;
+		this.back = back;
+		this.mayBeEmpty = mayBeEmpty;
 	}
 
 	private List<String> chosen(QuestDraft d) {
-		ConfigurationSection t = d.raw().getConfigurationSection("template");
-		if (t == null) {
-			return new ArrayList<>();
-		}
-		List<String> list = t.isList("pools") ? new ArrayList<>(t.getStringList("pools"))
-				: t.isString("pools") ? new ArrayList<>(List.of(t.getString("pools"))) : new ArrayList<>();
+		List<String> list = d.raw().isList(path) ? new ArrayList<>(d.raw().getStringList(path))
+				: d.raw().isString(path) ? new ArrayList<>(List.of(d.raw().getString(path))) : new ArrayList<>();
 		list.replaceAll(p -> p.toLowerCase(Locale.ROOT));
 		return list;
 	}
@@ -83,15 +92,15 @@ class TemplatePoolsMenu extends EditorMenu {
 			return;
 		}
 		if (slot == BACK_SLOT) {
-			new TemplateSettingsMenu(editor, player).show();
+			back.run();
 			return;
 		}
 		if (slot == PREV_SLOT && page > 0) {
-			new TemplatePoolsMenu(editor, player, page - 1).show();
+			new TemplatePoolsMenu(editor, player, page - 1, path, back, mayBeEmpty).show();
 			return;
 		}
 		if (slot == NEXT_SLOT && (page + 1) * PER_PAGE < all.size()) {
-			new TemplatePoolsMenu(editor, player, page + 1).show();
+			new TemplatePoolsMenu(editor, player, page + 1, path, back, mayBeEmpty).show();
 			return;
 		}
 		if (slot == ADD_SLOT) {
@@ -104,7 +113,7 @@ class TemplatePoolsMenu extends EditorMenu {
 				if (!list.contains(name)) {
 					list.add(name);
 				}
-				d.raw().set("template.pools", list);
+				d.raw().set(path, list);
 				return null;
 			}, reopen());
 			return;
@@ -117,10 +126,10 @@ class TemplatePoolsMenu extends EditorMenu {
 		if (!list.remove(pool)) {
 			list.add(pool);
 		}
-		if (list.isEmpty()) {
+		if (list.isEmpty() && !mayBeEmpty) {
 			list.add("default"); // a template needs at least one pool
 		}
-		d.raw().set("template.pools", list);
+		d.raw().set(path, list);
 		draw();
 	}
 }

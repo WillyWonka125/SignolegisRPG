@@ -326,6 +326,9 @@ public class GeneratedQuests implements Listener {
 		values.put("giver.name", "Example");
 		values.put("giver.place", "Example");
 		values.put("giver.npc", 0); // any valid id; TALK/DELIVER reject negative ids
+		values.put("other.npc", 0);
+		values.put("other.name", "Example");
+		values.put("other.place", "Example");
 		if (t.target() != null) {
 			World any = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0);
 			putPlace(values, new PlaceRef(t.target().kind(), 1, any != null ? any.getName() : "world", "Example",
@@ -675,6 +678,21 @@ public class GeneratedQuests implements Listener {
 		values.put("giver.npc", giver.npcId());
 		values.put("giver.place", giverPlaces.stream().filter(p -> p.kind() == PlaceKind.SETTLEMENT).map(PlaceRef::name).findFirst()
 				.orElse(giverPlaces.isEmpty() ? "these parts" : giverPlaces.get(0).name()));
+
+		if (t.otherNpc() != null) {
+			net.citizensnpcs.api.npc.NPC other = t.otherNpc().pick(at, giver.npcId(), random);
+			if (other == null) {
+				problems.add("no other quest giver " + t.otherNpc().minDistance() + "-" + t.otherNpc().maxDistance() + " blocks from the giver"
+						+ (t.otherNpc().pools().isEmpty() ? "" : " with job " + String.join("/", t.otherNpc().pools())));
+				return null;
+			}
+			Location otherAt = other.isSpawned() ? other.getEntity().getLocation() : other.getStoredLocation();
+			List<PlaceRef> otherPlaces = otherAt != null && places.isActive(world) ? places.placesAt(otherAt) : List.of();
+			values.put("other.npc", other.getId());
+			values.put("other.name", other.getName());
+			values.put("other.place", otherPlaces.stream().filter(p -> p.kind() == PlaceKind.SETTLEMENT).map(PlaceRef::name).findFirst()
+					.orElse(otherPlaces.isEmpty() ? "these parts" : otherPlaces.get(0).name()));
+		}
 
 		// Buildings the quest talks about: in the giver's town, or (below) in the target settlement.
 		List<BuildingRef> giverBuildings = List.of();

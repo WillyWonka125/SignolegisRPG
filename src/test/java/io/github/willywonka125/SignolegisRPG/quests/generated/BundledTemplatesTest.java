@@ -103,6 +103,9 @@ class BundledTemplatesTest {
 		values.put("giver.place", "Example");
 		values.put("giver.npc", 1);
 		values.put("zone.level", 1);
+		values.put("other.npc", 1);
+		values.put("other.name", "Example");
+		values.put("other.place", "Example");
 		values.put("boss.name", "Example the Boss");
 		values.put("relic.name", "Example Relic");
 		t.rewardAmounts().keySet().forEach(n -> values.put("reward." + n, 10));

@@ -28,10 +28,11 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  * @param body The quest settings (plain maps and lists), placeholders not yet filled in.
  * @param creator Who wrote it: template.creator, "claude" or "human" (default human).
  * @param buildings Named buildings of the target or giver settlement the quest talks about.
+ * @param otherNpc Which other NPC {other.npc} etc. stand for, or null if the template doesn't use them.
  */
 public record QuestTemplate(String id, int weight, List<String> pools, boolean shared, long cooldown, int maxCompletions,
 		TargetSpec target, Map<String, RewardFormula> rewardAmounts, Map<String, Object> body, String creator,
-		List<BuildingSpec> buildings) {
+		List<BuildingSpec> buildings, OtherNpcSpec otherNpc) {
 
 	public static final String DEFAULT_POOL = "default";
 
@@ -107,8 +108,11 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 		if (unquoted != null) {
 			throw new IllegalArgumentException("put placeholders in quotes, e.g. amount: \"{" + unquoted + "}\" (without quotes YAML reads {...} as a list of settings)");
 		}
+		// Only matters if the quest talks about "another NPC" (a leftover other_npc section is ignored).
+		OtherNpcSpec other = !body.toString().contains("{other.") ? null
+				: t.isConfigurationSection("other_npc") ? OtherNpcSpec.load(t.getConfigurationSection("other_npc")) : OtherNpcSpec.DEFAULT;
 		return new QuestTemplate(id, weight, List.copyOf(pools), t.getBoolean("shared", false), cooldown, maxCompletions, target,
-				Map.copyOf(amounts), body, creator, List.copyOf(buildings));
+				Map.copyOf(amounts), body, creator, List.copyOf(buildings), other);
 	}
 
 	/** @return true if givers with this pool offer it. */
