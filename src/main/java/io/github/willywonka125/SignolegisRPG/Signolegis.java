@@ -224,7 +224,8 @@ public void onEnable() {
 		getCommand("quests").setExecutor(q);
 		getCommand("quests").setTabCompleter(q);
 		getCommand("level").setExecutor(new io.github.willywonka125.SignolegisRPG.progression.LevelInfoCommand(this));
-		var skillsCommand = new io.github.willywonka125.SignolegisRPG.skills.SkillsCommand(skills, skillAbilities);
+		var skillsCommand = new io.github.willywonka125.SignolegisRPG.skills.SkillsCommand(skills,
+				new io.github.willywonka125.SignolegisRPG.skills.SkillInfo(this, skills, skillAbilities));
 		getCommand("skills").setExecutor(skillsCommand);
 		getCommand("skills").setTabCompleter(skillsCommand);
 		getCommand("stats").setExecutor(new io.github.willywonka125.SignolegisRPG.combat.StatsCommand(this, playerStats));

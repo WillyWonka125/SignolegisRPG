@@ -20,11 +20,11 @@ import io.github.willywonka125.SignolegisRPG.util.Chat;
 public class SkillsCommand implements CommandExecutor, TabCompleter {
 
 	private final Skills skills;
-	private final Abilities abilities;
+	private final SkillInfo info;
 
-	public SkillsCommand(Skills skills, Abilities abilities) {
+	public SkillsCommand(Skills skills, SkillInfo info) {
 		this.skills = skills;
-		this.abilities = abilities;
+		this.info = info;
 	}
 
 	@Override
@@ -60,15 +60,12 @@ public class SkillsCommand implements CommandExecutor, TabCompleter {
 	}
 
 	private void detail(Player p, Skill s) {
-		int level = skills.getLevel(p, s);
-		Chat.lines()
-				.add(Chat.title(s.label()) + ChatColor.GRAY + " - level " + level)
-				.add(ChatColor.YELLOW + "Passives: " + ChatColor.WHITE + s.perks())
-				.add(ChatColor.YELLOW + "Rare passive: " + (skills.rareUnlocked(p, s) ? ChatColor.GREEN + "unlocked"
-						: ChatColor.DARK_GRAY + "unlocks at level " + skills.rareUnlock()))
-				.add(ChatColor.YELLOW + "Ability: " + s.color() + s.abilityName() + ChatColor.GRAY + " (" + s.trigger() + ") "
-						+ abilities.status(p, s))
-				.send(p);
+		Chat.Lines lines = Chat.lines().add(Chat.title(s.label()) + ChatColor.GRAY + " - level " + skills.getLevel(p, s)
+				+ (skills.getLevel(p, s) >= skills.maxLevel() ? " (max)" : ""));
+		for (String line : info.lines(p, s)) {
+			lines.add(line);
+		}
+		lines.send(p);
 	}
 
 	private void admin(CommandSender sender, String action, String[] args) {
