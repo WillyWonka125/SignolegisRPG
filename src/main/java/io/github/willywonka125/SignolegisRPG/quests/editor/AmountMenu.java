@@ -224,7 +224,8 @@ class AmountMenu extends EditorMenu {
 						String material = String.valueOf(item.get("material"));
 						double one = prices.applyAsDouble(material);
 						Object count = item.get("amount") == null ? 1 : item.get("amount");
-						String amount = isScaling(count) ? "scaling" : String.valueOf(count);
+						String amount = (Boolean.TRUE.equals(e.values.get("random_amount")) ? "up to " : "")
+								+ (isScaling(count) ? "scaling" : String.valueOf(count));
 						lore.add(ChatColor.WHITE + amount + " x " + ItemSpec.labelFor(material)
 								+ (one <= 0 ? ChatColor.RED + " (no price)"
 										: count instanceof Number c ? ChatColor.GRAY + " = "

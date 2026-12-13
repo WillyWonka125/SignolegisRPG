@@ -2,6 +2,7 @@ package io.github.willywonka125.SignolegisRPG.quests.generated;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
 import java.util.List;
@@ -36,6 +37,19 @@ class ItemPoolsTest {
 		String chosen = String.valueOf(((Map<?, ?>) objectiveItems(out).get(0)).get("material"));
 		assertEquals(chosen.toLowerCase(), values.get("item.deliver_1"));
 		assertEquals("4 iron ingot and 1 gold ingot", values.get("items.reward_1"));
+	}
+
+	@Test
+	void randomAmountRollsFromOneToTheListedAmount() {
+		for (int seed = 0; seed < 50; seed++) {
+			Map<String, Object> objective = Map.of("type", "DELIVER", "random_amount", true, "items", List.of(item("WHEAT", "{reward.n}")));
+			Map<String, Object> values = new HashMap<>(Map.of("reward.n", 5));
+			Map<String, Object> out = ItemPools.choose(
+					Map.of("stages", List.of(Map.of("objectives", Map.of("deliver_1", objective)))), new Random(seed), values);
+			int amount = (Integer) ((Map<?, ?>) objectiveItems(out).get(0)).get("amount");
+			assertTrue(amount >= 1 && amount <= 5);
+			assertEquals(amount + " wheat", values.get("items.deliver_1"));
+		}
 	}
 
 	@Test

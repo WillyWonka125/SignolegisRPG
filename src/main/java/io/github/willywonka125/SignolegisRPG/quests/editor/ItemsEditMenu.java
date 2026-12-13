@@ -61,7 +61,7 @@ class ItemsEditMenu extends EditorMenu {
 			int amount = amount(item);
 			List<String> lore = new ArrayList<>();
 			boolean scaling = AmountMenu.isScaling(item.get("amount"));
-			lore.add(ChatColor.WHITE + "Amount: " + (scaling ? AmountMenu.describe(draft(), String.valueOf(item.get("amount"))) : String.valueOf(amount)));
+			lore.add(ChatColor.WHITE + (draft().isTemplate() && randomAmount() ? "Amount: 1 up to " : "Amount: ") + (scaling ? AmountMenu.describe(draft(), String.valueOf(item.get("amount"))) : String.valueOf(amount)));
 			if (item.get("name") != null) {
 				lore.add(ChatColor.GRAY + "Must be named: " + ChatColor.RESET + Text.color(String.valueOf(item.get("name"))));
 			}
@@ -96,6 +96,13 @@ class ItemsEditMenu extends EditorMenu {
 				ChatColor.GRAY + "any planks or any wool.");
 		if (draft().isTemplate()) {
 			drawPool(items.size());
+			if (isObjective()) {
+				boolean random = randomAmount();
+				button(RANDOM_SLOT, random ? Material.LIME_DYE : Material.GRAY_DYE, ChatColor.LIGHT_PURPLE + "Random amount",
+						ChatColor.WHITE + (random ? "Yes: 1 up to each item's amount" : "No: exactly each item's amount"),
+						ChatColor.GRAY + "Applies to every item here; rolled", ChatColor.GRAY + "when the quest is made.",
+						ChatColor.DARK_GRAY + "Click to switch");
+			}
 		}
 		backButton();
 	}
@@ -107,6 +114,15 @@ class ItemsEditMenu extends EditorMenu {
 		}
 		if (slot == BACK_SLOT) {
 			back.run();
+			return;
+		}
+		if (slot == RANDOM_SLOT && draft().isTemplate() && isObjective()) {
+			if (randomAmount()) {
+				entry.values.remove("random_amount");
+			} else {
+				entry.values.put("random_amount", true);
+			}
+			draw();
 			return;
 		}
 		if (slot == POOL_SLOT && draft().isTemplate()) {
@@ -197,7 +213,15 @@ class ItemsEditMenu extends EditorMenu {
 		draw();
 	}
 
-	private static final int GROUP_SLOT = 47, POOL_SLOT = 51;
+	private static final int GROUP_SLOT = 47, POOL_SLOT = 51, RANDOM_SLOT = 53;
+
+	private boolean isObjective() {
+		return draft().rewards.stream().noneMatch(r -> r == entry);
+	}
+
+	private boolean randomAmount() {
+		return Boolean.TRUE.equals(entry.values.get("random_amount"));
+	}
 
 	private int pick() {
 		return entry.values.get("pick") instanceof Number n ? n.intValue() : 0;

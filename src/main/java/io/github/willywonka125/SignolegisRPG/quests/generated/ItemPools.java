@@ -13,7 +13,8 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /**
  * Random item pools in templates: an objective or ITEMS reward with "pick: N" keeps N of its listed items,
- * chosen when the quest is made.
+ * chosen when the quest is made. With "random_amount: true", each kept item's amount is rolled from 1 up to
+ * what is listed (after scaling).
  * <p>
  * Each objective's items (by objective id), and each reward's with a "ref", can be named in the template's
  * text: {item.&lt;ref&gt;} = what was chosen ("wheat"), {items.&lt;ref&gt;} = with amounts ("5 wheat and 2 bread").
@@ -58,6 +59,7 @@ final class ItemPools {
 		Map<String, Object> map = (Map<String, Object>) entry;
 		Object pick = map.remove("pick");
 		map.remove("ref");
+		boolean randomAmount = Boolean.TRUE.equals(map.remove("random_amount"));
 		if (!(map.get("items") instanceof List<?> items) || items.isEmpty()) {
 			return;
 		}
@@ -66,6 +68,16 @@ final class ItemPools {
 			Collections.shuffle(chosen, random);
 			chosen = new ArrayList<>(chosen.subList(0, n.intValue()));
 			map.put("items", chosen);
+		}
+		if (random != null && randomAmount) {
+			for (Object o : chosen) {
+				if (o instanceof Map<?, ?> item) {
+					Object most = item.get("amount") == null ? 1 : Placeholders.apply(item.get("amount"), values);
+					if (most instanceof Number n && n.intValue() > 1) {
+						((Map<Object, Object>) item).put("amount", 1 + random.nextInt(n.intValue()));
+					}
+				}
+			}
 		}
 		if (ref == null) {
 			return;
