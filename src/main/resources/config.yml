@@ -344,8 +344,12 @@ gear_loot:
 currency:
   symbol: "⛃"
 
-# Animated item names (Arcane Essence), shown on the player's screen only; needs ProtocolLib.
+# Effects shown on the player's screen only. animated_names (Arcane Essence) needs ProtocolLib.
 visual:
+  essence_swirl:          # particles drifting toward a player who holds Arcane Essence
+    enabled: true         # applies after /sg reload
+    amount: 2             # streams of particles, 1-8; applies after /sg reload
+    interval_ticks: 3     # ticks between bursts (20 ticks = 1 second). Needs a restart.
   animated_names:
     enabled: true
     interval_ticks: 4     # how often the screen refreshes (20 ticks = 1 second); lower = smoother but more packets. Needs a restart.

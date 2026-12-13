@@ -261,6 +261,8 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(mobEffects, this);
 		getServer().getPluginManager().registerEvents(combatListener, this);
 		getServer().getPluginManager().registerEvents(gearUpgrades, this);
+		// Particles that swirl toward whoever is holding Arcane Essence; only they see them.
+		new io.github.willywonka125.SignolegisRPG.visual.EssenceSwirl(this, gearUpgrades::isEssence).start();
 		// Animated item names (Arcane Essence ripples purple/blue) need ProtocolLib; without it the static gradient shows.
 		if (getConfig().getBoolean("visual.animated_names.enabled", true) && getServer().getPluginManager().isPluginEnabled("ProtocolLib")) {
 			try {
