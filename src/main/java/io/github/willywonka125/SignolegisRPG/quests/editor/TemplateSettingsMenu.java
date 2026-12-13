@@ -12,7 +12,6 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
-import io.github.willywonka125.SignolegisRPG.quests.QuestRegister;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /**
@@ -93,8 +92,7 @@ class TemplateSettingsMenu extends EditorMenu {
 			lore.add(ChatColor.DARK_GRAY + "(none)");
 		}
 		lore.add("");
-		lore.add(ChatColor.DARK_GRAY + "Click, then type: name base [per_tier] [per_100_blocks]");
-		lore.add(ChatColor.DARK_GRAY + "e.g. money 25 5 2. Type '-name' to remove one.");
+		lore.add(ChatColor.DARK_GRAY + "Click to edit");
 		button(AMOUNTS, Material.GOLD_NUGGET, ChatColor.YELLOW + "Reward amounts", lore);
 		backButton();
 	}
@@ -199,32 +197,7 @@ class TemplateSettingsMenu extends EditorMenu {
 		case RUINED_SLOT -> target(d).set("ruined", cycle(RUINED, target(d).getString("ruined", "never")));
 		case SKIP_GIVER -> target(d).set("skip_giver_place", !target(d).getBoolean("skip_giver_place", true));
 		case AMOUNTS -> {
-			editor.prompt(player, "Type: name base [per_tier] [per_100_blocks] (e.g. money 25 5 2), or -name to remove.", text -> {
-				if (text.startsWith("-")) {
-					t.set("reward_amounts." + text.substring(1).trim(), null);
-					return null;
-				}
-				String[] parts = text.trim().split("\\s+");
-				if (parts.length < 2 || parts.length > 4 || !QuestRegister.ID_PATTERN.matcher(parts[0]).matches()) {
-					return "Use: name base [per_tier] [per_100_blocks]. The name uses a-z, 0-9 and _.";
-				}
-				try {
-					double base = Double.parseDouble(parts[1]);
-					double perTier = parts.length > 2 ? Double.parseDouble(parts[2]) : 0;
-					double per100 = parts.length > 3 ? Double.parseDouble(parts[3]) : 0;
-					String key = "reward_amounts." + parts[0];
-					if (perTier == 0 && per100 == 0) {
-						t.set(key, base);
-					} else {
-						t.set(key + ".base", base);
-						t.set(key + ".per_tier", perTier);
-						t.set(key + ".per_100_blocks", per100);
-					}
-					return null;
-				} catch (NumberFormatException ex) {
-					return "Those aren't numbers.";
-				}
-			}, reopen());
+			new TemplateAmountsMenu(editor, player, null).show();
 			return;
 		}
 		default -> {
