@@ -119,11 +119,21 @@ public class Gear {
 		if (caps == null) {
 			return Integer.MAX_VALUE;
 		}
-		String prefix = m.name().contains("_") ? m.name().substring(0, m.name().indexOf('_')).toLowerCase(Locale.ROOT) : "";
+		// "IRON_SWORD" -> "iron"; names without "_" (BOW, MACE...) use the whole name ("bow").
+		String prefix = m.name().contains("_") ? m.name().substring(0, m.name().indexOf('_')).toLowerCase(Locale.ROOT) : m.name().toLowerCase(Locale.ROOT);
 		if (m == Material.TURTLE_HELMET) {
 			prefix = "iron";
 		}
-		return caps.contains(prefix) ? Math.max(1, caps.getInt(prefix)) : Integer.MAX_VALUE;
+		if (caps.contains(prefix)) {
+			return Math.max(1, caps.getInt(prefix));
+		}
+		// Defaults for materials missing from an older config.yml.
+		return switch (prefix) {
+			case "bow", "crossbow" -> 30;
+			case "copper" -> 10;
+			case "trident", "mace" -> 60;
+			default -> Integer.MAX_VALUE;
+		};
 	}
 
 	/** @return The highest level this item can reach: its material's cap x its rarity's cap multiplier. */

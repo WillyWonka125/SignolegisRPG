@@ -6,11 +6,11 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.CraftItemEvent;
-import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.inventory.ItemStack;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.progression.Gear;
+import io.github.willywonka125.SignolegisRPG.util.Chat;
 
 /**
  * Smithing (metal, stone, gold, diamond, netherite gear), Woodworking (bows, crossbows, wooden gear) and Tailoring
@@ -49,10 +49,17 @@ public class CraftingSkills implements Listener {
 		return Math.max(1, Math.min(cap, 1 + (int) (skillLevel * 0.3)));
 	}
 
-	@EventHandler(priority = EventPriority.HIGH)
-	public void onPrepare(PrepareItemCraftEvent e) {
-		ItemStack result = e.getInventory().getResult();
-		if (result == null || !Gear.isGear(result) || si.getGear().isSetUp(result) || !(e.getView().getPlayer() instanceof Player p)) {
+	/** Rolls a new item's rarity and starting level once, when the player takes it (not in the preview). */
+	@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+	public void onRoll(CraftItemEvent e) {
+		ItemStack result = e.getCurrentItem();
+		if (result == null || !Gear.isGear(result) || si.getGear().isSetUp(result) || !(e.getWhoClicked() instanceof Player p)) {
+			return;
+		}
+		if (e.isShiftClick()) {
+			// Shift-click would make a whole batch of identical items.
+			e.setCancelled(true);
+			Chat.warn(p, "Craft gear one piece at a time (no shift-click), so each one gets its own rarity.");
 			return;
 		}
 		Skill skill = skillFor(result.getType());
@@ -61,7 +68,7 @@ public class CraftingSkills implements Listener {
 		boolean lucky = skills.rareUnlocked(p, skill) && skills.roll(skills.perk(p, skill, "masterwork", 0.25));
 		gear.rollRarity(result, lucky ? 0.6 : 0);
 		gear.setLevel(result, startLevel(level, gear.cap(result)));
-		e.getInventory().setResult(result);
+		e.setCurrentItem(result);
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

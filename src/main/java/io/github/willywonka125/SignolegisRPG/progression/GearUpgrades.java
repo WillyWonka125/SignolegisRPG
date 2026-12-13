@@ -149,6 +149,7 @@ public class GearUpgrades implements Listener {
 		if (n.startsWith("DIAMOND_")) return Material.DIAMOND;
 		if (n.startsWith("GOLDEN_")) return Material.GOLD_INGOT;
 		if (n.startsWith("STONE_")) return Material.COBBLESTONE;
+		if (n.startsWith("COPPER_")) return Material.COPPER_INGOT;
 		if (n.startsWith("LEATHER_")) return Material.LEATHER;
 		if (n.startsWith("WOODEN_") || n.equals("BOW") || n.equals("CROSSBOW")) return Material.OAK_PLANKS;
 		return Material.IRON_INGOT;

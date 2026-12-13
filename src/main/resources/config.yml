@@ -244,6 +244,7 @@ combat:
     base_health: 20
     health_per_levels: 3      # +2 HP (one heart) every this many levels
     max_health: 40
+    max_total_health: 200   # safety limit once gear Health is added on top of the level Health
     # From level (power): attack = base_attack + attack_per_power x power, defense = defense_per_power x power.
     base_attack: 1
     attack_per_power: 0.2
@@ -261,6 +262,11 @@ combat:
     chainmail: 15
     iron: 30
     diamond: 60
+    copper: 10
+    bow: 30
+    crossbow: 30
+    trident: 60
+    mace: 60
   # Damage from fire, falls, lava etc. is scaled by your max health / 20, so it stays as dangerous.
   scale_environment: true
   # Show the damage you deal (and the target's health) in the action bar.
