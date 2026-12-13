@@ -1,5 +1,7 @@
 package io.github.willywonka125.SignolegisRPG.skills;
 
+import java.util.Set;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,7 +16,13 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.AbstractArrow;
+import org.bukkit.GameMode;
+import org.bukkit.entity.AbstractVillager;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Arrow;
+import org.bukkit.entity.Enemy;
+import org.bukkit.entity.Golem;
+import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -22,6 +30,8 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
@@ -40,7 +50,8 @@ import io.github.willywonka125.SignolegisRPG.combat.Stat;
 /**
  * The combat skills: Swords, Axes, Archery, Unarmed and Acrobatics. Their damage bonuses are applied after
  * SignolegisRPG's own combat maths (CombatListener), so they stack on top of Attack, Crit and Defense.
- * XP comes from damage dealt to mobs (skills.combat_xp_per_damage).
+ * XP comes from damage dealt to hostile mobs (skills.combat_xp_per_damage). Friendly mobs give a little when
+ * killed (skills.passive_mob_xp).
  */
 public class CombatSkills implements Listener {
 
@@ -52,9 +63,14 @@ public class CombatSkills implements Listener {
 	private final NamespacedKey speedKey;
 	private final NamespacedKey furyKey;
 
+	private static final Set<String> FARMED = Set.of("BREEDING", "EGG", "DISPENSE_EGG", "SPAWNER", "TRIAL_SPAWNER",
+			"SPAWNER_EGG", "BUCKET");
+	private final NamespacedKey farmedKey;
+
 	public CombatSkills(Signolegis instance, Skills skills) {
 		si = instance;
 		this.skills = skills;
+		farmedKey = new NamespacedKey(instance, "farmed");
 		projectileKey = new NamespacedKey(instance, "projectile_attack"); // same key CombatListener uses
 		explosiveKey = new NamespacedKey(instance, "explosive_shot");
 		speedKey = new NamespacedKey(instance, "skill_speed");
@@ -209,7 +225,7 @@ public class CombatSkills implements Listener {
 			return;
 		}
 		Player p = playerFor(e.getDamager());
-		if (p == null || !isMob(e.getEntity())) {
+		if (p == null || !isMob(e.getEntity()) || !hostile(e.getEntity())) {
 			return;
 		}
 		Skill skill = skillFor(p, e.getDamager());
@@ -224,6 +240,41 @@ public class CombatSkills implements Listener {
 		double xp = Math.min(40, real * si.getConfig().getDouble("skills.combat_xp_per_damage", 0.5) * factor);
 		if (xp >= 1) {
 			skills.addXp(p, skill, xp);
+		}
+	}
+
+	/** @return true for monsters, and anything given a mob level (a quest's boss can be any kind of mob). */
+	private boolean hostile(Entity e) {
+		return e instanceof Enemy || si.getMobLevels().levelOf(e) > 0;
+	}
+
+	/** Remembers animals from farms (bred, eggs, spawners, buckets), which give no XP. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onFarmSpawn(CreatureSpawnEvent e) {
+		if (FARMED.contains(e.getSpawnReason().name())) {
+			e.getEntity().getPersistentDataContainer().set(farmedKey, PersistentDataType.BYTE, (byte) 1);
+		}
+	}
+
+	/** A friendly mob was killed: a little XP for the skill of the weapon that did it. */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onPassiveKill(EntityDeathEvent e) {
+		LivingEntity victim = e.getEntity();
+		// Never villagers, golems, armor stands, NPCs, pets or named mobs.
+		if (!isMob(victim) || hostile(victim) || victim instanceof AbstractVillager || victim instanceof ArmorStand
+				|| victim instanceof Golem || victim instanceof Tameable t && t.isTamed() || victim.getCustomName() != null
+				|| victim.getPersistentDataContainer().has(farmedKey, PersistentDataType.BYTE)
+				|| !(victim.getLastDamageCause() instanceof EntityDamageByEntityEvent hit)) {
+			return;
+		}
+		Player p = playerFor(hit.getDamager());
+		Skill skill = p == null || p.getGameMode() == GameMode.CREATIVE ? null : skillFor(p, hit.getDamager());
+		double share = si.getConfig().getDouble("skills.passive_mob_xp", 0.2);
+		AttributeInstance health = victim.getAttribute(Attribute.MAX_HEALTH);
+		if (skill != null && share > 0 && health != null) {
+			// What fighting that much health would give, scaled down; at least 1.
+			double full = health.getValue() * si.getConfig().getDouble("skills.combat_xp_per_damage", 0.5);
+			skills.addXp(p, skill, Math.max(1, Math.min(40, full * share)));
 		}
 	}
 

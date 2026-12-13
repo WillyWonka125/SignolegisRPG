@@ -137,6 +137,9 @@ skills:
   xp_multiplier: 1.0
   xp_popup: true            # action-bar "+3 XP" on each gain
   combat_xp_per_damage: 0.5 # combat skill XP per point of damage dealt to a mob (max 40 per hit)
+  # Killing a friendly mob gives this share of that for its health, at least 1 (DRAFT). 0 = none. None for
+  # animals that were bred, hatched, bucketed or came from a spawner or spawn egg.
+  passive_mob_xp: 0.2
   quest_xp_factor: 0.5      # { type: SKILL_XP, size: ... } gives this share of the same-size XP reward
   # Herbalism XP for planting a crop or seed (DRAFT). One spot pays again only after the cooldown.
   planting: { xp: 1, cooldown_minutes: 15 }
