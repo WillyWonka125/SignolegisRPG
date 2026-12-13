@@ -83,7 +83,6 @@ public class GearUpgrades implements Listener {
 		ItemStack item = new ItemStack(Material.PRISMARINE_CRYSTALS, amount);
 		ItemMeta meta = item.getItemMeta();
 		meta.setDisplayName(gradient("Arcane Essence", 0xB05CFF, 0x4C6FFF));
-		meta.setLore(List.of(ChatColor.GRAY + "Used to pay for enchanting at an", ChatColor.GRAY + "enchanting table or an Enchantress."));
 		meta.getPersistentDataContainer().set(essenceKey, PersistentDataType.BYTE, (byte) 1);
 		item.setItemMeta(meta);
 		return item;
