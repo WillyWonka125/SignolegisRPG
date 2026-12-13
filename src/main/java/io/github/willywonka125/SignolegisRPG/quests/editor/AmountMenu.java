@@ -15,17 +15,21 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
+import io.github.willywonka125.SignolegisRPG.quests.ItemSpec;
+import io.github.willywonka125.SignolegisRPG.quests.generated.ItemPrices;
+
 /**
  * One amount in a template (a reward, a kill count, an item count): fixed, or scaling with the target.
  * <p>
  * In the file a scaling amount is "{reward.&lt;name&gt;}" plus template.reward_amounts.&lt;name&gt;
- * (base, per_tier, per_100_blocks). The admin never deals with the name: it is made and removed here.
+ * (base, per_tier, per_100_blocks; or item_value and base for money that pays for the delivered items). The admin never deals with the name: it is made and removed here.
  */
 class AmountMenu extends EditorMenu {
 
 	private static final Pattern SCALING = Pattern.compile("\\{reward\\.([a-z0-9_]+)\\}");
 	private static final String PATH = "template.reward_amounts";
 	private static final int MODE = 4, FIXED = 22, BASE = 20, PER_TIER = 22, PER_100 = 24, PREVIEW = 31;
+	private static final int MULTIPLIER = 20, MINIMUM = 24;
 
 	private final Supplier<Object> get;
 	private final Consumer<Object> set;
@@ -59,6 +63,10 @@ class AmountMenu extends EditorMenu {
 			return "Scales with the target";
 		}
 		String at = PATH + "." + m.group(1);
+		double times = d.raw().getDouble(at + ".item_value");
+		if (times > 0) {
+			return "Delivered items' value x " + num(times) + ", at least " + num(d.raw().getDouble(at + ".base"));
+		}
 		if (!d.raw().isConfigurationSection(at)) {
 			return num(d.raw().getDouble(at));
 		}
@@ -142,14 +150,23 @@ class AmountMenu extends EditorMenu {
 		}
 		inv.clear();
 		String name = name();
-		button(MODE, name == null ? Material.GRAY_DYE : Material.LIME_DYE, ChatColor.YELLOW + "Scales with the target",
-				ChatColor.WHITE + (name == null ? "No: always the same" : "Yes"),
-				ChatColor.GRAY + "Yes = more for harder or farther", ChatColor.GRAY + "target places.",
-				ChatColor.DARK_GRAY + "Click to switch");
+		boolean byValue = name != null && d.raw().getDouble(PATH + "." + name + ".item_value") > 0;
+		List<String> mode = new ArrayList<>();
+		mode.add(ChatColor.WHITE + (name == null ? "Always the same" : byValue ? "By the delivered items' value" : "By the target"));
+		mode.add(ChatColor.GRAY + "By the target = more for harder or");
+		mode.add(ChatColor.GRAY + "farther places.");
+		if (canPayItemValue()) {
+			mode.add(ChatColor.GRAY + "By item value = pays for what the");
+			mode.add(ChatColor.GRAY + "Deliver objectives ask for.");
+		}
+		mode.add(ChatColor.DARK_GRAY + "Click to switch");
+		button(MODE, name == null ? Material.GRAY_DYE : byValue ? Material.EMERALD : Material.LIME_DYE, ChatColor.YELLOW + "How it's worked out", mode);
 		String how = ChatColor.DARK_GRAY + "Left +1, right -1, shift = 10";
 		if (name == null) {
 			button(FIXED, Material.GOLD_INGOT, ChatColor.YELLOW + "Amount", ChatColor.WHITE + num(fixed()), how,
 					ChatColor.DARK_GRAY + "Press Q to type it");
+		} else if (byValue) {
+			drawByValue(d, name);
 		} else {
 			ConfigurationSection f = formula(d, name);
 			button(BASE, Material.GOLD_INGOT, ChatColor.YELLOW + "Base", ChatColor.WHITE + num(f.getDouble("base")),
@@ -176,6 +193,56 @@ class AmountMenu extends EditorMenu {
 		backButton();
 	}
 
+	/** Only money can pay for delivered items. */
+	private boolean canPayItemValue() {
+		return suggestedName.equals("money");
+	}
+
+	private void drawByValue(QuestDraft d, String name) {
+		double times = d.raw().getDouble(PATH + "." + name + ".item_value");
+		double minimum = d.raw().getDouble(PATH + "." + name + ".base");
+		button(MULTIPLIER, Material.GOLD_INGOT, ChatColor.YELLOW + "Multiplier", ChatColor.WHITE + "x " + num(times),
+				ChatColor.GRAY + "1 = pays the sell price.", ChatColor.DARK_GRAY + "Left +0.1, right -0.1, shift = 1");
+		button(MINIMUM, Material.IRON_INGOT, ChatColor.YELLOW + "At least", ChatColor.WHITE + num(minimum),
+				ChatColor.GRAY + "Also paid if no item has a price.", ChatColor.DARK_GRAY + "Left +1, right -1, shift = 10");
+
+		ItemPrices prices = ItemPrices.load(editor.getPlugin());
+		double multiplier = editor.getPlugin().getConfig().getDouble("quests.generated.reward_multiplier", 1.0);
+		List<String> lore = new ArrayList<>();
+		boolean delivers = false;
+		for (QuestDraft.StageDraft stage : d.stages) {
+			for (QuestDraft.Entry e : stage.objectives.values()) {
+				if (!e.getType().equals("DELIVER") || !(e.values.get("items") instanceof List<?> items)) {
+					continue;
+				}
+				delivers = true;
+				if (e.values.get("pick") instanceof Number n) {
+					lore.add(ChatColor.GRAY.toString() + n.intValue() + " at random of:");
+				}
+				for (Object o : items) {
+					if (o instanceof Map<?, ?> item) {
+						String material = String.valueOf(item.get("material"));
+						double one = prices.applyAsDouble(material);
+						Object count = item.get("amount") == null ? 1 : item.get("amount");
+						String amount = isScaling(count) ? "scaling" : String.valueOf(count);
+						lore.add(ChatColor.WHITE + amount + " x " + ItemSpec.labelFor(material)
+								+ (one <= 0 ? ChatColor.RED + " (no price)"
+										: count instanceof Number c ? ChatColor.GRAY + " = "
+												+ Math.round(c.doubleValue() * one * times * multiplier)
+												: ChatColor.GRAY + " (" + num(one) + " each)"));
+					}
+				}
+			}
+		}
+		if (!delivers) {
+			lore.add(ChatColor.RED + "Add a Deliver objective with items,");
+			lore.add(ChatColor.RED + "or the template won't save.");
+		}
+		lore.add("");
+		lore.add(ChatColor.DARK_GRAY + "Dialogue can quote it: {reward." + name + "}");
+		button(PREVIEW, Material.SPYGLASS, ChatColor.AQUA + "What it pays", lore);
+	}
+
 	@Override
 	public void handleClick(HumanEntity who, int slot, ClickType click) {
 		QuestDraft d = draft();
@@ -188,7 +255,14 @@ class AmountMenu extends EditorMenu {
 		}
 		String name = name();
 		double step = (click.isShiftClick() ? 10 : 1) * (click.isRightClick() ? -1 : 1);
-		if (slot == MODE) {
+		boolean byValue = name != null && d.raw().getDouble(PATH + "." + name + ".item_value") > 0;
+		if (slot == MODE && canPayItemValue() && name != null && !byValue) {
+			// By the target -> by item value; the base becomes the minimum.
+			ConfigurationSection f = formula(d, name);
+			f.set("per_tier", null);
+			f.set("per_100_blocks", null);
+			f.set("item_value", 1.5);
+		} else if (slot == MODE) {
 			if (name == null) {
 				String fresh = suggestedName;
 				for (int n = 2; uses(d, fresh) > 0; n++) {
@@ -203,6 +277,10 @@ class AmountMenu extends EditorMenu {
 			} else {
 				set.accept((int) Math.max(1, Math.round(formula(d, name).getDouble("base"))));
 			}
+		} else if (byValue && (slot == MULTIPLIER || slot == MINIMUM)) {
+			String at = PATH + "." + name + (slot == MULTIPLIER ? ".item_value" : ".base");
+			double by = slot == MULTIPLIER ? (click.isShiftClick() ? 1 : 0.1) * (click.isRightClick() ? -1 : 1) : step;
+			d.raw().set(at, Math.max(slot == MULTIPLIER ? 0.1 : 0, Math.round((d.raw().getDouble(at) + by) * 10) / 10.0));
 		} else if (name == null && slot == FIXED) {
 			if (click == ClickType.DROP) {
 				editor.prompt(player, "Type the amount (a whole number).", text -> {
@@ -216,7 +294,7 @@ class AmountMenu extends EditorMenu {
 				return;
 			}
 			set.accept((int) Math.max(1, fixed() + step));
-		} else if (name != null && (slot == BASE || slot == PER_TIER || slot == PER_100)) {
+		} else if (name != null && !byValue && (slot == BASE || slot == PER_TIER || slot == PER_100)) {
 			String key = slot == BASE ? "base" : slot == PER_TIER ? "per_tier" : "per_100_blocks";
 			ConfigurationSection f = formula(d, name);
 			f.set(key, Math.max(0, f.getDouble(key) + step));

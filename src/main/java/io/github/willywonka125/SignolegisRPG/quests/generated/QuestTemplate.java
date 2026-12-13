@@ -119,6 +119,9 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 		if (unquoted != null) {
 			throw new IllegalArgumentException("put placeholders in quotes, e.g. amount: \"{" + unquoted + "}\" (without quotes YAML reads {...} as a list of settings)");
 		}
+		if (amounts.values().stream().anyMatch(RewardFormula::paysItemValue) && !ItemPrices.hasDelivery(body)) {
+			throw new IllegalArgumentException("money paid by item value needs a DELIVER objective");
+		}
 		// Only matters if the quest talks about "another NPC" (a leftover other_npc section is ignored).
 		OtherNpcSpec other = !body.toString().contains("{other.") ? null
 				: t.isConfigurationSection("other_npc") ? OtherNpcSpec.load(t.getConfigurationSection("other_npc")) : OtherNpcSpec.DEFAULT;

@@ -795,11 +795,25 @@ public class GeneratedQuests implements Listener {
 				: si.getProgression().zoneAt(at).questLevel();
 		values.put("zone.level", zoneLevel);
 		for (Map.Entry<String, RewardFormula> e : t.rewardAmounts().entrySet()) {
-			values.put("reward." + e.getKey(), scaler.amount(t, e.getKey(), e.getValue(), tier, distance));
+			if (!e.getValue().paysItemValue()) {
+				values.put("reward." + e.getKey(), scaler.amount(t, e.getKey(), e.getValue(), tier, distance));
+			}
+		}
+		Map<String, Object> picks = ItemPools.choose(t.body(), random, values);
+		// Paid by item value: only known once the items are picked.
+		if (t.rewardAmounts().values().stream().anyMatch(RewardFormula::paysItemValue)) {
+			@SuppressWarnings("unchecked")
+			Map<String, Object> filled = (Map<String, Object>) Placeholders.apply(picks, values);
+			double worth = ItemPrices.delivered(filled, ItemPrices.load(si));
+			for (Map.Entry<String, RewardFormula> e : t.rewardAmounts().entrySet()) {
+				if (e.getValue().paysItemValue()) {
+					values.put("reward." + e.getKey(), scaler.amount(t, e.getKey(), e.getValue().forItems(worth), tier, distance));
+				}
+			}
 		}
 
 		@SuppressWarnings("unchecked")
-		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(ItemPools.choose(t.body(), random, values), values);
+		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(picks, values);
 		prepareBody(body);
 		body.putIfAbsent("level", zoneLevel);
 		body.put("travel", (int) Math.round(distance)); // counts toward the quest's complexity
