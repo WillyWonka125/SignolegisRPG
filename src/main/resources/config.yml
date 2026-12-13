@@ -269,3 +269,10 @@ combat:
     # Mob XP = xp_base x level ^ xp_exponent x the mob's strength (its type and modifier).
     xp_base: 2
     xp_exponent: 1.3
+
+# Ways to raise gear level (DRAFT numbers). Stones drop from hostile mobs killed by players; the smithing table
+# (right-click it holding gear; sneak to see the price) costs materials (from the item's material) and coins (Vault).
+gear_upgrades:
+  stone_drop_chance: 0.02
+  materials_per_level: 0.2   # materials = 1 + level x this
+  coins_per_level: 20        # coins = level x this x (1 + 0.25 per rarity step above Crappy)

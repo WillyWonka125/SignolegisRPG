@@ -143,6 +143,16 @@ public class LevelCommand {
 			si.getGearListener().refreshWarnings(player);
 			Chat.ok(player, "The item in your hand is now " + r.display() + ChatColor.GREEN + " (level " + gear.getLevel(item) + ", cap " + gear.cap(item) + ").");
 		}
+		case "stone" -> {
+			int n = 1;
+			try {
+				n = args.length > 2 ? Math.max(1, Math.min(64, Integer.parseInt(args[2]))) : 1;
+			} catch (NumberFormatException ignored) {
+				// keep 1
+			}
+			player.getInventory().addItem(si.getGearUpgrades().stone(n));
+			Chat.ok(player, "Given " + n + " upgrade stone" + (n == 1 ? "" : "s") + ".");
+		}
 		case "clear" -> {
 			gear.clear(item);
 			Chat.ok(player, "The item in your hand is a plain level 1 item again. Its stats re-roll when it's set up.");
