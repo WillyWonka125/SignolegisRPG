@@ -24,6 +24,8 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  * @param cooldown Seconds a player must wait after finishing one of these before taking another (0 = none).
  * @param maxCompletions How many of these a player can ever finish (0 = no limit).
  * @param target The place the quest is about, or null for quests without one.
+ * @param moreTargets Further places (template.target2, target3, ...), used as {place2.*}, {place3.*}, ... Each is
+ *        looked for around the one before it.
  * @param rewardAmounts Named amounts, scaled by tier and distance: {reward.&lt;name&gt;}.
  * @param body The quest settings (plain maps and lists), placeholders not yet filled in.
  * @param creator Who wrote it: template.creator, "claude" or "human" (default human).
@@ -32,9 +34,32 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  */
 public record QuestTemplate(String id, int weight, List<String> pools, boolean shared, long cooldown, int maxCompletions,
 		TargetSpec target, Map<String, RewardFormula> rewardAmounts, Map<String, Object> body, String creator,
-		List<BuildingSpec> buildings, OtherNpcSpec otherNpc) {
+		List<BuildingSpec> buildings, OtherNpcSpec otherNpc, List<TargetSpec> moreTargets) {
 
 	public static final String DEFAULT_POOL = "default";
+
+	/** How many target places a template can have. */
+	public static final int MAX_TARGETS = 4;
+
+	/** @return The template.* key of target n (from 1): target, target2, ... */
+	public static String targetKey(int n) {
+		return n == 1 ? "target" : "target" + n;
+	}
+
+	/** @return The placeholder prefix of target n (from 1): place, place2, ... */
+	public static String placePrefix(int n) {
+		return n == 1 ? "place" : "place" + n;
+	}
+
+	/** @return Every target, in order; empty if the quest has none. */
+	public List<TargetSpec> targets() {
+		List<TargetSpec> all = new ArrayList<>();
+		if (target != null) {
+			all.add(target);
+			all.addAll(moreTargets);
+		}
+		return all;
+	}
 
 	/** @return true for "deep" templates: ones with a BOSS or FIND objective (offered more often far out). */
 	public boolean deep() {
@@ -86,6 +111,22 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 		}
 		TargetSpec target = t.isConfigurationSection("target") ? TargetSpec.load(t.getConfigurationSection("target")) : null;
 
+		List<TargetSpec> more = new ArrayList<>();
+		for (int n = 2; n <= MAX_TARGETS; n++) {
+			ConfigurationSection s = t.getConfigurationSection(targetKey(n));
+			if (s == null) {
+				continue;
+			}
+			if (target == null || n != more.size() + 2) {
+				throw new IllegalArgumentException(targetKey(n) + " needs " + targetKey(n - 1) + " before it");
+			}
+			try {
+				more.add(TargetSpec.load(s));
+			} catch (IllegalArgumentException ex) {
+				throw new IllegalArgumentException(targetKey(n) + ": " + ex.getMessage());
+			}
+		}
+
 		Map<String, RewardFormula> amounts = new LinkedHashMap<>();
 		ConfigurationSection amountSection = t.getConfigurationSection("reward_amounts");
 		if (amountSection != null) {
@@ -126,7 +167,7 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 		OtherNpcSpec other = !body.toString().contains("{other.") ? null
 				: t.isConfigurationSection("other_npc") ? OtherNpcSpec.load(t.getConfigurationSection("other_npc")) : OtherNpcSpec.DEFAULT;
 		return new QuestTemplate(id, weight, List.copyOf(pools), t.getBoolean("shared", false), cooldown, maxCompletions, target,
-				Map.copyOf(amounts), body, creator, List.copyOf(buildings), other);
+				Map.copyOf(amounts), body, creator, List.copyOf(buildings), other, List.copyOf(more));
 	}
 
 	/** @return true if givers with this pool offer it. */

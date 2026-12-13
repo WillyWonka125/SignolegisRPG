@@ -24,6 +24,7 @@ import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.EntryKi
 import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.Field;
 import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.FieldKind;
 import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.TypeInfo;
+import io.github.willywonka125.SignolegisRPG.quests.generated.QuestTemplate;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /** Edits the settings of one objective, reward or requirement. Changes go into the draft right away. */
@@ -134,7 +135,7 @@ class EntryEditMenu extends EditorMenu {
 			return;
 		}
 		if (field.key().equals("min_tier") && entry.getType().equals("ENTER")
-				&& !List.of("dungeon", "volcano", "{place.kind}").contains(String.valueOf(entry.values.get("place")).toLowerCase())) {
+				&& !List.of("dungeon", "volcano", "{place.kind}").contains(String.valueOf(entry.values.get("place")).toLowerCase().replaceFirst("^\\{place\\d\\.kind}$", "{place.kind}"))) {
 			Chat.send(player, ChatColor.RED + "Only dungeons and volcanoes have tiers.");
 			return;
 		}
@@ -246,24 +247,31 @@ class EntryEditMenu extends EditorMenu {
 		case ITEMS -> new ItemsEditMenu(editor, player, entry, key, this::show).show();
 		case LOCATION -> {
 			if (isTemplate()) {
-				List<String> options = List.of("Target place: hiding spot", "Target place: boss spot", "Where I'm standing now");
+				List<String> options = new ArrayList<>();
+				for (int n = 1; n <= targets(); n++) {
+					options.add(targetName(n) + ": hiding spot");
+					options.add(targetName(n) + ": boss spot");
+				}
+				options.add("Where I'm standing now");
 				new OptionPickerMenu(editor, player, "Pick the spot", options, o -> null, false, () -> {
-					Object x = entry.values.get("x");
-					return "{place.hide_x}".equals(x) ? List.of(options.get(0)) : "{place.boss_x}".equals(x) ? List.of(options.get(1)) : List.of();
+					String spot = spotName(String.valueOf(entry.values.get("x")));
+					return spot == null ? List.of() : List.of(spot);
 				}, picked -> {
 					String choice = picked.get(0);
-					if (choice.equals(options.get(2))) {
+					int at = options.indexOf(choice);
+					if (at == options.size() - 1) {
 						Location here = player.getLocation();
 						entry.values.put("world", here.getWorld().getName());
 						entry.values.put("x", here.getBlockX());
 						entry.values.put("y", here.getBlockY());
 						entry.values.put("z", here.getBlockZ());
 					} else {
-						String spot = choice.equals(options.get(0)) ? "hide" : "boss";
-						entry.values.put("world", "{place.world}");
-						entry.values.put("x", "{place." + spot + "_x}");
-						entry.values.put("y", "{place." + spot + "_y}");
-						entry.values.put("z", "{place." + spot + "_z}");
+						String prefix = QuestTemplate.placePrefix(at / 2 + 1);
+						String spot = at % 2 == 0 ? "hide" : "boss";
+						entry.values.put("world", "{" + prefix + ".world}");
+						entry.values.put("x", "{" + prefix + "." + spot + "_x}");
+						entry.values.put("y", "{" + prefix + "." + spot + "_y}");
+						entry.values.put("z", "{" + prefix + "." + spot + "_z}");
 					}
 				}, this::show, 0).show();
 				return;
@@ -295,10 +303,15 @@ class EntryEditMenu extends EditorMenu {
 			draw();
 		}
 		case PLACE -> {
-			if (isTemplate()) {
-				clearPlace();
-				entry.values.put("place", "{place.kind}");
-				entry.values.put("id", "{place.id}");
+			if (isTemplate() && targets() > 1) {
+				List<String> options = new ArrayList<>();
+				for (int n = 1; n <= targets(); n++) {
+					options.add(targetName(n));
+				}
+				new OptionPickerMenu(editor, player, "Which target?", options, o -> null, false, List::of,
+						picked -> useTarget(options.indexOf(picked.get(0)) + 1), this::show, 0).show();
+			} else if (isTemplate()) {
+				useTarget(1);
 				Chat.send(player, ChatColor.GREEN + "Set to the target place. Needs a target place in Template settings.");
 				draw();
 			} else {
@@ -389,6 +402,37 @@ class EntryEditMenu extends EditorMenu {
 	/** Keys a PLACE field sets. "place" stays: it's the kind, chosen on its own too. */
 	private static final List<String> PLACE_KEYS = List.of("id", "world", "x", "z", "name");
 
+	/** @return How many target places the template being edited has (at least 1). */
+	private int targets() {
+		QuestDraft d = editor.getDraft(player);
+		var t = d == null ? null : d.raw().getConfigurationSection("template");
+		return t == null ? 1 : TemplatePage.targetCount(t);
+	}
+
+	private static String targetName(int n) {
+		return n == 1 ? "Target place" : "Target " + n;
+	}
+
+	/** @return The target number in a placeholder: "{place.id}" is 1, "{place2.id}" is 2. */
+	private static int targetOf(String placeholder) {
+		char c = placeholder.charAt("{place".length());
+		return Character.isDigit(c) ? c - '0' : 1;
+	}
+
+	/** @return e.g. "Target 2: boss spot" for an x of "{place2.boss_x}", or null if it isn't a target's spot. */
+	private static String spotName(String x) {
+		if (!x.matches("\\{place\\d?\\.(hide|boss)_x}")) {
+			return null;
+		}
+		return targetName(targetOf(x)) + (x.contains("hide") ? ": hiding spot" : ": boss spot");
+	}
+
+	private void useTarget(int n) {
+		clearPlace();
+		entry.values.put("place", "{" + QuestTemplate.placePrefix(n) + ".kind}");
+		entry.values.put("id", "{" + QuestTemplate.placePrefix(n) + ".id}");
+	}
+
 	private void clearPlace() {
 		PLACE_KEYS.forEach(entry.values::remove);
 	}
@@ -478,15 +522,15 @@ class EntryEditMenu extends EditorMenu {
 		if (AmountMenu.isScaling(value)) {
 			return "Scales with the target";
 		}
-		if (field.kind() == FieldKind.PLACE && "{place.id}".equals(value)) {
-			return "The target place";
+		if (field.kind() == FieldKind.PLACE && String.valueOf(value).matches("\\{place\\d?\\.id}")) {
+			return "The " + targetName(targetOf(String.valueOf(value))).toLowerCase();
 		}
-		if (field.kind() == FieldKind.CHOICE && "{place.kind}".equals(value)) {
-			return "The target place's kind";
+		if (field.kind() == FieldKind.CHOICE && String.valueOf(value).matches("\\{place\\d?\\.kind}")) {
+			return "The " + targetName(targetOf(String.valueOf(value))).toLowerCase() + "'s kind";
 		}
 		return switch (field.kind()) {
-			case LOCATION -> "{place.hide_x}".equals(entry.values.get("x")) ? "Target place: hiding spot"
-					: "{place.boss_x}".equals(entry.values.get("x")) ? "Target place: boss spot" : entry.values.get("world") + " (" + entry.values.get("x") + ", "
+			case LOCATION -> spotName(String.valueOf(entry.values.get("x"))) != null ? spotName(String.valueOf(entry.values.get("x")))
+					: entry.values.get("world") + " (" + entry.values.get("x") + ", "
 					+ (entry.values.containsKey("y") ? entry.values.get("y") + ", " : "") + entry.values.get("z") + ")";
 			case PLACE -> (entry.values.get("name") != null ? Text.color(String.valueOf(entry.values.get("name"))) : "#" + value)
 					+ " (" + entry.values.get("world") + " " + entry.values.get("x") + ", " + entry.values.get("z") + ")";

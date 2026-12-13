@@ -54,6 +54,8 @@ public class QuestDraft {
 	private final boolean isNew;
 	private final boolean template;
 
+	/** Which target place the template page is showing (1 = template.target). */
+	int shownTarget = 1;
 	public String name;
 	public String description;
 	public int maxCompletions;

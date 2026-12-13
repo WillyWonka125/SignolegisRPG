@@ -12,6 +12,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
+import io.github.willywonka125.SignolegisRPG.quests.generated.QuestTemplate;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /**
@@ -28,6 +29,7 @@ class TemplatePage {
 	private static final int POOLS = 19, WEIGHT = 20, SHARED = 21, COOLDOWN = 22, MAX_COMPLETIONS = 23, CREATOR = 24;
 	private static final int PLACE = 28, SUBTYPE = 29, MIN_DIST = 30, MAX_DIST = 31, MIN_TIER = 32, MAX_TIER = 33, RUINED_SLOT = 34, SKIP_GIVER = 35;
 	private static final int OTHER_NPC = 39, BUILDINGS = 40;
+	private static final int WHICH_TARGET = 42, ADD_TARGET = 43, REMOVE_TARGET = 44;
 	/** Only dungeons and volcanoes have tiers; only settlements can be ruined. */
 	private static final List<String> TIERED = List.of("dungeon", "volcano");
 
@@ -70,9 +72,29 @@ class TemplatePage {
 				ChatColor.GRAY + "How many of this template's quests", ChatColor.GRAY + "one player can ever finish.",
 				ChatColor.DARK_GRAY + "Left +1, right -1, shift = 5; 0 = unlimited");
 
-		ConfigurationSection tg = t.getConfigurationSection("target");
-		menu.button(PLACE, Material.COMPASS, ChatColor.YELLOW + "Target place", ChatColor.WHITE + (tg == null ? "None" : Text.pretty(tg.getString("place", "?"))),
-				ChatColor.GRAY + "What {place.*} placeholders point at.", ChatColor.DARK_GRAY + "Click to pick");
+		int count = targetCount(t);
+		d.shownTarget = Math.max(1, Math.min(d.shownTarget, count));
+		int n = d.shownTarget;
+		ConfigurationSection tg = t.getConfigurationSection(QuestTemplate.targetKey(n));
+		menu.button(PLACE, Material.COMPASS, ChatColor.YELLOW + (count > 1 ? "Target " + n : "Target place"),
+				ChatColor.WHITE + (tg == null ? "None" : Text.pretty(tg.getString("place", "?"))),
+				ChatColor.GRAY + "What {" + QuestTemplate.placePrefix(n) + ".*} placeholders point at.", ChatColor.DARK_GRAY + "Click to pick");
+		if (count > 1) {
+			menu.button(WHICH_TARGET, Material.MAP, ChatColor.GOLD + "Showing target " + n + " of " + count,
+					ChatColor.GRAY + "The settings above are for this one.",
+					ChatColor.GRAY + (n == 1 ? "Distances are from the giver." : "Distances are from target " + (n - 1) + "."),
+					ChatColor.DARK_GRAY + "Click for the next one");
+		}
+		if (tg != null && count < QuestTemplate.MAX_TARGETS) {
+			menu.button(ADD_TARGET, Material.LIME_DYE, ChatColor.GREEN + "Add target " + (count + 1),
+					ChatColor.GRAY + "A further place, looked for around", ChatColor.GRAY + "the one before it. Use {"
+							+ QuestTemplate.placePrefix(count + 1) + ".name} etc.");
+		}
+		if (count > 1) {
+			menu.button(REMOVE_TARGET, Material.RED_DYE, ChatColor.RED + "Remove target " + count,
+					ChatColor.GRAY + "The last one. Stages still using it", ChatColor.GRAY + "stop the template loading.",
+					ChatColor.DARK_GRAY + "Shift-right-click");
+		}
 		if (tg != null) {
 			String kind = tg.getString("place", "").toLowerCase(Locale.ROOT);
 			List<String> subs = tg.isList("subtype") ? tg.getStringList("subtype") : tg.isString("subtype") ? List.of(tg.getString("subtype")) : List.of();
@@ -128,9 +150,19 @@ class TemplatePage {
 		return t.isList("pools") ? t.getStringList("pools") : t.isString("pools") ? List.of(t.getString("pools")) : List.of("default");
 	}
 
+	/** @return How many target settings there are (at least 1, for the one not set yet). */
+	static int targetCount(ConfigurationSection template) {
+		int count = 1;
+		while (count < QuestTemplate.MAX_TARGETS && template.isConfigurationSection(QuestTemplate.targetKey(count + 1))) {
+			count++;
+		}
+		return count;
+	}
+
 	private ConfigurationSection target(QuestDraft d) {
-		ConfigurationSection tg = t(d).getConfigurationSection("target");
-		return tg != null ? tg : t(d).createSection("target");
+		String key = QuestTemplate.targetKey(d.shownTarget);
+		ConfigurationSection tg = t(d).getConfigurationSection(key);
+		return tg != null ? tg : t(d).createSection(key);
 	}
 
 	/** @return The cooldown in seconds; the file may say 3600 or "1h". */
@@ -138,22 +170,22 @@ class TemplatePage {
 		return t.isString("cooldown") ? Text.parseDuration(t.getString("cooldown")) : t.getLong("cooldown", 0);
 	}
 
-	private void setPlace(ConfigurationSection t, String kind) {
+	private void setPlace(ConfigurationSection t, String key, String kind) {
 		if (kind.equals("none")) {
-			t.set("target", null);
+			t.set(key, null);
 			return;
 		}
-		if (kind.equalsIgnoreCase(t.getString("target.place"))) {
+		if (kind.equalsIgnoreCase(t.getString(key + ".place"))) {
 			return;
 		}
-		t.set("target.place", kind);
-		t.set("target.subtype", null); // the old kind's settings don't fit
+		t.set(key + ".place", kind);
+		t.set(key + ".subtype", null); // the old kind's settings don't fit
 		if (!TIERED.contains(kind)) {
-			t.set("target.min_tier", null);
-			t.set("target.max_tier", null);
+			t.set(key + ".min_tier", null);
+			t.set(key + ".max_tier", null);
 		}
 		if (!kind.equals("settlement")) {
-			t.set("target.ruined", null);
+			t.set(key + ".ruined", null);
 		}
 	}
 
@@ -187,10 +219,13 @@ class TemplatePage {
 		case MAX_COMPLETIONS -> t.set("max_completions", Math.max(0, t.getInt("max_completions", 0) + step * (click.isShiftClick() ? 5 : 1)));
 		case PLACE -> {
 			List<String> options = new ArrayList<>(PLACES);
-			options.add(0, "none");
+			String key = QuestTemplate.targetKey(d.shownTarget);
+			if (targetCount(t) == 1) {
+				options.add(0, "none"); // with further targets, the first can't go
+			}
 			new OptionPickerMenu(editor, player, "Pick the target place", options, o -> null, false,
-					() -> List.of(t.getString("target.place", "none").toLowerCase(Locale.ROOT)),
-					picked -> setPlace(t, picked.get(0)), menu::show, 0).show();
+					() -> List.of(t.getString(key + ".place", "none").toLowerCase(Locale.ROOT)),
+					picked -> setPlace(t, key, picked.get(0)), menu::show, 0).show();
 			return;
 		}
 		case BUILDINGS -> {
@@ -201,8 +236,24 @@ class TemplatePage {
 			new OtherNpcMenu(editor, player, menu::show).show();
 			return;
 		}
+		case WHICH_TARGET -> d.shownTarget = d.shownTarget % targetCount(t) + 1;
+		case ADD_TARGET -> {
+			int count = targetCount(t);
+			if (count >= QuestTemplate.MAX_TARGETS || !t.isConfigurationSection("target")) {
+				return;
+			}
+			t.set(QuestTemplate.targetKey(count + 1) + ".place", "dungeon");
+			d.shownTarget = count + 1;
+		}
+		case REMOVE_TARGET -> {
+			int count = targetCount(t);
+			if (count < 2 || click != ClickType.SHIFT_RIGHT) {
+				return;
+			}
+			t.set(QuestTemplate.targetKey(count), null);
+		}
 		case SUBTYPE -> {
-			if (t.isConfigurationSection("target")) {
+			if (t.isConfigurationSection(QuestTemplate.targetKey(d.shownTarget))) {
 				new TemplateSubtypeMenu(editor, player).show();
 			}
 			return;

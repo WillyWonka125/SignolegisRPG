@@ -34,14 +34,20 @@ class TemplateSubtypeMenu extends EditorMenu {
 
 	private List<String> chosen(QuestDraft d) {
 		var raw = d.raw();
-		List<String> list = raw.isList("template.target.subtype") ? new ArrayList<>(raw.getStringList("template.target.subtype"))
-				: raw.isString("template.target.subtype") ? new ArrayList<>(List.of(raw.getString("template.target.subtype"))) : new ArrayList<>();
+		String path = path(d) + ".subtype";
+		List<String> list = raw.isList(path) ? new ArrayList<>(raw.getStringList(path))
+				: raw.isString(path) ? new ArrayList<>(List.of(raw.getString(path))) : new ArrayList<>();
 		list.replaceAll(s -> s.toLowerCase(Locale.ROOT));
 		return list;
 	}
 
+	/** The settings of the target the template page is showing. */
+	private static String path(QuestDraft d) {
+		return "template." + io.github.willywonka125.SignolegisRPG.quests.generated.QuestTemplate.targetKey(d.shownTarget);
+	}
+
 	private List<String> options(QuestDraft d) {
-		return SUBTYPES.getOrDefault(String.valueOf(d.raw().getString("template.target.place", "")).toLowerCase(Locale.ROOT), List.of());
+		return SUBTYPES.getOrDefault(String.valueOf(d.raw().getString(path(d) + ".place", "")).toLowerCase(Locale.ROOT), List.of());
 	}
 
 	@Override
@@ -87,7 +93,7 @@ class TemplateSubtypeMenu extends EditorMenu {
 		} else {
 			return;
 		}
-		d.raw().set("template.target.subtype", chosen.isEmpty() ? null : chosen);
+		d.raw().set(path(d) + ".subtype", chosen.isEmpty() ? null : chosen);
 		draw();
 	}
 }

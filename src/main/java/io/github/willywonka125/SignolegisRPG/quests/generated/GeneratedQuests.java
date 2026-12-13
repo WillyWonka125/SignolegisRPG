@@ -334,31 +334,32 @@ public class GeneratedQuests implements Listener {
 		values.put("other.npc", 0);
 		values.put("other.name", "Example");
 		values.put("other.place", "Example");
-		if (t.target() != null) {
+		List<TargetSpec> targets = t.targets();
+		for (int n = 1; n <= targets.size(); n++) {
+			TargetSpec spec = targets.get(n - 1);
 			World any = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0);
-			putPlace(values, new PlaceRef(t.target().kind(), 1, any != null ? any.getName() : "world", "Example",
-					t.target().subtypes().isEmpty() ? "example" : t.target().subtypes().get(0), 0, 500, Math.max(1, t.target().minTier()),
+			String prefix = QuestTemplate.placePrefix(n);
+			putPlace(values, prefix, new PlaceRef(spec.kind(), n, any != null ? any.getName() : "world", "Example",
+					spec.subtypes().isEmpty() ? "example" : spec.subtypes().get(0), 0, 500, Math.max(1, spec.minTier()),
 					false), 500, "north");
+			values.put(prefix + ".boss_x", 0);
+			values.put(prefix + ".boss_y", 64);
+			values.put(prefix + ".boss_z", 500);
+			values.put(prefix + ".hide_x", 2);
+			values.put(prefix + ".hide_y", 64);
+			values.put(prefix + ".hide_z", 502);
 		}
 		t.rewardAmounts().keySet().forEach(name -> values.put("reward." + name, 10));
 		values.put("zone.level", 1);
 		putNames(values);
 		t.buildings().forEach(b -> b.putExample(values, "world"));
-		if (t.target() != null) {
-			values.put("place.boss_x", 0);
-			values.put("place.boss_y", 64);
-			values.put("place.boss_z", 500);
-			values.put("place.hide_x", 2);
-			values.put("place.hide_y", 64);
-			values.put("place.hide_z", 502);
-		}
 		@SuppressWarnings("unchecked")
 		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(ItemPools.choose(t.body(), null, values), values);
 		List<String> problems = new ArrayList<>();
 		Set<String> unknown = Placeholders.leftovers(body);
 		if (!unknown.isEmpty()) {
 			problems.add("unknown placeholder(s) " + String.join(", ", unknown)
-					+ (t.target() == null ? " ({place.*} needs a template.target)" : ""));
+					+ (t.target() == null ? " ({place.*} needs a template.target)" : " ({place2.*} needs a template.target2, and so on)"));
 		}
 		prepareBody(body);
 		ConfigurationSection section = new MemoryConfiguration().createSection("quest", body);
@@ -629,32 +630,32 @@ public class GeneratedQuests implements Listener {
 	 * Fills {place.boss_*} and {place.hide_*} if the template uses them: the boss dais / a hiding spot when the
 	 * place has one, else its middle on the surface (y "surface", worked out when the player gets there).
 	 */
-	private void putSpots(QuestTemplate t, Map<String, Object> values, PlaceRef target) {
+	private void putSpots(QuestTemplate t, Map<String, Object> values, String prefix, PlaceRef target) {
 		String text = String.valueOf(t.body());
-		if (text.contains("place.boss_")) {
+		if (text.contains(prefix + ".boss_")) {
 			List<AnchorRef> bosses = si.getPlaces().spotsOf(target, "BOSS_SPAWN");
 			if (!bosses.isEmpty()) {
 				AnchorRef a = bosses.get(0);
-				values.put("place.boss_x", a.x());
-				values.put("place.boss_y", a.y());
-				values.put("place.boss_z", a.z());
+				values.put(prefix + ".boss_x", a.x());
+				values.put(prefix + ".boss_y", a.y());
+				values.put(prefix + ".boss_z", a.z());
 			} else {
-				values.put("place.boss_x", target.x());
-				values.put("place.boss_y", "surface");
-				values.put("place.boss_z", target.z());
+				values.put(prefix + ".boss_x", target.x());
+				values.put(prefix + ".boss_y", "surface");
+				values.put(prefix + ".boss_z", target.z());
 			}
 		}
-		if (text.contains("place.hide_")) {
+		if (text.contains(prefix + ".hide_")) {
 			List<AnchorRef> spots = si.getPlaces().spotsOf(target, "HIDING_SPOT");
 			if (!spots.isEmpty()) {
 				AnchorRef a = spots.get(random.nextInt(spots.size()));
-				values.put("place.hide_x", a.x());
-				values.put("place.hide_y", a.y());
-				values.put("place.hide_z", a.z());
+				values.put(prefix + ".hide_x", a.x());
+				values.put(prefix + ".hide_y", a.y());
+				values.put(prefix + ".hide_z", a.z());
 			} else {
-				values.put("place.hide_x", target.x() + random.nextInt(17) - 8);
-				values.put("place.hide_y", "surface");
-				values.put("place.hide_z", target.z() + random.nextInt(17) - 8);
+				values.put(prefix + ".hide_x", target.x() + random.nextInt(17) - 8);
+				values.put(prefix + ".hide_y", "surface");
+				values.put(prefix + ".hide_z", target.z() + random.nextInt(17) - 8);
 			}
 		}
 	}
@@ -740,7 +741,8 @@ public class GeneratedQuests implements Listener {
 		Map<String, BuildingRef> picked = null;
 
 		PlaceRef target = null;
-		double distance = 0;
+		List<PlaceRef> chain = List.of(); // target 1, 2, ...
+		double distance = 0; // the whole journey: giver to target 1, then on to each further one
 		if (t.target() != null) {
 			TargetSpec spec = t.target();
 			if (!places.isAvailable() || !places.isActive(world)) {
@@ -758,27 +760,53 @@ public class GeneratedQuests implements Listener {
 				problems.add("no " + spec.describe() + " around " + gx + ", " + gz);
 				return null;
 			}
-			if (wantsTargetBuildings) {
-				// In random order, the first settlement that has every building.
-				Collections.shuffle(candidates, random);
-				for (PlaceRef c : candidates) {
+			// In random order, the first place that has every building and has the further targets around it.
+			Collections.shuffle(candidates, random);
+			String missing = "no " + spec.describe() + " around " + gx + ", " + gz + " has the buildings it needs";
+			for (PlaceRef c : candidates) {
+				if (wantsTargetBuildings) {
 					targetBuildings = places.buildingsOf(world, c.id());
 					picked = BuildingSpec.pickAll(t.buildings(), targetBuildings, giverBuildings, random).orElse(null);
-					if (picked != null) {
-						target = c;
-						break;
+					if (picked == null) {
+						continue;
 					}
 				}
-				if (target == null) {
-					problems.add("no " + spec.describe() + " around " + gx + ", " + gz + " has the buildings it needs");
-					return null;
+				List<PlaceRef> found = new ArrayList<>(List.of(c));
+				for (TargetSpec next : t.moreTargets()) {
+					PlaceRef from = found.get(found.size() - 1);
+					Set<String> taken = new HashSet<>();
+					found.forEach(p -> taken.add(p.key()));
+					if (next.skipGiverPlace()) {
+						giverPlaces.forEach(p -> taken.add(p.key()));
+					}
+					List<PlaceRef> around = places.near(world, next.kind(), from.x(), from.z(), next.maxDistance()).stream()
+							.filter(p -> !taken.contains(p.key()) && next.accepts(p, p.distance(from.x(), from.z()))).toList();
+					if (around.isEmpty()) {
+						missing = QuestTemplate.targetKey(found.size() + 1) + ": no " + next.describe() + " (from the target before it)";
+						break;
+					}
+					found.add(around.get(random.nextInt(around.size())));
 				}
-			} else {
-				target = candidates.get(random.nextInt(candidates.size()));
+				if (found.size() == t.moreTargets().size() + 1) {
+					target = c;
+					chain = found;
+					break;
+				}
 			}
-			distance = target.distance(gx, gz);
-			putPlace(values, target, distance, direction(target.x() - gx, target.z() - gz));
-			putSpots(t, values, target);
+			if (target == null) {
+				problems.add(missing);
+				return null;
+			}
+			int fromX = gx, fromZ = gz;
+			for (int n = 1; n <= chain.size(); n++) {
+				PlaceRef p = chain.get(n - 1);
+				double leg = p.distance(fromX, fromZ);
+				distance += leg;
+				putPlace(values, QuestTemplate.placePrefix(n), p, leg, direction(p.x() - fromX, p.z() - fromZ));
+				putSpots(t, values, QuestTemplate.placePrefix(n), p);
+				fromX = p.x();
+				fromZ = p.z();
+			}
 		}
 		if (!t.buildings().isEmpty()) {
 			if (picked == null) {
@@ -789,10 +817,10 @@ public class GeneratedQuests implements Listener {
 			}
 		}
 		putNames(values);
-		int tier = target != null ? target.tier() : 0;
-		// The quest's level: the zone its target is in (or the giver's, without a target).
-		int zoneLevel = target != null ? si.getProgression().zoneAt(target.x(), target.z()).questLevel()
-				: si.getProgression().zoneAt(at).questLevel();
+		int tier = chain.stream().mapToInt(PlaceRef::tier).max().orElse(0);
+		// The quest's level: the highest zone among its targets (or the giver's, without a target).
+		int zoneLevel = chain.stream().mapToInt(p -> si.getProgression().zoneAt(p.x(), p.z()).questLevel()).max()
+				.orElseGet(() -> si.getProgression().zoneAt(at).questLevel());
 		values.put("zone.level", zoneLevel);
 		for (Map.Entry<String, RewardFormula> e : t.rewardAmounts().entrySet()) {
 			if (!e.getValue().paysItemValue()) {
@@ -865,17 +893,17 @@ public class GeneratedQuests implements Listener {
 		return giver.pools().stream().filter(p -> !p.equalsIgnoreCase("default")).findFirst().orElse(null);
 	}
 
-	private static void putPlace(Map<String, Object> values, PlaceRef p, double distance, String direction) {
-		values.put("place.name", p.name());
-		values.put("place.id", p.id());
-		values.put("place.world", p.world());
-		values.put("place.x", p.x());
-		values.put("place.z", p.z());
-		values.put("place.kind", p.kind().name().toLowerCase(Locale.ROOT));
-		values.put("place.type", p.type().replace('_', ' ').toLowerCase(Locale.ROOT)); // for text: "wizard tower"
-		values.put("place.tier", p.tier());
-		values.put("place.distance", (int) (Math.round(distance / 10.0) * 10));
-		values.put("place.direction", direction);
+	private static void putPlace(Map<String, Object> values, String prefix, PlaceRef p, double distance, String direction) {
+		values.put(prefix + ".name", p.name());
+		values.put(prefix + ".id", p.id());
+		values.put(prefix + ".world", p.world());
+		values.put(prefix + ".x", p.x());
+		values.put(prefix + ".z", p.z());
+		values.put(prefix + ".kind", p.kind().name().toLowerCase(Locale.ROOT));
+		values.put(prefix + ".type", p.type().replace('_', ' ').toLowerCase(Locale.ROOT)); // for text: "wizard tower"
+		values.put(prefix + ".tier", p.tier());
+		values.put(prefix + ".distance", (int) (Math.round(distance / 10.0) * 10));
+		values.put(prefix + ".direction", direction);
 	}
 
 	/** @return e.g. "north-east" for a target dx, dz away (north is -z). */

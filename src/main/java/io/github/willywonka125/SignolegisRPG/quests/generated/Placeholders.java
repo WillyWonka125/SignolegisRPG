@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  */
 final class Placeholders {
 
-	private static final Pattern PLACEHOLDER = Pattern.compile("\\{([a-z]+\\.[a-z0-9_]+)\\}");
+	private static final Pattern PLACEHOLDER = Pattern.compile("\\{([a-z]+[0-9]?\\.[a-z0-9_]+)\\}");
 
 	private Placeholders() { }
 
