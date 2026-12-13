@@ -470,6 +470,26 @@ public class QuestEditor implements Listener {
 		pick.reopen().run();
 	}
 
+	/** Closing the editor with unsaved changes: tell the player the draft is kept, and how to get back to it. */
+	@EventHandler
+	public void onMenuClose(org.bukkit.event.inventory.InventoryCloseEvent e) {
+		if (!(e.getInventory().getHolder() instanceof EditorMenu) || !(e.getPlayer() instanceof Player player)) {
+			return;
+		}
+		// Wait a moment: moving between editor menus (or asking for chat input) also closes the old menu.
+		Bukkit.getScheduler().runTaskLater(si, () -> {
+			UUID uuid = player.getUniqueId();
+			QuestDraft draft = drafts.get(uuid);
+			if (draft == null || prompts.containsKey(uuid) || !player.isOnline()
+					|| player.getOpenInventory().getTopInventory().getHolder() instanceof EditorMenu) {
+				return;
+			}
+			String command = draft.isTemplate() ? "/sg quest template " + draft.getId() : "/sg quest edit " + draft.getId();
+			Chat.send(player, ChatColor.YELLOW + "Your unsaved changes to " + (draft.isTemplate() ? "template '" : "quest '") + draft.getId()
+					+ "' are kept as a draft (not live yet). Reopen with " + command + ".");
+		}, 2L);
+	}
+
 	/** Prompts end when the player leaves; the draft stays (and is written to quests/drafts/). */
 	@EventHandler
 	public void onQuit(PlayerQuitEvent e) {

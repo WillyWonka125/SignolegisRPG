@@ -117,10 +117,6 @@ class EntryEditMenu extends EditorMenu {
 			return;
 		}
 		switch (field.kind()) {
-		case TEXT -> editor.prompt(player, "Type the " + field.label().toLowerCase() + ".", text -> {
-			entry.values.put(key, text);
-			return null;
-		}, reopen());
 		case INT -> editor.prompt(player, "Type the " + field.label().toLowerCase() + " (a whole number)." + placeholderHint(), text -> {
 			if (isPlaceholder(text)) {
 				entry.values.put(key, text);
@@ -186,15 +182,42 @@ class EntryEditMenu extends EditorMenu {
 				editor.pickNpc(player, "Which NPC?", npc -> entry.values.put(key, npc.getId()), reopen());
 			}
 		}
-		case ENTITY -> editor.prompt(player, "Type the mob type (e.g. zombie, skeleton, cave_spider).", text -> {
-			try {
-				EntityType type = EntityType.valueOf(text.toUpperCase().replace(' ', '_'));
-				entry.values.put(key, type.name());
-				return null;
-			} catch (IllegalArgumentException ex) {
-				return "Unknown mob type '" + text + "'.";
+		case ENTITY -> new OptionPickerMenu(editor, player, "Pick a mob type", mobTypes(), name -> {
+			Material egg = Material.matchMaterial(name + "_SPAWN_EGG");
+			return egg != null ? egg : Material.ZOMBIE_HEAD;
+		}, false, () -> entry.values.get(key) == null ? List.of() : List.of(String.valueOf(entry.values.get(key)).toUpperCase()),
+				picked -> entry.values.put(key, picked.get(0)), this::show, 0).show();
+		case TEXT -> {
+			List<String> allowed = textOptions(field);
+			if (allowed == null) {
+				editor.prompt(player, "Type the " + field.label().toLowerCase() + ".", text -> {
+					entry.values.put(key, text);
+					return null;
+				}, reopen());
+			} else if (allowed.isEmpty()) {
+				Chat.send(player, ChatColor.RED + "Nothing to pick yet: this quest has no quest items. Add them to quest_items in the file.");
+			} else {
+				boolean multi = field.key().equals("abilities");
+				new OptionPickerMenu(editor, player, "Pick " + field.label().toLowerCase(), allowed, o -> null, multi, () -> {
+					Object v = entry.values.get(key);
+					List<String> l = new java.util.ArrayList<>();
+					if (v != null) {
+						for (String p : String.valueOf(v).split(",")) {
+							if (!p.isBlank()) {
+								l.add(p.trim());
+							}
+						}
+					}
+					return l;
+				}, picked -> {
+					if (picked.isEmpty()) {
+						entry.values.remove(key);
+					} else {
+						entry.values.put(key, String.join(", ", picked));
+					}
+				}, this::show, 0).show();
 			}
-		}, reopen());
+		}
 		case ITEMS -> new ItemsEditMenu(editor, player, entry, key, this::show).show();
 		case LOCATION -> {
 			if (isTemplate()) {
@@ -280,6 +303,49 @@ class EntryEditMenu extends EditorMenu {
 	private boolean isTemplate() {
 		QuestDraft d = editor.getDraft(player);
 		return d != null && d.isTemplate();
+	}
+
+	/** @return Mob types that can be picked (living, spawnable), by name. */
+	private static List<String> mobTypes() {
+		List<String> list = new java.util.ArrayList<>();
+		for (EntityType t : EntityType.values()) {
+			if (t != EntityType.UNKNOWN && t.isAlive() && t.isSpawnable()) {
+				list.add(t.name());
+			}
+		}
+		return list;
+	}
+
+	/**
+	 * @return The only values a text field accepts (shown as a menu), an empty list if there are none to pick yet,
+	 *         or null if it's free text.
+	 */
+	private List<String> textOptions(Field field) {
+		String type = entry.getType();
+		switch (field.key()) {
+		case "abilities":
+			return List.of("slam", "summon", "fire", "teleport");
+		case "drop", "item":
+			if (type.equals("BOSS") || type.equals("FIND")) {
+				QuestDraft d = draft();
+				var items = d == null ? null : d.raw().getConfigurationSection("quest_items");
+				return items == null ? List.of() : new java.util.ArrayList<>(items.getKeys(false));
+			}
+			return null;
+		case "subtype":
+			if (type.equals("ENTER")) {
+				return switch (String.valueOf(entry.values.get("place")).toLowerCase()) {
+				case "settlement" -> List.of("hamlet", "village", "town", "city", "capitol", "ruins");
+				case "dungeon" -> List.of("crypt", "deep");
+				case "site" -> List.of("inn", "farmstead", "windmill", "cottage", "wizard_tower", "shrine", "lookout", "stone_circle",
+						"graveyard", "mine", "bandit_camp", "ruin");
+				default -> null;
+				};
+			}
+			return null;
+		default:
+			return null;
+		}
 	}
 
 	/** Keys a PLACE field sets. "place" stays: it's the kind, chosen on its own too. */
