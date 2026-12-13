@@ -21,6 +21,8 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
 /**
  * Edits an item list (COLLECT, DELIVER, ITEMS reward). Click an item in your own inventory to add it
  * (material, amount, and its name/lore if it has them); nothing is taken from you.
+ * On objectives, F switches an item between "exact" (that name and lore) and "any" of its type; "any" moves
+ * name/lore to exact_name/exact_lore, which nothing else reads, so they can be switched back.
  */
 class ItemsEditMenu extends EditorMenu {
 
@@ -67,6 +69,19 @@ class ItemsEditMenu extends EditorMenu {
 			}
 			if (item.get("lore") instanceof List<?> l && !l.isEmpty()) {
 				lore.add(ChatColor.GRAY + "Must have its lore (" + l.size() + " line(s))");
+			}
+			if (isObjective()) {
+				String type = io.github.willywonka125.SignolegisRPG.quests.ItemSpec.labelFor(String.valueOf(item.get("material")));
+				if (isExact(item)) {
+					lore.add(ChatColor.AQUA + "Accepts: that exact item");
+					lore.add(ChatColor.DARK_GRAY + "Press F: accept any " + type);
+				} else {
+					lore.add(ChatColor.GREEN + "Accepts: any " + type);
+					if (hasStash(item)) {
+						lore.add(ChatColor.DARK_GRAY + "(any level, enchants, name or lore)");
+						lore.add(ChatColor.DARK_GRAY + "Press F: only that exact item");
+					}
+				}
 			}
 			if (material == null || !material.isItem()) {
 				lore.add(ChatColor.RED + "Unknown material: " + item.get("material"));
@@ -154,6 +169,14 @@ class ItemsEditMenu extends EditorMenu {
 			return;
 		}
 		Map<String, Object> item = items.get(slot);
+		if (click == ClickType.SWAP_OFFHAND) {
+			if (isObjective()) {
+				toggleExact(item);
+			}
+			player.updateInventory(); // F can leave a ghost item in the off hand
+			draw();
+			return;
+		}
 		if (draft().isTemplate() && (click == ClickType.DROP || AmountMenu.isScaling(item.get("amount")) && click != ClickType.SHIFT_RIGHT)) {
 			String material = String.valueOf(item.get("material")).toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "");
 			new AmountMenu(editor, player, "Item amount", () -> item.get("amount"), v -> item.put("amount", v), material, 1, this::show).show();
@@ -194,8 +217,9 @@ class ItemsEditMenu extends EditorMenu {
 		}
 		// Same item already listed: add to its amount instead of a second entry.
 		for (Map<String, Object> existing : items()) {
-			if (Objects.equals(existing.get("material"), item.get("material")) && Objects.equals(existing.get("name"), item.get("name"))
-					&& Objects.equals(existing.get("lore"), item.get("lore"))) {
+			if (Objects.equals(existing.get("material"), item.get("material"))
+					&& Objects.equals(existing.getOrDefault("name", existing.get("exact_name")), item.get("name"))
+					&& Objects.equals(existing.getOrDefault("lore", existing.get("exact_lore")), item.get("lore"))) {
 				if (AmountMenu.isScaling(existing.get("amount"))) {
 					Chat.send(player, ChatColor.RED + "That item's amount scales; click it to change it.");
 					return;
@@ -211,6 +235,33 @@ class ItemsEditMenu extends EditorMenu {
 		}
 		items().add(item);
 		draw();
+	}
+
+	private static boolean isExact(Map<String, Object> item) {
+		return item.get("name") != null || item.get("lore") != null;
+	}
+
+	private static boolean hasStash(Map<String, Object> item) {
+		return item.get("exact_name") != null || item.get("exact_lore") != null;
+	}
+
+	private void toggleExact(Map<String, Object> item) {
+		if (isExact(item)) {
+			move(item, "name", "exact_name");
+			move(item, "lore", "exact_lore");
+		} else if (hasStash(item)) {
+			move(item, "exact_name", "name");
+			move(item, "exact_lore", "lore");
+		} else {
+			Chat.send(player, ChatColor.GRAY + "That item has no name or lore, so any one of its type already counts.");
+		}
+	}
+
+	private static void move(Map<String, Object> item, String from, String to) {
+		Object value = item.remove(from);
+		if (value != null) {
+			item.put(to, value);
+		}
 	}
 
 	private static final int GROUP_SLOT = 47, POOL_SLOT = 51, RANDOM_SLOT = 53;

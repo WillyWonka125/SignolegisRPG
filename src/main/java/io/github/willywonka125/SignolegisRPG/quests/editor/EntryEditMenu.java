@@ -512,7 +512,9 @@ class EntryEditMenu extends EditorMenu {
 		for (Object o : items) {
 			if (o instanceof Map<?, ?> m) {
 				Object amount = m.get("amount");
-				parts.add((amount == null ? 1 : AmountMenu.isScaling(amount) ? "Scaling " : amount) + "x " + Text.pretty(String.valueOf(m.get("material"))));
+				String mode = m.get("exact_name") != null || m.get("exact_lore") != null ? "any " : "";
+				parts.add((amount == null ? 1 : AmountMenu.isScaling(amount) ? "Scaling " : amount) + "x " + mode
+						+ Text.pretty(String.valueOf(m.get("material"))) + (m.get("name") != null || m.get("lore") != null ? " (exact)" : ""));
 			}
 		}
 		if (parts.size() <= EditorMenu.LISTED) {
