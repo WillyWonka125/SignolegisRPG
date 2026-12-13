@@ -147,8 +147,6 @@ public class Abilities implements Listener {
 			skill = Skill.FISHING;
 		} else if (Tools.isSword(m)) {
 			skill = Skill.SWORDS;
-		} else if (m == Material.FEATHER) {
-			skill = Skill.ACROBATICS;
 		} else if (Tools.isEmpty(hand) && p.isSneaking()) {
 			skill = Skill.UNARMED;
 		}
@@ -157,9 +155,14 @@ public class Abilities implements Listener {
 		}
 	}
 
+	/** @return false for skills with no active ability (Acrobatics). */
+	public static boolean hasAbility(Skill skill) {
+		return skill != Skill.ACROBATICS;
+	}
+
 	/** Uses the skill's ability if it is unlocked, not running and not cooling down. */
 	public void use(Player p, Skill skill) {
-		if (!skills.activeUnlocked(p, skill)) {
+		if (!hasAbility(skill) || !skills.activeUnlocked(p, skill)) {
 			return; // quiet: players use these tools all the time
 		}
 		long now = System.currentTimeMillis();
@@ -194,12 +197,6 @@ public class Abilities implements Listener {
 
 	/** Effects a timed ability applies the moment it starts. */
 	private void start(Player p, Skill skill) {
-		int ticks = (int) Math.round(durationSeconds(p, skill) * 20);
-		double power = power(p, skill);
-		if (skill == Skill.ACROBATICS) {
-			p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, ticks, power > 0.5 ? 2 : 1, true, false, true));
-			p.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, ticks, power > 0.5 ? 2 : 1, true, false, true));
-		}
 	}
 
 	@EventHandler

@@ -134,7 +134,8 @@ public class Skills implements Listener {
 			p.sendMessage(Chat.PREFIX + skill.color() + "" + ChatColor.BOLD + skill.label() + " level up! "
 					+ ChatColor.YELLOW + "Now level " + d.level[i] + ".");
 			p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.8f);
-			announceUnlocks(p, skill, old, d.level[i]);
+			// Skills with no active ability skip the "ability unlocked" message.
+			announceUnlocks(p, skill, Abilities.hasAbility(skill) ? old : Math.max(old, activeUnlock()), d.level[i]);
 		} else if (si.getConfig().getBoolean("skills.xp_popup", true)) {
 			actionBar(p, skill.color() + skill.label() + ChatColor.GRAY + " +" + xp + " XP " + ChatColor.DARK_GRAY + "("
 					+ d.xp[i] + "/" + xpToNext(d.level[i]) + ")");
