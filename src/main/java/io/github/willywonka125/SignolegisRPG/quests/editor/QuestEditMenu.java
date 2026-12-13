@@ -36,12 +36,14 @@ class QuestEditMenu extends EditorMenu {
 	private static final int LEVEL_SLOT = 33;
 	private static final int AUTO_LEVEL_SLOT = 34;
 	private static final int QUEST_ITEMS_SLOT = 35;
+	private static final int STAGE_TOTAL_SLOT = 37;
 	private static final int DISCARD_SLOT = 48;
 	private static final int SAVE_SLOT = 50;
 
 	/** Where the shared buttons sit on a template's page, which also holds its offering and target settings. */
 	private static final Map<Integer, Integer> TEMPLATE_SLOTS = Map.of(NAME_SLOT, 10, DESCRIPTION_SLOT, 11, DIALOGUE_SLOT, 12,
-			STAGES_SLOT, 13, REWARDS_SLOT, 14, REQUIREMENTS_SLOT, 15, QUEST_ITEMS_SLOT, 16, LEVEL_SLOT, 37, AUTO_LEVEL_SLOT, 38);
+			STAGES_SLOT, 13, REWARDS_SLOT, 14, REQUIREMENTS_SLOT, 15, QUEST_ITEMS_SLOT, 16, LEVEL_SLOT, 37, AUTO_LEVEL_SLOT, 38,
+			STAGE_TOTAL_SLOT, 17);
 
 	QuestEditMenu(QuestEditor editor, Player player) {
 		super(editor, player, 54, (editor.getDraft(player).isTemplate() ? "Edit template: " : "Edit quest: ") + editor.getDraft(player).getId());
@@ -116,6 +118,9 @@ class QuestEditMenu extends EditorMenu {
 		button(at(d, STAGES_SLOT), Material.BOOKSHELF, ChatColor.YELLOW + "Stages",
 				ChatColor.WHITE + "" + d.stages.size() + " stage(s)",
 				ChatColor.GRAY + "Done in order; each has objectives.", "", ChatColor.DARK_GRAY + "Click to edit");
+		button(at(d, STAGE_TOTAL_SLOT), d.hideStageTotal ? Material.GRAY_DYE : Material.LIME_DYE, ChatColor.YELLOW + "Show total stages",
+				ChatColor.WHITE + (d.hideStageTotal ? "No: \"Stage 2\"" : "Yes: \"Stage 2/5\""),
+				ChatColor.GRAY + "What players see while doing it.", "", ChatColor.DARK_GRAY + "Click to switch");
 		button(at(d, REWARDS_SLOT), Material.DIAMOND, ChatColor.YELLOW + "Rewards",
 				ChatColor.WHITE + "" + d.rewards.size() + " reward(s)", "", ChatColor.DARK_GRAY + "Click to edit");
 		button(at(d, DIALOGUE_SLOT), Material.OAK_SIGN, ChatColor.YELLOW + "Dialogue",
@@ -214,6 +219,10 @@ class QuestEditMenu extends EditorMenu {
 			draw();
 		}
 		case QUEST_ITEMS_SLOT -> new QuestItemsMenu(editor, player).show();
+		case STAGE_TOTAL_SLOT -> {
+			d.hideStageTotal = !d.hideStageTotal;
+			draw();
+		}
 		case AUTO_LEVEL_SLOT -> {
 			if (d.isTemplate()) {
 				d.levelAuto = !d.levelAuto;

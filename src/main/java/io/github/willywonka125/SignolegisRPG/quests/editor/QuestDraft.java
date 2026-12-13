@@ -67,6 +67,7 @@ public class QuestDraft {
 	public boolean hidden;
 	public boolean announce;
 	public boolean announceRepeat;
+	public boolean hideStageTotal;
 	public final List<Entry> prerequisites = new ArrayList<>();
 	public final List<StageDraft> stages = new ArrayList<>();
 	public final List<Entry> rewards = new ArrayList<>();
@@ -86,6 +87,7 @@ public class QuestDraft {
 		hidden = file.getBoolean("hidden", false);
 		announce = file.getBoolean("announce", true);
 		announceRepeat = file.getBoolean("announce_repeat", false);
+		hideStageTotal = file.getBoolean("hide_stage_total", false);
 		readEntries(file.getMapList("prerequisites"), prerequisites);
 		readEntries(file.getMapList("rewards"), rewards);
 		for (Map<?, ?> stageMap : file.getMapList("stages")) {
@@ -222,6 +224,7 @@ public class QuestDraft {
 		file.set("hidden", hidden ? true : null);
 		file.set("announce", announce ? null : false); // only written when it isn't the default
 		file.set("announce_repeat", announceRepeat ? true : null);
+		file.set("hide_stage_total", hideStageTotal ? true : null);
 		file.set("prerequisites", prerequisites.isEmpty() ? null : entryMaps(prerequisites));
 		List<Map<String, Object>> stageMaps = new ArrayList<>();
 		for (StageDraft stage : stages) {

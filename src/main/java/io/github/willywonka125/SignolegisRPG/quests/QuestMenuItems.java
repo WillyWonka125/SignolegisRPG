@@ -93,7 +93,7 @@ public final class QuestMenuItems {
 			return;
 		}
 		lore.add("");
-		lore.add(ChatColor.YELLOW + "Stage " + (aq.getStage() + 1) + "/" + quest.getStages().size() + ": "
+		lore.add(ChatColor.YELLOW + quest.stageLabel(aq.getStage()) + ": "
 				+ ChatColor.WHITE + Text.strip(stage.getDescription()));
 		for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {
 			lore.add(qm.objectiveLine(player, aq, e.getKey(), e.getValue()));

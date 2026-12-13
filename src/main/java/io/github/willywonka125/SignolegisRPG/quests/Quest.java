@@ -82,6 +82,18 @@ public class Quest {
 		return stages;
 	}
 
+	private boolean hideStageTotal;
+
+	/** Setting hide_stage_total: players see "Stage 2", not "Stage 2/5". */
+	void setHideStageTotal(boolean hide) {
+		hideStageTotal = hide;
+	}
+
+	/** @return What to call the stage at this index to a player. */
+	public String stageLabel(int index) {
+		return "Stage " + (index + 1) + (hideStageTotal ? "" : "/" + stages.size());
+	}
+
 	/** @return The index of the stage with this id, or -1. */
 	public int getStageIndex(String stageId) {
 		for (int i = 0; i < stages.size(); i++) {

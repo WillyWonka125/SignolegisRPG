@@ -474,6 +474,7 @@ public class QuestRegister {
 		Quest quest = new Quest(id, name, description, maxCompletions, cooldown, prerequisites, stages, questRewards, dialogue,
 				s.getBoolean("hidden", false), s.getBoolean("announce", true), s.getBoolean("announce_repeat", false));
 		quest.setExtras(level, complexity, questItems);
+		quest.setHideStageTotal(s.getBoolean("hide_stage_total", false));
 		return quest;
 	}
 

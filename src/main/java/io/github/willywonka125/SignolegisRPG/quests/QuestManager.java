@@ -604,7 +604,7 @@ public class QuestManager {
 		if (stage == null) {
 			return;
 		}
-		Chat.send(player, ChatColor.YELLOW + "Stage " + (aq.getStage() + 1) + "/" + quest.getStages().size() + ": "
+		Chat.send(player, ChatColor.YELLOW + quest.stageLabel(aq.getStage()) + ": "
 				+ ChatColor.WHITE + Text.color(stage.getDescription()));
 		for (Map.Entry<String, Objective> e : stage.getObjectives().entrySet()) {
 			Chat.send(player, objectiveLine(player, aq, e.getKey(), e.getValue()));
