@@ -23,6 +23,12 @@ public class ActiveQuest {
 	/** Stage id a dialogue choice picked, used when the current stage is done; null = the normal next stage. */
 	private String pendingGoto;
 
+	/** How things stood just before the player's last dialogue choice, so they can take it back. */
+	public record ChoicePoint(int stage, int step, Map<String, String> flags, Map<String, Integer> progress) { }
+
+	/** Null = nothing to go back to. */
+	private ChoicePoint choicePoint;
+
 	/**
 	 * @param questId The quest's id.
 	 * @param startedAt When the quest was started (millis).
@@ -98,6 +104,35 @@ public class ActiveQuest {
 	/** Set after {@link #setStage} when loading (setStage clears it). */
 	public void setPendingGoto(String stageId) {
 		pendingGoto = stageId;
+	}
+
+	public ChoicePoint getChoicePoint() {
+		return choicePoint;
+	}
+
+	public void setChoicePoint(ChoicePoint choicePoint) {
+		this.choicePoint = choicePoint;
+	}
+
+	/** Remembers the state now, before a choice (answering this objective) is applied. */
+	public void markChoice(String objectiveId) {
+		Map<String, Integer> others = new HashMap<>(progress);
+		others.remove(objectiveId);
+		choicePoint = new ChoicePoint(stage, step, Map.copyOf(flags), others);
+	}
+
+	/** Takes back the last choice: the stage, flags and progress it was made with. */
+	public void goBack(long now) {
+		if (choicePoint == null) {
+			return;
+		}
+		ChoicePoint back = choicePoint;
+		setStage(back.stage(), now);
+		step = back.step();
+		flags.clear();
+		flags.putAll(back.flags());
+		progress.putAll(back.progress());
+		choicePoint = null;
 	}
 
 	/** @return Saved progress for an objective of the current stage (0 if none). */

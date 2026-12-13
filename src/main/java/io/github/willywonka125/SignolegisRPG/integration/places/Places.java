@@ -102,4 +102,17 @@ public interface Places {
 	default List<org.bukkit.Location> buildingChests(World world, long poiId) {
 		return List.of();
 	}
+
+	/**
+	 * A settlement is only planned until the world generator has surveyed its ground, and the survey may skip it
+	 * (too wet or hilly), so nothing is ever built there.
+	 * @return true if this place is certain to exist. Always true for other kinds.
+	 */
+	default boolean isSurveyed(PlaceRef place) {
+		return true;
+	}
+
+	/** Asks for a planned settlement's ground to be surveyed, in the background (a few at a time). */
+	default void survey(PlaceRef place) {
+	}
 }

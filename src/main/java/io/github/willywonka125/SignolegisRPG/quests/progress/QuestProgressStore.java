@@ -87,6 +87,20 @@ public class QuestProgressStore {
 					}
 				}
 				aq.setPendingGoto(s.getString("goto"));
+				ConfigurationSection back = s.getConfigurationSection("choice");
+				if (back != null) {
+					Map<String, String> backFlags = new java.util.HashMap<>();
+					Map<String, Integer> backProgress = new java.util.HashMap<>();
+					ConfigurationSection f = back.getConfigurationSection("flags");
+					if (f != null) {
+						f.getKeys(false).forEach(k -> backFlags.put(k, f.getString(k)));
+					}
+					ConfigurationSection p = back.getConfigurationSection("progress");
+					if (p != null) {
+						p.getKeys(false).forEach(k -> backProgress.put(k, p.getInt(k)));
+					}
+					aq.setChoicePoint(new ActiveQuest.ChoicePoint(back.getInt("stage"), back.getInt("step", 1), backFlags, backProgress));
+				}
 				data.addActive(aq);
 			}
 		}
@@ -150,6 +164,13 @@ public class QuestProgressStore {
 				yml.set(base + ".flags." + f.getKey(), f.getValue());
 			}
 			yml.set(base + ".goto", aq.getPendingGoto());
+			ActiveQuest.ChoicePoint back = aq.getChoicePoint();
+			if (back != null) {
+				yml.set(base + ".choice.stage", back.stage());
+				yml.set(base + ".choice.step", back.step());
+				back.flags().forEach((k, v) -> yml.set(base + ".choice.flags." + k, v));
+				back.progress().forEach((k, v) -> yml.set(base + ".choice.progress." + k, v));
+			}
 		}
 		for (Map.Entry<String, PlayerQuestData.Completion> c : data.getCompleted().entrySet()) {
 			yml.set("completed." + c.getKey() + ".count", c.getValue().count());

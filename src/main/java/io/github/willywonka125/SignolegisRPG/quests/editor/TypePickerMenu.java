@@ -31,7 +31,10 @@ class TypePickerMenu extends EditorMenu {
 		this.kind = kind;
 		this.onCreate = onCreate;
 		this.back = back;
-		this.types = EditorSchemas.types(kind);
+		QuestDraft draft = editor.getDraft(player);
+		boolean template = draft != null && draft.isTemplate();
+		// Generated quests don't make players wait.
+		this.types = EditorSchemas.types(kind).stream().filter(t -> !template || !t.type().equals("WAIT")).toList();
 	}
 
 	@Override

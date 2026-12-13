@@ -188,6 +188,9 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 		if (!body.containsKey("stages")) {
 			throw new IllegalArgumentException("has no stages");
 		}
+		if (hasWait(body.get("stages"))) {
+			throw new IllegalArgumentException("has a WAIT step, which generated quests don't use (players don't like waiting); remove it");
+		}
 		String unquoted = Placeholders.unquoted(body);
 		if (unquoted != null) {
 			throw new IllegalArgumentException("put placeholders in quotes, e.g. amount: \"{" + unquoted + "}\" (without quotes YAML reads {...} as a list of settings)");
@@ -206,6 +209,13 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 		}
 		return new QuestTemplate(id, weight, List.copyOf(pools), t.getBoolean("shared", false), cooldown, maxCompletions, target,
 				Map.copyOf(amounts), body, creator, List.copyOf(buildings), others, List.copyOf(more), List.copyOf(people));
+	}
+
+	private static boolean hasWait(Object node) {
+		if (node instanceof Map<?, ?> map) {
+			return "WAIT".equalsIgnoreCase(String.valueOf(map.get("type"))) || map.values().stream().anyMatch(QuestTemplate::hasWait);
+		}
+		return node instanceof List<?> list && list.stream().anyMatch(QuestTemplate::hasWait);
 	}
 
 	/** @return true if givers with this pool offer it. */

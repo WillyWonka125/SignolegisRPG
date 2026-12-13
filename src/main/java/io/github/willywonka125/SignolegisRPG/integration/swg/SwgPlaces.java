@@ -144,6 +144,26 @@ class SwgPlaces implements Places {
 		};
 	}
 
+	/** Settlements being surveyed for quests right now; each loads a few dozen chunks. */
+	private final Set<Long> surveying = new java.util.HashSet<>();
+	private static final int SURVEYS_AT_ONCE = 3;
+
+	@Override
+	public boolean isSurveyed(PlaceRef place) {
+		World w = Bukkit.getWorld(place.world());
+		return place.kind() != PlaceKind.SETTLEMENT || w != null && api.settlement(w, place.id(), place.x(), place.z())
+				.map(s -> s.state() == SettlementInfo.SurveyState.SURVEYED).orElse(false);
+	}
+
+	@Override
+	public void survey(PlaceRef place) {
+		World w = Bukkit.getWorld(place.world());
+		if (w == null || place.kind() != PlaceKind.SETTLEMENT || surveying.size() >= SURVEYS_AT_ONCE || !surveying.add(place.id())) {
+			return;
+		}
+		api.ensureSurveyed(w, place.id()).whenComplete((s, failed) -> surveying.remove(place.id()));
+	}
+
 	private boolean notFailed(World w, long siteId) {
 		return api.siteState(w, siteId) != SiteState.FAILED;
 	}

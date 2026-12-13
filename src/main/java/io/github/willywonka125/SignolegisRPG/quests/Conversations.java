@@ -2,8 +2,10 @@ package io.github.willywonka125.SignolegisRPG.quests;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.bukkit.ChatColor;
@@ -15,6 +17,7 @@ import io.github.willywonka125.SignolegisRPG.quests.objectives.DeliverObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.PayObjective;
 import io.github.willywonka125.SignolegisRPG.quests.objectives.TalkObjective;
 import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
+import io.github.willywonka125.SignolegisRPG.quests.rewards.MoneyReward;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 import net.citizensnpcs.api.npc.NPC;
 import net.md_5.bungee.api.chat.ClickEvent;
@@ -137,7 +140,7 @@ public class Conversations {
 			return;
 		}
 		Conversation.Choice choice = shown.choices().get(n);
-		if (!FlagTest.passes(choice.condition(), aq.getFlags())) {
+		if (!FlagTest.passes(choice.condition(), aq.getFlags()) || tooDear(player, talk, aq, shown).contains(choice)) {
 			return;
 		}
 		player.sendMessage(ChatColor.GRAY + "[" + player.getName() + "] " + ChatColor.ITALIC + fill(player, choice.text()));
@@ -235,9 +238,15 @@ public class Conversations {
 			return;
 		}
 		List<TextComponent> shown = new ArrayList<>();
+		Set<Conversation.Choice> dear = tooDear(player, talk, aq, line);
 		for (int n = 0; n < line.choices().size(); n++) {
 			Conversation.Choice c = line.choices().get(n);
 			if (!FlagTest.passes(c.condition(), aq.getFlags())) {
+				continue;
+			}
+			if (dear.contains(c)) {
+				shown.add(new TextComponent(ChatColor.DARK_GRAY + "  ▸ " + Text.strip(Text.color(fill(player, c.text())))
+						+ ChatColor.RED + " (you'll need " + price(qm.priceAfter(aq, c.gotoStage())) + ")"));
 				continue;
 			}
 			TextComponent option = new TextComponent(ChatColor.AQUA + "  ▸ " + Text.color(fill(player, c.text())));
@@ -255,6 +264,41 @@ public class Conversations {
 		}
 	}
 
+	/**
+	 * Choices that lead to a payment the player can't afford, greyed out so they can't get stuck there. Only
+	 * when another choice is still open to them: otherwise they go on and earn the money.
+	 */
+	private Set<Conversation.Choice> tooDear(Player player, Talk talk, ActiveQuest aq, Conversation.Line line) {
+		Stage stage = qm.currentStage(qr.getQuest(talk.questId), aq);
+		Object economy = MoneyReward.economy();
+		// Paying is part of answering a PAY objective, whatever is chosen.
+		if (stage == null || economy == null || stage.getObjectives().get(talk.objectiveId) instanceof PayObjective) {
+			return Set.of();
+		}
+		double has;
+		try {
+			has = MoneyReward.balance(economy, player);
+		} catch (ReflectiveOperationException ex) {
+			return Set.of();
+		}
+		Set<Conversation.Choice> dear = new HashSet<>();
+		boolean open = false;
+		for (Conversation.Choice c : line.choices()) {
+			if (FlagTest.passes(c.condition(), aq.getFlags())) {
+				if (c.fail() == null && qm.priceAfter(aq, c.gotoStage()) > has) {
+					dear.add(c);
+				} else {
+					open = true;
+				}
+			}
+		}
+		return open ? dear : Set.of();
+	}
+
+	private static String price(double amount) {
+		return MoneyReward.format(MoneyReward.economy(), amount);
+	}
+
 	/** The conversation is over: applies the choice (if any) and completes the objective. */
 	private void finish(Player player, Talk talk, Conversation.Choice choice) {
 		talks.remove(player.getUniqueId());
@@ -264,6 +308,9 @@ public class Conversations {
 		if (stage == null || aq.getStage() != talk.stage) {
 			return;
 		}
+		// How many answers the player had to pick from (there's nothing to go back to with only one).
+		int offered = choice == null || aq == null ? 0 : (int) talk.conversation.getLines().get(talk.line).choices().stream()
+				.filter(c -> FlagTest.passes(c.condition(), aq.getFlags())).count();
 		if (choice != null && choice.fail() != null) {
 			qm.end(player, talk.questId, Text.color(fill(player, choice.fail())));
 			return;
@@ -277,7 +324,7 @@ public class Conversations {
 			qm.getDeliveries().open(player, questId, talk.stage, objectiveId, speakerName(player, talk, null), () -> {
 				ActiveQuest now = qm.getData(player).getActive(questId);
 				if (now != null) {
-					complete(player, now, questId, objectiveId, choice);
+					complete(player, now, questId, objectiveId, choice, offered);
 				}
 			});
 			return;
@@ -287,16 +334,22 @@ public class Conversations {
 			qm.getPayments().open(player, questId, talk.stage, objectiveId, speakerName(player, talk, null), () -> {
 				ActiveQuest now = qm.getData(player).getActive(questId);
 				if (now != null) {
-					complete(player, now, questId, objectiveId, choice);
+					complete(player, now, questId, objectiveId, choice, offered);
 				}
 			});
 			return;
 		}
-		complete(player, aq, talk.questId, talk.objectiveId, choice);
+		complete(player, aq, talk.questId, talk.objectiveId, choice, offered);
 	}
 
-	private void complete(Player player, ActiveQuest aq, String questId, String objectiveId, Conversation.Choice choice) {
+	private void complete(Player player, ActiveQuest aq, String questId, String objectiveId, Conversation.Choice choice,
+			int offered) {
 		if (choice != null) {
+			Stage stage = qm.currentStage(qr.getQuest(questId), aq);
+			// Not for deliveries: going back would have the player hand the items in again.
+			if (stage != null && offered >= 2 && !(stage.getObjectives().get(objectiveId) instanceof DeliverObjective)) {
+				aq.markChoice(objectiveId);
+			}
 			choice.set().forEach(aq::setFlag);
 			if (choice.gotoStage() != null) {
 				aq.setPendingGoto(choice.gotoStage());

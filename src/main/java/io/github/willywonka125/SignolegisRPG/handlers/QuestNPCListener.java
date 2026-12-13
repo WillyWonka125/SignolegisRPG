@@ -130,6 +130,9 @@ public class QuestNPCListener implements Listener {
 			}
 		}
 		if (quests.isEmpty()) {
+			if (generated.isSurveying(giverKey)) {
+				QuestManager.speak(player, npc.getName(), "Give me a moment, I'm asking around. Come back shortly.");
+			}
 			return;
 		}
 		if (quests.size() == 1) {

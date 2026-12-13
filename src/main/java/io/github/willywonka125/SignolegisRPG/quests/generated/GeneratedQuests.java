@@ -527,7 +527,8 @@ public class GeneratedQuests implements Listener {
 		}
 		Offers current = givers.get(giver.key());
 		long now = System.currentTimeMillis();
-		if (current == null || (current.ids().isEmpty() && now - current.made() > RETRY_EMPTY_MS)) {
+		long retry = waitingForSurvey.contains(giver.key()) ? SURVEY_RETRY_MS : RETRY_EMPTY_MS;
+		if (current == null || (current.ids().isEmpty() && now - current.made() > retry)) {
 			current = makeOffers(giver);
 			givers.put(giver.key(), current);
 			saveState();
@@ -575,6 +576,26 @@ public class GeneratedQuests implements Listener {
 		return current == null ? 0 : current.made();
 	}
 
+	/** Givers with no offers only because settlements around them are still being surveyed. */
+	private final Set<String> waitingForSurvey = new HashSet<>();
+	private boolean surveyNeeded;
+	private static final long SURVEY_RETRY_MS = 5000;
+
+	/** @return true if the giver has nothing yet but will once the ground around them has been surveyed. */
+	public boolean isSurveying(String giverKey) {
+		return waitingForSurvey.contains(giverKey);
+	}
+
+	/** @return false (and asks for a survey) for a settlement that might still turn out never to be built. */
+	private boolean surveyed(Places places, PlaceRef place) {
+		if (places.isSurveyed(place)) {
+			return true;
+		}
+		surveyNeeded = true;
+		places.survey(place);
+		return false;
+	}
+
 	/** Picks templates from the giver's pool (weighted, different ones first) and generates up to offersFor(giver) quests. */
 	private Offers makeOffers(Giver giver) {
 		List<String> problems = new ArrayList<>();
@@ -585,6 +606,7 @@ public class GeneratedQuests implements Listener {
 		List<String> ids = new ArrayList<>();
 		Set<String> usedTargets = new HashSet<>();
 		int wanted = offersFor(giver);
+		surveyNeeded = false;
 		// First pass: different templates. Second pass: repeat targeted templates (with other targets) if still short.
 		for (int pass = 0; pass < 2 && ids.size() < wanted; pass++) {
 			List<QuestTemplate> left = new ArrayList<>(pass == 0 ? pool : pool.stream().filter(t -> t.target() != null).toList());
@@ -601,6 +623,11 @@ public class GeneratedQuests implements Listener {
 			}
 		}
 		lastProblems.put(giver.key(), problems);
+		if (ids.isEmpty() && surveyNeeded) {
+			waitingForSurvey.add(giver.key());
+		} else {
+			waitingForSurvey.remove(giver.key());
+		}
 		return new Offers(ids, System.currentTimeMillis());
 	}
 
@@ -853,6 +880,10 @@ public class GeneratedQuests implements Listener {
 			Collections.shuffle(candidates, random);
 			String missing = "no " + spec.describe() + " around " + gx + ", " + gz + " has the buildings it needs";
 			for (PlaceRef c : candidates) {
+				if (!surveyed(places, c)) {
+					missing = "the ground around " + gx + ", " + gz + " is still being surveyed; try again in a few seconds";
+					continue;
+				}
 				List<PlaceRef> found = new ArrayList<>(List.of(c));
 				for (TargetSpec next : t.moreTargets()) {
 					PlaceRef from = found.get(found.size() - 1);
@@ -862,7 +893,8 @@ public class GeneratedQuests implements Listener {
 						giverPlaces.forEach(p -> taken.add(p.key()));
 					}
 					List<PlaceRef> around = places.near(world, next.kind(), from.x(), from.z(), next.maxDistance()).stream()
-							.filter(p -> !taken.contains(p.key()) && next.accepts(p, p.distance(from.x(), from.z()))).toList();
+							.filter(p -> !taken.contains(p.key()) && next.accepts(p, p.distance(from.x(), from.z())))
+							.filter(p -> surveyed(places, p)).toList();
 					if (around.isEmpty()) {
 						missing = QuestTemplate.targetKey(found.size() + 1) + ": no " + next.describe() + " (from the target before it)";
 						break;

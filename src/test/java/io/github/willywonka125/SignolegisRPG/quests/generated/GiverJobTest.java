@@ -12,7 +12,7 @@ class GiverJobTest {
 
 	private static QuestTemplate template(String pools) throws Exception {
 		YamlConfiguration y = new YamlConfiguration();
-		y.loadFromString("template: { pools: " + pools + " }\nname: x\nstages: [ { objectives: { a: { type: WAIT, seconds: 1 } } } ]\n");
+		y.loadFromString("template: { pools: " + pools + " }\nname: x\nstages: [ { objectives: { a: { type: KILL, entity: ZOMBIE, amount: 1 } } } ]\n");
 		return QuestTemplate.load("t", y);
 	}
 

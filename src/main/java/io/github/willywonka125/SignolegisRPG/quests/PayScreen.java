@@ -29,7 +29,7 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  */
 public class PayScreen implements Listener {
 
-	private static final int PAY = 11, INFO = 13, CANCEL = 15;
+	private static final int PAY = 11, INFO = 13, CANCEL = 15, BACK = 22;
 
 	private static final class Holder implements InventoryHolder {
 		Inventory inv;
@@ -98,14 +98,25 @@ public class PayScreen implements Listener {
 		}
 		Object economy = MoneyReward.economy();
 		double has = balance(economy, player);
-		if (has < p.getAmount()) {
+		ActiveQuest aq = si.getQuestManager().getData(player).getActive(questId);
+		boolean canGoBack = aq != null && aq.getChoicePoint() != null;
+		boolean affordable = has >= p.getAmount();
+		if (!affordable && !canGoBack) {
 			QuestManager.speak(player, npcName, has < 0 ? "I can't take payments right now."
 					: "That's " + MoneyReward.format(economy, p.getAmount()) + ". You only have " + MoneyReward.format(economy, has) + ".");
 			return false;
 		}
 		h.inv = Bukkit.createInventory(h, 27, "Pay " + Text.strip(npcName));
 		h.inv.setItem(PAY, QuestMenuItems.item(Material.LIME_CONCRETE,
-				ChatColor.GREEN + "Pay " + MoneyReward.format(economy, p.getAmount()), new ArrayList<>()));
+				(affordable ? ChatColor.GREEN : ChatColor.RED) + "Pay " + MoneyReward.format(economy, p.getAmount()),
+				new ArrayList<>(affordable ? List.of() : List.of(ChatColor.GRAY + "You can't afford this."))));
+		if (!affordable) {
+			h.inv.getItem(PAY).setType(Material.GRAY_CONCRETE);
+		}
+		if (canGoBack) {
+			h.inv.setItem(BACK, QuestMenuItems.item(Material.ARROW, ChatColor.YELLOW + "Go back to your last choice",
+					new ArrayList<>(List.of(ChatColor.GRAY + "Choose differently instead of paying."))));
+		}
 		h.inv.setItem(INFO, QuestMenuItems.item(Material.GOLD_INGOT, ChatColor.GOLD + MoneyReward.format(economy, p.getAmount()),
 				new ArrayList<>(List.of(ChatColor.GRAY + "You have " + MoneyReward.format(economy, has) + "."))));
 		h.inv.setItem(CANCEL, QuestMenuItems.item(Material.BARRIER, ChatColor.RED + "Cancel", new ArrayList<>()));
@@ -139,7 +150,7 @@ public class PayScreen implements Listener {
 		}
 		e.setCancelled(true);
 		int slot = e.getRawSlot();
-		if (h.done || slot != PAY && slot != CANCEL) {
+		if (h.done || slot != PAY && slot != CANCEL && (slot != BACK || h.inv.getItem(BACK) == null)) {
 			return;
 		}
 		h.done = true;
@@ -150,6 +161,8 @@ public class PayScreen implements Listener {
 			}
 			if (slot == PAY && player.isOnline()) {
 				pay(player, h);
+			} else if (slot == BACK && player.isOnline() && objective(player, h) != null) {
+				si.getQuestManager().goBack(player, h.questId);
 			}
 		});
 	}

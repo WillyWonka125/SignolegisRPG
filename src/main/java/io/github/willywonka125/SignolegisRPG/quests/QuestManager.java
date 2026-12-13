@@ -15,6 +15,8 @@ import org.bukkit.entity.Player;
 
 import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.quests.objectives.PayObjective;
+import io.github.willywonka125.SignolegisRPG.quests.objectives.DeliverObjective;
 import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
 import io.github.willywonka125.SignolegisRPG.quests.progress.PlayerQuestData;
 import io.github.willywonka125.SignolegisRPG.quests.progress.QuestProgressStore;
@@ -453,12 +455,43 @@ public class QuestManager {
 		ActiveQuest aq = getData(player).getActive(questId);
 		if (aq != null) {
 			aq.setProgress(objectiveId, 1);
+			aq.setChoicePoint(null); // no going back past a payment
 			getData(player).setDirty(true);
 			store.save(player.getUniqueId());
 		}
 	}
 
 	/** @return The confirm screen for PAY objectives. */
+	/** Puts the quest back to just before the player's last choice (the PAY screen's way out). */
+	void goBack(Player player, String questId) {
+		ActiveQuest aq = getData(player).getActive(questId);
+		Quest quest = qr.getQuest(questId);
+		if (aq == null || quest == null || aq.getChoicePoint() == null) {
+			return;
+		}
+		aq.goBack(System.currentTimeMillis());
+		getData(player).setDirty(true);
+		store.save(player.getUniqueId());
+		Chat.send(player, ChatColor.YELLOW + "You think again. Talk to them again to choose differently.");
+		showStage(player, quest, aq);
+	}
+
+	/** @return What a choice answering this objective would have the player pay next (0 = nothing). */
+	double priceAfter(ActiveQuest aq, String gotoStage) {
+		Quest quest = qr.getQuest(aq.getQuestId());
+		Stage stage = currentStage(quest, aq);
+		if (stage == null) {
+			return 0;
+		}
+		String target = gotoStage != null ? gotoStage : aq.getPendingGoto() != null ? aq.getPendingGoto() : stage.getNext();
+		int next = target != null ? quest.getStageIndex(target) : stage.isEnd() ? -1 : aq.getStage() + 1;
+		if (next < 0 || next >= quest.getStages().size()) {
+			return 0;
+		}
+		return quest.getStages().get(next).getObjectives().values().stream()
+				.mapToDouble(o -> o instanceof PayObjective p ? p.getAmount() : 0).sum();
+	}
+
 	PayScreen getPayments() {
 		return si.getPayScreen();
 	}
@@ -517,6 +550,11 @@ public class QuestManager {
 			}
 			if (!getData(player).isActive(quest.getId())) {
 				return; // ended meanwhile (a choice failed the quest)
+			}
+			// Items handed in after the choice are gone, so going back would make the player bring them twice.
+			if (aq.getChoicePoint() != null && aq.getChoicePoint().stage() != aq.getStage()
+					&& stage.getObjectives().values().stream().anyMatch(o -> o instanceof DeliverObjective)) {
+				aq.setChoicePoint(null);
 			}
 			sendStageDialogue(player, quest, aq, "complete");
 			int next = nextStageIndex(quest, aq, stage);
