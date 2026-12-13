@@ -116,6 +116,7 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private io.github.willywonka125.SignolegisRPG.combat.CombatListener combatListener = null;
 	private FindSpots findSpots = null;
 	private Gear gear = null;
+	private io.github.willywonka125.SignolegisRPG.visual.ItemAnimator itemAnimator;
 	private final io.github.willywonka125.SignolegisRPG.progression.EnchantMenu enchantMenu = new io.github.willywonka125.SignolegisRPG.progression.EnchantMenu(this);
 	private final io.github.willywonka125.SignolegisRPG.progression.GearUpgrades gearUpgrades = new io.github.willywonka125.SignolegisRPG.progression.GearUpgrades(this);
 	private final io.github.willywonka125.SignolegisRPG.combat.GearListener gearListener = new io.github.willywonka125.SignolegisRPG.combat.GearListener(this);
@@ -260,6 +261,29 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(mobEffects, this);
 		getServer().getPluginManager().registerEvents(combatListener, this);
 		getServer().getPluginManager().registerEvents(gearUpgrades, this);
+		// Animated item names (Arcane Essence ripples purple/blue) need ProtocolLib; without it the static gradient shows.
+		if (getConfig().getBoolean("visual.animated_names.enabled", true) && getServer().getPluginManager().isPluginEnabled("ProtocolLib")) {
+			try {
+				itemAnimator = new io.github.willywonka125.SignolegisRPG.visual.ItemAnimator(this);
+				itemAnimator.add(new io.github.willywonka125.SignolegisRPG.visual.ItemAnimator.Animated() {
+					@Override
+					public boolean matches(org.bukkit.inventory.ItemStack item) {
+						return gearUpgrades.isEssence(item);
+					}
+
+					@Override
+					public String name(long millis) {
+						return io.github.willywonka125.SignolegisRPG.visual.ItemAnimator.wave("Arcane Essence", 0xB05CFF, 0x4C6FFF, millis,
+								Math.max(200, getConfig().getLong("visual.animated_names.period_ms", 2400)),
+								getConfig().getDouble("visual.animated_names.ripple", 0.55));
+					}
+				});
+				itemAnimator.start();
+			} catch (Throwable t) {
+				getLogger().warning("Animated item names are off (ProtocolLib problem): " + t);
+				itemAnimator = null;
+			}
+		}
 		getServer().getPluginManager().registerEvents(new io.github.willywonka125.SignolegisRPG.progression.GearLoot(this), this);
 		getServer().getPluginManager().registerEvents(gearListener, this);
 		getServer().getPluginManager().registerEvents(killEncounters, this);

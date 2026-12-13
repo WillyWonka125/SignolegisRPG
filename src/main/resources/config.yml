@@ -343,3 +343,11 @@ gear_loot:
 # How money is shown in prices, rewards and menus: "12 <symbol>". CrownEconomy's symbol is the coin stack.
 currency:
   symbol: "⛃"
+
+# Animated item names (Arcane Essence), shown on the player's screen only; needs ProtocolLib.
+visual:
+  animated_names:
+    enabled: true
+    interval_ticks: 4     # how often the screen refreshes (20 ticks = 1 second); lower = smoother but more packets. Needs a restart.
+    period_ms: 2400       # time for one full ripple; lower = faster. Applies after /sg reload.
+    ripple: 0.55          # how much the colour changes from letter to letter; lower = wider, calmer waves
