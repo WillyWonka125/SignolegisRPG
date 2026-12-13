@@ -17,6 +17,7 @@ import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Scoreboard;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.progression.Levels;
 import io.github.willywonka125.SignolegisRPG.quests.progress.ActiveQuest;
 import io.github.willywonka125.SignolegisRPG.quests.progress.PlayerQuestData;
 import io.github.willywonka125.SignolegisRPG.util.Text;
@@ -68,8 +69,18 @@ public class QuestHud {
 	private List<String> levelLines(Player player) {
 		return List.of(ChatColor.GREEN + "Level " + si.getLevels().getLevel(player)
 				+ ChatColor.DARK_GRAY + " | " + ChatColor.AQUA + "Zone " + si.getProgression().zoneAt(player.getLocation()).number(),
-				ChatColor.WHITE + shortNumber(si.getLevels().xpToNextLevel(player)) + ChatColor.GRAY + " XP to next level",
+				xpToNextLine(si.getLevels().xpToNextLevel(player)),
 				xpBar(si.getLevels().getFraction(player)), distanceLine(player));
+	}
+
+	/** @return The exact XP left; shortened (1.25B) only if the line wouldn't fit the sidebar otherwise. */
+	private static String xpToNextLine(long xp) {
+		String label = " XP to next level";
+		String number = Levels.formatFull(xp);
+		if (number.length() + label.length() > WRAP_WIDTH) {
+			number = Levels.format(xp);
+		}
+		return ChatColor.WHITE + number + ChatColor.GRAY + label;
 	}
 
 	/** @return "Zone 3 in 1.2k blocks" (to the next zone's edge), or "52k blocks from 0,0" past the last zone. */
