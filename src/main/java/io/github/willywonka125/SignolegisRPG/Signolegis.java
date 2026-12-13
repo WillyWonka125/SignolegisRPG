@@ -259,6 +259,7 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(mobEffects, this);
 		getServer().getPluginManager().registerEvents(combatListener, this);
 		getServer().getPluginManager().registerEvents(gearUpgrades, this);
+		getServer().getPluginManager().registerEvents(new io.github.willywonka125.SignolegisRPG.progression.GearLoot(this), this);
 		getServer().getPluginManager().registerEvents(gearListener, this);
 		getServer().getPluginManager().registerEvents(killEncounters, this);
 		getServer().getPluginManager().registerEvents(questEditor, this);

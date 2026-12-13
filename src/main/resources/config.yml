@@ -303,3 +303,10 @@ gear_upgrades:
 gear_enchanting:
   coins_per_level: 50
   custom_cost_multiplier: 2   # Signolegis enchants cost this much more than vanilla ones
+
+# Gear found in loot chests becomes Signolegis gear (DRAFT): rarity rolled with this luck (0 = normal odds,
+# 1 = strongly toward rare); level = zone level x a random 60%-100%.
+gear_loot:
+  enabled: true
+  luck: 0.15
+  min_fraction: 0.6
