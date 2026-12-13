@@ -18,6 +18,9 @@ quests:
     enabled: true
     # How far away (blocks) quest givers show up. Quest targets show up at any distance.
     giver_range: 300
+    # Quest targets (aqua) are drawn above other icons by showing them as this close, in the same direction.
+    # Only things nearer than this cover them. 0 = show them at their real distance.
+    targets_on_top_distance: 24
   # Generated quests: made from the templates in quests/templates for NPCs with a pool
   # (/sg npcquest pool <name>). See quests/templates/README.txt.
   generated:

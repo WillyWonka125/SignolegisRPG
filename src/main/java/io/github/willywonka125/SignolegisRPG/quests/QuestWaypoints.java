@@ -39,6 +39,10 @@ import net.citizensnpcs.api.npc.NPC;
  * same world only.</li>
  * </ul>
  * Updated twice a second; only changes are sent. config.yml: quests.locator_bar; per player: /quests waypoints.
+ * <p>
+ * The aqua targets are drawn above other icons: the client draws the bar farthest first and only shows a
+ * direction, so a target is sent as a point close to the player on the line to it (see {@link #near}), and
+ * moved along as the player does.
  * If Minecraft's code changed (after an update), the feature turns itself off with one console warning.
  */
 public class QuestWaypoints implements Listener {
@@ -57,6 +61,8 @@ public class QuestWaypoints implements Listener {
 	private final Signolegis si;
 	/** What each player's locator bar has from us, by waypoint id. */
 	private final Map<UUID, Map<UUID, Sent>> sent = new HashMap<>();
+	/** Where each player's targets really are (what they're shown is the nearer point on the way). */
+	private final Map<UUID, Map<UUID, Location>> targets = new HashMap<>();
 	/** Nearest place for "any place" ENTER objectives, by player + quest + objective. */
 	private final Map<String, Nearest> nearestCache = new HashMap<>();
 	private boolean broken = false;
@@ -67,6 +73,51 @@ public class QuestWaypoints implements Listener {
 
 	public void start() {
 		Bukkit.getScheduler().runTaskTimer(si, this::update, PERIOD_TICKS, PERIOD_TICKS);
+		Bukkit.getScheduler().runTaskTimer(si, this::follow, 2L, 2L);
+	}
+
+	/** Keeps the nearby stand-ins of targets pointing the right way while the player moves. */
+	private void follow() {
+		if (!enabled()) {
+			return;
+		}
+		for (Map.Entry<UUID, Map<UUID, Location>> mine : targets.entrySet()) {
+			Player player = Bukkit.getPlayer(mine.getKey());
+			Map<UUID, Sent> had = sent.get(mine.getKey());
+			if (player == null || had == null) {
+				continue;
+			}
+			for (Map.Entry<UUID, Location> t : mine.getValue().entrySet()) {
+				Sent before = had.get(t.getKey());
+				if (before == null || t.getValue().getWorld() != player.getWorld()) {
+					continue;
+				}
+				Sent now = near(player, t.getValue());
+				if (!now.equals(before)) {
+					safely(() -> WaypointPackets.update(player, t.getKey(), now.x(), now.y(), now.z(), now.rgb()));
+					had.put(t.getKey(), now);
+				}
+			}
+		}
+	}
+
+	/** @return What to send for a target: a point on the line from the player's eyes to it, or itself if close. */
+	private Sent near(Player player, Location target) {
+		double range = si.getConfig().getDouble("quests.locator_bar.targets_on_top_distance", 24);
+		Location eye = player.getEyeLocation();
+		int[] at = standIn(eye.getX(), eye.getY(), eye.getZ(), target.getBlockX(), target.getBlockY(), target.getBlockZ(), range);
+		return new Sent(at[0], at[1], at[2], TARGET_COLOR);
+	}
+
+	/** @return The block range blocks from the eye towards the target block, or the target if it's not further (or range is 0). */
+	static int[] standIn(double eyeX, double eyeY, double eyeZ, int x, int y, int z, double range) {
+		double dx = x + 0.5 - eyeX, dy = y + 0.5 - eyeY, dz = z + 0.5 - eyeZ;
+		double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		if (range <= 0 || distance <= range) {
+			return new int[] { x, y, z };
+		}
+		double f = range / distance;
+		return new int[] { (int) Math.floor(eyeX + dx * f), (int) Math.floor(eyeY + dy * f), (int) Math.floor(eyeZ + dz * f) };
 	}
 
 	private boolean enabled() {
@@ -91,11 +142,13 @@ public class QuestWaypoints implements Listener {
 
 	private void forget(Player player) {
 		sent.remove(player.getUniqueId());
+		targets.remove(player.getUniqueId());
 		nearestCache.keySet().removeIf(k -> k.startsWith(player.getUniqueId().toString()));
 	}
 
 	/** Removes every waypoint we gave the player (e.g. after /quests waypoints off). */
 	public void clear(Player player) {
+		targets.remove(player.getUniqueId());
 		Map<UUID, Sent> mine = sent.remove(player.getUniqueId());
 		if (mine == null || broken) {
 			return;
@@ -114,6 +167,7 @@ public class QuestWaypoints implements Listener {
 		}
 		for (Player player : Bukkit.getOnlinePlayers()) {
 			Map<UUID, Sent> wanted = new HashMap<>();
+			targets.remove(player.getUniqueId());
 			if (si.getQuestManager().getData(player).isWaypointsEnabled()) {
 				addGivers(player, wanted);
 				addTargets(player, wanted);
@@ -186,8 +240,9 @@ public class QuestWaypoints implements Listener {
 			}
 			Location target = targetOf(player, questId + "/" + e.getKey(), obj);
 			if (target != null && Locations.world(target) == world) {
-				wanted.put(id("target:" + questId + "/" + e.getKey()),
-						new Sent(target.getBlockX(), target.getBlockY(), target.getBlockZ(), TARGET_COLOR));
+				UUID id = id("target:" + questId + "/" + e.getKey());
+				targets.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>()).put(id, target);
+				wanted.put(id, near(player, target));
 			}
 		}
 	}
