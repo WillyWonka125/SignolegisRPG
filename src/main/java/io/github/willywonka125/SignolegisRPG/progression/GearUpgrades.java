@@ -82,11 +82,25 @@ public class GearUpgrades implements Listener {
 	public ItemStack essence(int amount) {
 		ItemStack item = new ItemStack(Material.PRISMARINE_CRYSTALS, amount);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(ChatColor.DARK_AQUA + "Arcane Essence");
+		meta.setDisplayName(gradient("Arcane Essence", 0xB05CFF, 0x4C6FFF));
 		meta.setLore(List.of(ChatColor.GRAY + "Used to pay for enchanting at an", ChatColor.GRAY + "enchanting table or an Enchantress."));
 		meta.getPersistentDataContainer().set(essenceKey, PersistentDataType.BYTE, (byte) 1);
 		item.setItemMeta(meta);
 		return item;
+	}
+
+	/** A static per-letter colour gradient (hex colours), bold-free. Spaces are left uncoloured. */
+	static String gradient(String text, int from, int to) {
+		StringBuilder sb = new StringBuilder();
+		int n = Math.max(1, text.length() - 1);
+		for (int i = 0; i < text.length(); i++) {
+			double t = (double) i / n;
+			int r = (int) Math.round(((from >> 16) & 0xFF) * (1 - t) + ((to >> 16) & 0xFF) * t);
+			int g = (int) Math.round(((from >> 8) & 0xFF) * (1 - t) + ((to >> 8) & 0xFF) * t);
+			int b = (int) Math.round((from & 0xFF) * (1 - t) + (to & 0xFF) * t);
+			sb.append(net.md_5.bungee.api.ChatColor.of(new java.awt.Color(r, g, b))).append(text.charAt(i));
+		}
+		return sb.toString();
 	}
 
 	public boolean isEssence(ItemStack item) {
