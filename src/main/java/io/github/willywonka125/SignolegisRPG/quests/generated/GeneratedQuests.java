@@ -353,7 +353,7 @@ public class GeneratedQuests implements Listener {
 			values.put("place.hide_z", 502);
 		}
 		@SuppressWarnings("unchecked")
-		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(t.body(), values);
+		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(ItemPools.choose(t.body(), null, values), values);
 		List<String> problems = new ArrayList<>();
 		Set<String> unknown = Placeholders.leftovers(body);
 		if (!unknown.isEmpty()) {
@@ -799,7 +799,7 @@ public class GeneratedQuests implements Listener {
 		}
 
 		@SuppressWarnings("unchecked")
-		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(t.body(), values);
+		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(ItemPools.choose(t.body(), random, values), values);
 		prepareBody(body);
 		body.putIfAbsent("level", zoneLevel);
 		body.put("travel", (int) Math.round(distance)); // counts toward the quest's complexity

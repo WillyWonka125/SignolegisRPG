@@ -490,7 +490,7 @@ class EntryEditMenu extends EditorMenu {
 			case PLACE -> (entry.values.get("name") != null ? Text.color(String.valueOf(entry.values.get("name"))) : "#" + value)
 					+ " (" + entry.values.get("world") + " " + entry.values.get("x") + ", " + entry.values.get("z") + ")";
 			case CHOICE -> Text.pretty(String.valueOf(value));
-			case ITEMS -> itemsText((List<?>) value);
+			case ITEMS -> (entry.values.get("pick") instanceof Number p ? p + " at random of: " : "") + itemsText((List<?>) value);
 			case NPC -> "{giver.npc}".equals(value) ? "The quest giver" : "{other.npc}".equals(value) ? "Another NPC (random)" : value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
 			case DURATION -> value instanceof Number n ? Text.formatDuration(n.longValue()) : String.valueOf(value);
 			case BOOL -> Boolean.TRUE.equals(value) ? "Yes" : "No";

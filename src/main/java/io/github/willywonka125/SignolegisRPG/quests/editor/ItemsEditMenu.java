@@ -94,6 +94,9 @@ class ItemsEditMenu extends EditorMenu {
 		button(GROUP_SLOT, Material.OAK_LOG, ChatColor.AQUA + "Add item group",
 				ChatColor.GRAY + "Any of a kind, like any log,",
 				ChatColor.GRAY + "any planks or any wool.");
+		if (draft().isTemplate()) {
+			drawPool(items.size());
+		}
 		backButton();
 	}
 
@@ -104,6 +107,19 @@ class ItemsEditMenu extends EditorMenu {
 		}
 		if (slot == BACK_SLOT) {
 			back.run();
+			return;
+		}
+		if (slot == POOL_SLOT && draft().isTemplate()) {
+			int most = Math.max(0, items().size() - 1); // picking all of them is the same as no pool
+			int pick = Math.min(pick(), most) + (click.isRightClick() ? -1 : 1);
+			pick = pick > most ? 0 : pick < 0 ? most : pick;
+			if (pick == 0) {
+				entry.values.remove("pick");
+			} else {
+				entry.values.put("pick", pick);
+				ref(); // so text can name what gets picked
+			}
+			draw();
 			return;
 		}
 		if (slot == GROUP_SLOT) {
@@ -181,7 +197,62 @@ class ItemsEditMenu extends EditorMenu {
 		draw();
 	}
 
-	private static final int GROUP_SLOT = 47;
+	private static final int GROUP_SLOT = 47, POOL_SLOT = 51;
+
+	private int pick() {
+		return entry.values.get("pick") instanceof Number n ? n.intValue() : 0;
+	}
+
+	/** Templates: give/ask for all the items, or a random few of them. */
+	private void drawPool(int count) {
+		int pick = count > 1 ? Math.min(pick(), count - 1) : 0;
+		boolean reward = draft().rewards.stream().anyMatch(r -> r == entry);
+		List<String> lore = new ArrayList<>();
+		lore.add(ChatColor.WHITE + (pick == 0 ? "All of them" : pick + " at random, out of " + count));
+		if (count < 2) {
+			lore.add(ChatColor.GRAY + "Add at least two items to pick from.");
+		} else {
+			lore.add(ChatColor.GRAY + "Chosen when the quest is made.");
+			lore.add(ChatColor.DARK_GRAY + "Left-click more, right-click fewer");
+		}
+		String ref = ref();
+		if (ref != null) {
+			lore.add("");
+			lore.add(ChatColor.GRAY + "To name them in dialogue:");
+			lore.add(ChatColor.WHITE + "{item." + ref + "}" + ChatColor.GRAY + " e.g. wheat");
+			lore.add(ChatColor.WHITE + "{items." + ref + "}" + ChatColor.GRAY + " e.g. 5 wheat");
+		}
+		button(POOL_SLOT, pick == 0 ? Material.CHEST : Material.ENDER_CHEST,
+				ChatColor.LIGHT_PURPLE + (reward ? "Items given" : "Items asked for"), lore);
+	}
+
+	/**
+	 * @return What text calls this list: the objective's id, or the reward's ref (made when it first needs one).
+	 *         Null for a reward that has no pool.
+	 */
+	private String ref() {
+		QuestDraft d = draft();
+		for (QuestDraft.StageDraft stage : d.stages) {
+			for (Map.Entry<String, QuestDraft.Entry> e : stage.objectives.entrySet()) {
+				if (e.getValue() == entry) {
+					return e.getKey();
+				}
+			}
+		}
+		if (entry.values.get("ref") != null) {
+			return String.valueOf(entry.values.get("ref"));
+		}
+		if (!entry.values.containsKey("pick")) {
+			return null;
+		}
+		for (int n = 1; ; n++) {
+			String ref = "reward_" + n;
+			if (d.rewards.stream().noneMatch(r -> ref.equals(r.values.get("ref")))) {
+				entry.values.put("ref", ref);
+				return ref;
+			}
+		}
+	}
 
 	private static int amount(Map<String, Object> item) {
 		return item.get("amount") instanceof Number n ? n.intValue() : 1;
