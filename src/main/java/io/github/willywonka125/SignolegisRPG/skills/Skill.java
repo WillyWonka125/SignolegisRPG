@@ -28,7 +28,13 @@ public enum Skill {
 	UNARMED("Unarmed", ChatColor.LIGHT_PURPLE, "Shockwave", "Sneak + right-click with an empty hand",
 			"Iron Fists (punch damage), Thick Skin (take less damage), Haymaker (rare)"),
 	ACROBATICS("Acrobatics", ChatColor.DARK_AQUA, "Second Wind", "Right-click with a feather",
-			"Nimble (dodge hits, roll out of falls), Light Feet (speed), Glancing Blow (rare)");
+			"Nimble (dodge hits, roll out of falls), Light Feet (speed), Glancing Blow (rare)"),
+	SMITHING("Smithing", ChatColor.DARK_GRAY, "", "",
+			"Fine Craft (new metal gear starts at a higher level), Frugal Smith (save materials upgrading), Masterwork (rare: better rarity)"),
+	WOODWORKING("Woodworking", ChatColor.YELLOW, "", "",
+			"Fine Craft (new bows and wooden gear start higher), Frugal Smith (save materials upgrading), Masterwork (rare: better rarity)"),
+	TAILORING("Tailoring", ChatColor.LIGHT_PURPLE, "", "",
+			"Fine Craft (new leather gear starts higher), Frugal Smith (save materials upgrading), Masterwork (rare: better rarity)");
 
 	private final String label;
 	private final ChatColor color;
@@ -43,6 +49,9 @@ public enum Skill {
 		this.trigger = trigger;
 		this.perks = perks;
 	}
+
+	/** @return true for crafting skills: no active ability. */
+	public boolean crafting() { return this == SMITHING || this == WOODWORKING || this == TAILORING; }
 
 	public String label() { return label; }
 	public ChatColor color() { return color; }

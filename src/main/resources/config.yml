@@ -297,3 +297,9 @@ gear_upgrades:
   stone_drop_chance: 0.02
   materials_per_level: 0.2   # materials = 1 + level x this
   coins_per_level: 20        # coins = level x this x (1 + 0.25 per rarity step above Crappy)
+  reforge_bump_chance: 0.05  # reforging (right-click a blast furnace holding gear): chance of +1 rarity, halves above Epic
+
+# Enchant table (right-click an enchanting table holding gear): costs lapis lazuli = the new level, plus coins (Vault).
+gear_enchanting:
+  coins_per_level: 50
+  custom_cost_multiplier: 2   # Signolegis enchants cost this much more than vanilla ones

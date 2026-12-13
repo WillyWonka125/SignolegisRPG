@@ -38,6 +38,9 @@ public class Gear {
 	private static final String LORE_PREFIX = ChatColor.DARK_AQUA + "Level ";
 	/** Lore lines starting with this are stat lines (an invisible marker, then the text). */
 	private static final String STAT_PREFIX = ChatColor.BLUE + "" + ChatColor.RESET;
+	/** Lore lines starting with this show Signolegis enchants; with SET_PREFIX, the armour set and its bonuses. */
+	private static final String ENCH_PREFIX = ChatColor.LIGHT_PURPLE + "" + ChatColor.RESET;
+	private static final String SET_PREFIX = ChatColor.GREEN + "" + ChatColor.RESET;
 
 	/** How the two over-level warning lines start; only removed from items flagged as having a warning. */
 	private static final String WARNING_PREFIX = ChatColor.RED + "⚠ Level ";
@@ -64,6 +67,8 @@ public class Gear {
 	private final NamespacedKey rollKey;
 	private final NamespacedKey warningKey;
 	private final NamespacedKey rarityKey;
+	private final NamespacedKey setKey;
+	private final NamespacedKey enchKey;
 	private final Random random = new Random();
 
 	public Gear(Signolegis instance, Progression progression) {
@@ -73,6 +78,8 @@ public class Gear {
 		rollKey = new NamespacedKey(instance, "gear_roll");
 		warningKey = new NamespacedKey(instance, "gear_warning");
 		rarityKey = new NamespacedKey(instance, "gear_rarity");
+		setKey = new NamespacedKey(instance, "gear_set");
+		enchKey = new NamespacedKey(instance, "gear_enchants");
 	}
 
 	// -- Kinds and caps -----------------------------
@@ -164,6 +171,75 @@ public class Gear {
 		}
 	}
 
+	private static boolean isOwnLine(String line) {
+		return line.startsWith(LORE_PREFIX) || line.startsWith(STAT_PREFIX) || line.startsWith(ENCH_PREFIX) || line.startsWith(SET_PREFIX);
+	}
+
+	// -- Sets and Signolegis enchants ---------------
+
+	/** @return The item's armour set, or null. */
+	public GearSet getSet(ItemStack item) {
+		String name = item != null && item.hasItemMeta() ? item.getItemMeta().getPersistentDataContainer().get(setKey, PersistentDataType.STRING) : null;
+		return name == null ? null : GearSet.parse(name);
+	}
+
+	/** Sets (or with null, removes) the item's armour set. @return false if it isn't armour. */
+	public boolean setSet(ItemStack item, GearSet set) {
+		Kind k = item == null ? null : kindOf(item.getType());
+		if (k == null || k.hand) {
+			return false;
+		}
+		ItemMeta meta = item.getItemMeta();
+		if (set == null) {
+			meta.getPersistentDataContainer().remove(setKey);
+		} else {
+			meta.getPersistentDataContainer().set(setKey, PersistentDataType.STRING, set.name());
+		}
+		item.setItemMeta(meta);
+		updateLore(item);
+		return true;
+	}
+
+	/** @return The item's level of a Signolegis enchant (0 if none). */
+	public int getCustom(ItemStack item, CustomEnchant e) {
+		String raw = item != null && item.hasItemMeta() ? item.getItemMeta().getPersistentDataContainer().get(enchKey, PersistentDataType.STRING) : null;
+		if (raw != null) {
+			for (String part : raw.split(";")) {
+				if (part.startsWith(e.key() + "=")) {
+					try {
+						return Integer.parseInt(part.substring(e.key().length() + 1));
+					} catch (NumberFormatException ignored) {
+						return 0;
+					}
+				}
+			}
+		}
+		return 0;
+	}
+
+	/** Sets a Signolegis enchant's level (0 removes it) and rewrites the lore. @return false if it can't go on this item. */
+	public boolean setCustom(ItemStack item, CustomEnchant e, int level) {
+		if (!isGear(item) || !e.fits(kindOf(item.getType()))) {
+			return false;
+		}
+		StringBuilder sb = new StringBuilder();
+		for (CustomEnchant c : CustomEnchant.values()) {
+			int l = c == e ? Math.min(level, e.maxLevel) : getCustom(item, c);
+			if (l > 0) {
+				sb.append(sb.length() > 0 ? ";" : "").append(c.key()).append('=').append(l);
+			}
+		}
+		ItemMeta meta = item.getItemMeta();
+		if (sb.length() == 0) {
+			meta.getPersistentDataContainer().remove(enchKey);
+		} else {
+			meta.getPersistentDataContainer().set(enchKey, PersistentDataType.STRING, sb.toString());
+		}
+		item.setItemMeta(meta);
+		updateLore(item);
+		return true;
+	}
+
 	// -- Level --------------------------------------
 
 	/** @return The item's gear level: its stored level, 1 for gear without one, 0 for anything else. */
@@ -220,12 +296,14 @@ public class Gear {
 		meta.getPersistentDataContainer().remove(key);
 		meta.getPersistentDataContainer().remove(rollKey);
 		meta.getPersistentDataContainer().remove(rarityKey);
+		meta.getPersistentDataContainer().remove(setKey);
+		meta.getPersistentDataContainer().remove(enchKey);
 		List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
 		if (meta.getPersistentDataContainer().has(warningKey, PersistentDataType.BYTE)) {
 			lore = withWarning(lore, List.of());
 			meta.getPersistentDataContainer().remove(warningKey);
 		}
-		lore.removeIf(line -> line.startsWith(LORE_PREFIX) || line.startsWith(STAT_PREFIX));
+		lore.removeIf(line -> isOwnLine(line));
 		meta.setLore(lore.isEmpty() ? null : lore);
 		item.setItemMeta(meta);
 	}
@@ -261,6 +339,7 @@ public class Gear {
 	private String roll(Kind k, Rarity rarity) {
 		StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, "quality=%.3f", 0.9 + random.nextDouble() * 0.25));
 		List<Stat> pool = new ArrayList<>(List.of(Stat.CRIT_CHANCE, Stat.CRIT_DAMAGE));
+		pool.add(k.hand ? Stat.LIFESTEAL : Stat.DODGE);
 		if (!k.hand) {
 			pool.add(Stat.SPEED);
 			pool.add(Stat.HEALTH);
@@ -271,6 +350,7 @@ public class Gear {
 				case CRIT_CHANCE -> k.hand ? 0.02 + random.nextDouble() * 0.04 : 0.01 + random.nextDouble() * 0.02;
 				case CRIT_DAMAGE -> k.hand ? 0.10 + random.nextDouble() * 0.20 : 0.05 + random.nextDouble() * 0.10;
 				case SPEED -> 0.02 + random.nextDouble() * 0.04;
+				case LIFESTEAL, DODGE -> 0.01 + random.nextDouble() * 0.02;
 				default -> 4 + random.nextDouble() * 6;
 			};
 			sb.append(String.format(Locale.ROOT, ";%s=%.3f", bonus.name().toLowerCase(Locale.ROOT), amount));
@@ -312,6 +392,12 @@ public class Gear {
 		double growth = 1 + si.getConfig().getDouble("combat.gear_growth", 0.10) * (getLevel(item) - 1);
 		out.add(base(k), growth * quality(item) * getRarity(item).statMult);
 		out.add(StatBlock.parse(rawRoll(item)), 1);
+		for (CustomEnchant ce : CustomEnchant.values()) {
+			int cl = getCustom(item, ce);
+			if (cl > 0) {
+				out.add(ce.stat, ce.perLevel * cl);
+			}
+		}
 		// Enchantments as stats.
 		Map<Enchantment, Integer> ench = item.getEnchantments();
 		ench.forEach((e, lvl) -> {
@@ -359,7 +445,7 @@ public class Gear {
 			return;
 		}
 		List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-		lore.removeIf(line -> line.startsWith(LORE_PREFIX) || line.startsWith(STAT_PREFIX));
+		lore.removeIf(line -> isOwnLine(line));
 		List<String> top = new ArrayList<>();
 		int level = getLevel(item);
 		int cap = cap(item);
@@ -368,6 +454,18 @@ public class Gear {
 			if (e.getValue() != 0) {
 				top.add(STAT_PREFIX + ChatColor.GRAY + "+" + e.getKey().format(e.getValue()) + " " + e.getKey().color() + e.getKey().label());
 			}
+		}
+		for (CustomEnchant ce : CustomEnchant.values()) {
+			int cl = getCustom(item, ce);
+			if (cl > 0) {
+				top.add(ENCH_PREFIX + ce.display(cl));
+			}
+		}
+		GearSet set = getSet(item);
+		if (set != null) {
+			top.add(SET_PREFIX + set.color + set.label + " set " + ChatColor.DARK_GRAY + "(wear 2 or 4)");
+			top.add(SET_PREFIX + ChatColor.GRAY + " (2) " + GearSet.describe(set.two));
+			top.add(SET_PREFIX + ChatColor.GRAY + " (4) " + GearSet.describe(set.four));
 		}
 		top.addAll(lore);
 		meta.setLore(top);

@@ -11,7 +11,9 @@ public enum Stat {
 	DEFENSE("Defense", ChatColor.GREEN, false),
 	CRIT_CHANCE("Crit Chance", ChatColor.YELLOW, true),
 	CRIT_DAMAGE("Crit Damage", ChatColor.YELLOW, true),
-	SPEED("Speed", ChatColor.AQUA, true);
+	SPEED("Speed", ChatColor.AQUA, true),
+	LIFESTEAL("Lifesteal", ChatColor.DARK_RED, true),
+	DODGE("Dodge", ChatColor.DARK_AQUA, true);
 
 	private final String label;
 	private final ChatColor color;

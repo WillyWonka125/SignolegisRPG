@@ -81,6 +81,12 @@ public class SkillInfo {
 			out.add(passive("Thick Skin", "less damage taken while unarmed", chance(p, s, "thick_skin", 0.20)));
 			out.add(rare(p, s, "Haymaker", "chance for a x1.5 hit with big knockback", chance(p, s, "haymaker", 0.10)));
 		}
+		case SMITHING, WOODWORKING, TAILORING -> {
+			out.add(ChatColor.YELLOW + "Fine Craft" + ChatColor.GRAY + " - new gear starts at level " + ChatColor.WHITE
+					+ CraftingSkills.startLevel(level, 1000));
+			out.add(passive("Frugal Smith", "chance an upgrade at a smithing table costs no materials", chance(p, s, "frugal", 0.30)));
+			out.add(rare(p, s, "Masterwork", "chance new gear is crafted a rarity tier luckier", chance(p, s, "masterwork", 0.25)));
+		}
 		case ACROBATICS -> {
 			out.add(passive("Nimble", "chance to dodge a hit; roll out of a fall " + pct(current(p, s, "nimble_roll", 0.60)),
 					chance(p, s, "nimble_dodge", 0.25)));
@@ -88,7 +94,9 @@ public class SkillInfo {
 			out.add(rare(p, s, "Glancing Blow", "chance a hit does only 30% damage", chance(p, s, "glancing_blow", 0.10)));
 		}
 		}
-		out.add(ability(p, s, level, pow));
+		if (!s.crafting()) {
+			out.add(ability(p, s, level, pow));
+		}
 		return out;
 	}
 
@@ -155,6 +163,7 @@ public class SkillInfo {
 		case ARCHERY -> "arrows explode (radius " + (Math.round((2.5 + 2 * pow) * 10) / 10.0) + ") for " + time;
 		case UNARMED -> "slam: damages and launches mobs within " + (Math.round((3.5 + 3 * pow) * 10) / 10.0) + " blocks (x" + (Math.round((1 + 2 * pow) * 10) / 10.0) + " Attack)";
 		case ACROBATICS -> "Speed and Jump Boost " + ROMAN[pow > 0.5 ? 2 : 1] + " for " + time;
+		case SMITHING, WOODWORKING, TAILORING -> "";
 		};
 		return head + ChatColor.WHITE + effect + ChatColor.DARK_GRAY + " (" + cooldown + ") " + abilities.status(p, s);
 	}

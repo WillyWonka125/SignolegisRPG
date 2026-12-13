@@ -23,6 +23,9 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.skills.CraftingSkills;
+import io.github.willywonka125.SignolegisRPG.skills.Skill;
+import io.github.willywonka125.SignolegisRPG.skills.Skills;
 import io.github.willywonka125.SignolegisRPG.quests.rewards.MoneyReward;
 import io.github.willywonka125.SignolegisRPG.util.Chat;
 
@@ -117,49 +120,77 @@ public class GearUpgrades implements Listener {
 
 	@EventHandler(ignoreCancelled = true)
 	public void onSmithingTable(PlayerInteractEvent e) {
-		if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND || e.getClickedBlock() == null
-				|| e.getClickedBlock().getType() != Material.SMITHING_TABLE) {
+		if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND || e.getClickedBlock() == null) {
+			return;
+		}
+		Material block = e.getClickedBlock().getType();
+		boolean reforge = block == Material.BLAST_FURNACE;
+		if (block != Material.SMITHING_TABLE && !reforge) {
 			return;
 		}
 		Player player = e.getPlayer();
 		ItemStack item = player.getInventory().getItemInMainHand();
 		if (!Gear.isGear(item)) {
-			return; // normal smithing table
+			return; // normal smithing table / blast furnace
 		}
 		e.setCancelled(true);
 		Gear gear = si.getGear();
 		int level = gear.getLevel(item);
 		int cap = gear.cap(item);
-		if (level >= cap) {
+		Rarity rarity = gear.getRarity(item);
+		if (!reforge && level >= cap) {
 			Chat.warn(player, "That item is at its level cap (" + cap + ").");
 			return;
 		}
+		Skill skill = CraftingSkills.skillFor(item.getType());
 		Material mat = costMaterial(item.getType());
-		int mats = materialCost(level);
-		double coins = coinCost(level, gear.getRarity(item));
+		int mats = reforge ? 2 * materialCost(level) : materialCost(level);
+		double coins = coinCost(level, rarity) * (reforge ? 1.5 : 1);
 		Object econ = MoneyReward.economy();
 		String price = mats + " " + mat.name().toLowerCase(Locale.ROOT).replace('_', ' ')
 				+ (econ != null ? " and " + MoneyReward.format(econ, coins) : "");
+		String what = reforge ? "Reforging this" : "Upgrading to level " + (level + 1);
 		if (player.isSneaking()) {
-			Chat.ok(player, "Upgrading to level " + (level + 1) + " costs " + price + ". Right-click without sneaking to pay.");
+			Chat.ok(player, what + " costs " + price + ". Right-click without sneaking to pay."
+					+ (reforge ? " Rerolls its bonus stats, with a " + Math.round(bumpChance(rarity) * 100) + "% chance of a better rarity." : ""));
 			return;
 		}
-		if (!player.getInventory().containsAtLeast(new ItemStack(mat), mats)) {
-			Chat.error(player, "You need " + price + " to upgrade this to level " + (level + 1) + ".");
+		if (!player.getInventory().containsAtLeast(new ItemStack(mat), mats)
+				|| econ != null && !withdraw(econ, player, coins)) {
+			Chat.error(player, "You need " + price + ". " + what + " costs that.");
 			return;
 		}
-		if (econ != null && !withdraw(econ, player, coins)) {
-			Chat.error(player, "You need " + price + " to upgrade this to level " + (level + 1) + ".");
-			return;
+		Skills skills = si.getSkills();
+		boolean frugal = !reforge && skills != null && skill != null && skills.roll(skills.perk(player, skill, "frugal", 0.30));
+		if (!frugal) {
+			player.getInventory().removeItem(new ItemStack(mat, mats));
 		}
-		player.getInventory().removeItem(new ItemStack(mat, mats));
-		gear.setLevel(item, level + 1);
-		si.getGearListener().refreshWarnings(player);
-		Chat.ok(player, "Upgraded to level " + gear.getLevel(item) + " for " + price + ".");
+		if (reforge) {
+			Rarity next = Rarity.values()[Math.min(Rarity.values().length - 1, rarity.ordinal() + 1)];
+			boolean bump = next != rarity && random.nextDouble() < bumpChance(rarity);
+			gear.setRarity(item, bump ? next : rarity);
+			si.getGearListener().refreshWarnings(player);
+			Chat.ok(player, "Reforged! " + (bump ? "It is now " + gear.getRarity(item).display() + ChatColor.GREEN + "." : "Its bonus stats were rerolled."));
+		} else {
+			gear.setLevel(item, level + 1);
+			si.getGearListener().refreshWarnings(player);
+			Chat.ok(player, "Upgraded to level " + gear.getLevel(item) + (frugal ? ", and your Frugal Smith saved the materials!" : " for " + price + "."));
+		}
+		if (skills != null && skill != null) {
+			skills.addXp(player, skill, 5 + level);
+		}
+	}
+
+	/** @return The chance a reforge raises rarity: halves for each tier above Epic, none for Godlike. */
+	double bumpChance(Rarity r) {
+		if (r == Rarity.values()[Rarity.values().length - 1]) {
+			return 0;
+		}
+		return si.getConfig().getDouble("gear_upgrades.reforge_bump_chance", 0.05) * Math.pow(0.5, Math.max(0, r.ordinal() - Rarity.EPIC.ordinal()));
 	}
 
 	/** Takes coins through Vault if the player has them. */
-	private boolean withdraw(Object econ, Player player, double amount) {
+	public static boolean withdraw(Object econ, Player player, double amount) {
 		try {
 			Class<?> c = Class.forName("net.milkbowl.vault.economy.Economy");
 			Method has = c.getMethod("has", org.bukkit.OfflinePlayer.class, double.class);

@@ -248,6 +248,8 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(gatheringSkills, this);
 		getServer().getPluginManager().registerEvents(combatSkills, this);
 		getServer().getPluginManager().registerEvents(skillAbilities, this);
+		getServer().getPluginManager().registerEvents(new io.github.willywonka125.SignolegisRPG.skills.CraftingSkills(this, skills), this);
+		getServer().getPluginManager().registerEvents(new io.github.willywonka125.SignolegisRPG.progression.EnchantMenu(this), this);
 		getServer().getPluginManager().registerEvents(levelRewards, this);
 		getServer().getPluginManager().registerEvents(questItems, this);
 		getServer().getPluginManager().registerEvents(mobGuards, this);
@@ -642,7 +644,7 @@ public void onEnable() {
 			   options.addAll(List.of("set", "give", "zone"));
 			   getServer().getOnlinePlayers().forEach(p -> options.add(p.getName()));
 		   }
-		   case "gear" -> options.addAll(List.of("level", "rarity", "stone", "clear"));
+		   case "gear" -> options.addAll(List.of("level", "rarity", "set", "stone", "clear"));
 		   default -> { }
 		   }
 	   } else if (args.length == 3) {

@@ -142,7 +142,7 @@ public class Skills implements Listener {
 	}
 
 	private void announceUnlocks(Player p, Skill skill, int from, int to) {
-		if (from < activeUnlock() && to >= activeUnlock()) {
+		if (!skill.crafting() && from < activeUnlock() && to >= activeUnlock()) {
 			Chat.send(p, ChatColor.GOLD + "You unlocked " + skill.abilityName() + "! " + ChatColor.GRAY + skill.trigger() + ".");
 		}
 		if (from < rareUnlock() && to >= rareUnlock()) {

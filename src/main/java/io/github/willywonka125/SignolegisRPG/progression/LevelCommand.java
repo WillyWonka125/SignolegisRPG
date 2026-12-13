@@ -143,6 +143,14 @@ public class LevelCommand {
 			si.getGearListener().refreshWarnings(player);
 			Chat.ok(player, "The item in your hand is now " + r.display() + ChatColor.GREEN + " (level " + gear.getLevel(item) + ", cap " + gear.cap(item) + ").");
 		}
+		case "set" -> {
+			GearSet set = GearSet.parse(args.length > 2 ? args[2] : "");
+			if (!gear.setSet(item, args.length > 2 && args[2].equalsIgnoreCase("none") ? null : set)) {
+				Chat.error(player, "Hold a piece of armour. Usage: /sg gear set <duelist|warden|wanderer|bloodthirster|nightstalker|ironbound|none>");
+				return;
+			}
+			Chat.ok(player, "Set changed.");
+		}
 		case "stone" -> {
 			int n = 1;
 			try {

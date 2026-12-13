@@ -79,15 +79,23 @@ public class PlayerStats {
 			}
 			out.add(s, gear.effectiveness(hand, level));
 		}
+		java.util.EnumMap<io.github.willywonka125.SignolegisRPG.progression.GearSet, Integer> sets = new java.util.EnumMap<>(io.github.willywonka125.SignolegisRPG.progression.GearSet.class);
 		for (ItemStack armor : inv.getArmorContents()) {
 			Gear.Kind ak = armor == null ? null : Gear.kindOf(armor.getType());
 			if (ak != null && !ak.hand) {
 				out.add(gear.stats(armor), gear.effectiveness(armor, level));
+				io.github.willywonka125.SignolegisRPG.progression.GearSet set = gear.getSet(armor);
+				if (set != null) {
+					sets.merge(set, 1, Integer::sum);
+				}
 			}
 		}
+		sets.forEach((set, n) -> out.add(set.bonus(n), 1));
 		double max = config().getDouble("combat.player.max_health", 40);
 		out.set(Stat.HEALTH, Math.min(max, out.get(Stat.HEALTH)));
 		out.set(Stat.CRIT_CHANCE, Math.min(1, out.get(Stat.CRIT_CHANCE)));
+		out.set(Stat.DODGE, Math.min(0.5, out.get(Stat.DODGE)));
+		out.set(Stat.LIFESTEAL, Math.min(0.5, out.get(Stat.LIFESTEAL)));
 		return out;
 	}
 
