@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -30,11 +31,11 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  * @param body The quest settings (plain maps and lists), placeholders not yet filled in.
  * @param creator Who wrote it: template.creator, "claude" or "human" (default human).
  * @param buildings Named buildings of the target or giver settlement the quest talks about.
- * @param otherNpc Which other NPC {other.npc} etc. stand for, or null if the template doesn't use them.
+ * @param otherNpcs Which other NPCs the template uses, by number: {other.*} is 1, {other2.*} 2, ...
  */
 public record QuestTemplate(String id, int weight, List<String> pools, boolean shared, long cooldown, int maxCompletions,
 		TargetSpec target, Map<String, RewardFormula> rewardAmounts, Map<String, Object> body, String creator,
-		List<BuildingSpec> buildings, OtherNpcSpec otherNpc, List<TargetSpec> moreTargets) {
+		List<BuildingSpec> buildings, Map<Integer, OtherNpcSpec> otherNpcs, List<TargetSpec> moreTargets) {
 
 	public static final String DEFAULT_POOL = "default";
 
@@ -163,11 +164,17 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 		if (amounts.values().stream().anyMatch(RewardFormula::paysItemValue) && !ItemPrices.hasDelivery(body)) {
 			throw new IllegalArgumentException("money paid by item value needs a DELIVER objective");
 		}
-		// Only matters if the quest talks about "another NPC" (a leftover other_npc section is ignored).
-		OtherNpcSpec other = !body.toString().contains("{other.") ? null
-				: t.isConfigurationSection("other_npc") ? OtherNpcSpec.load(t.getConfigurationSection("other_npc")) : OtherNpcSpec.DEFAULT;
+		// Only those the quest talks about (a leftover other_npc section is ignored).
+		Map<Integer, OtherNpcSpec> others = new TreeMap<>();
+		String text = body.toString();
+		for (int n = 1; n <= OtherNpcSpec.MAX; n++) {
+			if (text.contains("{" + OtherNpcSpec.prefix(n) + ".")) {
+				ConfigurationSection s = t.getConfigurationSection(OtherNpcSpec.key(n));
+				others.put(n, s != null ? OtherNpcSpec.load(s) : OtherNpcSpec.DEFAULT);
+			}
+		}
 		return new QuestTemplate(id, weight, List.copyOf(pools), t.getBoolean("shared", false), cooldown, maxCompletions, target,
-				Map.copyOf(amounts), body, creator, List.copyOf(buildings), other, List.copyOf(more));
+				Map.copyOf(amounts), body, creator, List.copyOf(buildings), others, List.copyOf(more));
 	}
 
 	/** @return true if givers with this pool offer it. */

@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
+import java.util.Set;
 
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
@@ -15,7 +16,8 @@ import net.citizensnpcs.api.npc.NPC;
 
 /**
  * template.other_npc: which other NPC {other.npc}, {other.name} and {other.place} stand for. Picked when the
- * quest is made, from the NPCs that give quests, other than the quest giver itself.
+ * quest is made, from the NPCs that give quests, other than the quest giver itself. template.other_npc2,
+ * other_npc3 and other_npc4 do the same for {other2.*} and so on; no NPC is picked twice.
  * <pre>
  * other_npc:
  *   min_distance: 50    # blocks from the quest giver; closer NPCs are not picked
@@ -29,6 +31,18 @@ public record OtherNpcSpec(int minDistance, int maxDistance, boolean closest, Li
 	/** Used when a template has {other.*} placeholders but no other_npc section. */
 	public static final OtherNpcSpec DEFAULT = new OtherNpcSpec(0, 1000, false, List.of());
 
+	public static final int MAX = 4;
+
+	/** @return The template.* key of other NPC n (from 1): other_npc, other_npc2, ... */
+	public static String key(int n) {
+		return n == 1 ? "other_npc" : "other_npc" + n;
+	}
+
+	/** @return The placeholder prefix of other NPC n (from 1): other, other2, ... */
+	public static String prefix(int n) {
+		return n == 1 ? "other" : "other" + n;
+	}
+
 	static OtherNpcSpec load(ConfigurationSection s) {
 		int min = Math.max(0, s.getInt("min_distance", 0));
 		int max = s.getInt("max_distance", 1000);
@@ -41,14 +55,14 @@ public record OtherNpcSpec(int minDistance, int maxDistance, boolean closest, Li
 	}
 
 	/**
-	 * @param giverNpcId The quest giver's NPC id (never picked), or -1.
+	 * @param taken NPC ids never picked: the quest giver and the other NPCs already chosen.
 	 * @return The NPC, or null if none qualifies.
 	 */
-	public NPC pick(Location from, int giverNpcId, Random random) {
+	public NPC pick(Location from, Set<Integer> taken, Random random) {
 		List<NPC> found = new ArrayList<>();
 		for (NPC npc : CitizensAPI.getNPCRegistry()) {
 			QuestNPC q = npc.getTraitNullable(QuestNPC.class);
-			if (q == null || q.isEmpty() || npc.getId() == giverNpcId) {
+			if (q == null || q.isEmpty() || taken.contains(npc.getId())) {
 				continue;
 			}
 			if (!pools.isEmpty() && q.getPools().stream().noneMatch(p -> pools.contains(p.toLowerCase(Locale.ROOT)))) {

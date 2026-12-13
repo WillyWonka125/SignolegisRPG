@@ -25,6 +25,16 @@ class MultiTargetTest {
 	}
 
 	@Test
+	void readsOnlyTheOtherNpcsTheQuestTalksAbout() throws Exception {
+		YamlConfiguration yml = new YamlConfiguration();
+		yml.loadFromString("template:\n  other_npc2: { max_distance: 300 }\n  other_npc3: {}\n"
+				+ "description: '{other.name} then {other2.name}'\nstages:\n  one: {}\n");
+		QuestTemplate t = QuestTemplate.load("x", yml);
+		assertEquals(java.util.List.of(1, 2), java.util.List.copyOf(t.otherNpcs().keySet()));
+		assertEquals(300, t.otherNpcs().get(2).maxDistance());
+	}
+
+	@Test
 	void refusesAGap() {
 		assertThrows(IllegalArgumentException.class, () -> load("  target: { place: site }\n  target3: { place: dungeon }\n"));
 		assertThrows(IllegalArgumentException.class, () -> load("  target2: { place: dungeon }\n"));

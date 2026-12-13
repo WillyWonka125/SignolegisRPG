@@ -9,26 +9,31 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
+import io.github.willywonka125.SignolegisRPG.quests.generated.OtherNpcSpec;
+
 /**
- * Settings for "another NPC" in a template (template.other_npc): how far from the quest giver it may be,
- * whether to take the closest one, and which jobs (pools) it may have.
+ * Settings for one "another NPC" of a template (template.other_npc, other_npc2, ...): how far from the quest
+ * giver it may be, whether to take the closest one, and which jobs (pools) it may have.
  */
 class OtherNpcMenu extends EditorMenu {
 
 	private static final int MIN = 20, MAX = 22, CLOSEST = 24, POOLS = 31;
-	private static final String PATH = "template.other_npc";
+	private final int number;
+	private final String path;
 
 	private final Runnable back;
 
-	OtherNpcMenu(QuestEditor editor, Player player, Runnable back) {
-		super(editor, player, 54, "Another NPC");
+	OtherNpcMenu(QuestEditor editor, Player player, int number, Runnable back) {
+		super(editor, player, 54, number == 1 ? "Another NPC" : "Another NPC " + number);
+		this.number = number;
+		this.path = "template." + OtherNpcSpec.key(number);
 		this.back = back;
 	}
 
 	private ConfigurationSection spec(QuestDraft d) {
-		ConfigurationSection s = d.raw().getConfigurationSection(PATH);
+		ConfigurationSection s = d.raw().getConfigurationSection(path);
 		if (s == null) {
-			s = d.raw().createSection(PATH);
+			s = d.raw().createSection(path);
 			s.set("min_distance", 0);
 			s.set("max_distance", 500);
 			s.set("closest", false);
@@ -77,7 +82,7 @@ class OtherNpcMenu extends EditorMenu {
 		case MAX -> s.set("max_distance", Math.max(s.getInt("min_distance", 0) + 1, Math.min(s.getInt("max_distance", 500) + step, 4000)));
 		case CLOSEST -> s.set("closest", !s.getBoolean("closest"));
 		case POOLS -> {
-			new TemplatePoolsMenu(editor, player, 0, PATH + ".pools", () -> new OtherNpcMenu(editor, player, back).show(), true).show();
+			new TemplatePoolsMenu(editor, player, 0, path + ".pools", () -> new OtherNpcMenu(editor, player, number, back).show(), true).show();
 			return;
 		}
 		default -> {

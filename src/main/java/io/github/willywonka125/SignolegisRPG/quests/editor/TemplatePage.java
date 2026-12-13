@@ -28,7 +28,7 @@ class TemplatePage {
 	private static final int QUEST_LABEL = 9, OFFER_LABEL = 18, TARGET_LABEL = 27, OTHER_LABEL = 36;
 	private static final int POOLS = 19, WEIGHT = 20, SHARED = 21, COOLDOWN = 22, MAX_COMPLETIONS = 23, CREATOR = 24;
 	private static final int PLACE = 28, SUBTYPE = 29, MIN_DIST = 30, MAX_DIST = 31, MIN_TIER = 32, MAX_TIER = 33, RUINED_SLOT = 34, SKIP_GIVER = 35;
-	private static final int OTHER_NPC = 39, BUILDINGS = 40;
+	private static final int BUILDINGS = 40;
 	private static final int WHICH_TARGET = 42, ADD_TARGET = 43, REMOVE_TARGET = 44;
 	/** Only dungeons and volcanoes have tiers; only settlements can be ruined. */
 	private static final List<String> TIERED = List.of("dungeon", "volcano");
@@ -52,7 +52,7 @@ class TemplatePage {
 		menu.button(QUEST_LABEL, Material.OAK_SIGN, ChatColor.GOLD + "The quest", ChatColor.GRAY + "What the player does and gets.");
 		menu.button(OFFER_LABEL, Material.OAK_SIGN, ChatColor.GOLD + "Offering it", ChatColor.GRAY + "Who offers it, and how often.");
 		menu.button(TARGET_LABEL, Material.OAK_SIGN, ChatColor.GOLD + "Target place", ChatColor.GRAY + "Where the quest sends players.");
-		menu.button(OTHER_LABEL, Material.OAK_SIGN, ChatColor.GOLD + "Level, NPC and buildings");
+		menu.button(OTHER_LABEL, Material.OAK_SIGN, ChatColor.GOLD + "Level and buildings");
 		ConfigurationSection t = t(d);
 		menu.button(CREATOR, Material.PLAYER_HEAD, ChatColor.YELLOW + "Creator", ChatColor.WHITE + t.getString("creator", "human"),
 				ChatColor.GRAY + "Who wrote it. config.yml can turn", ChatColor.GRAY + "a creator's templates off.",
@@ -131,12 +131,6 @@ class TemplatePage {
 			menu.button(SKIP_GIVER, Material.BARRIER, ChatColor.YELLOW + "Skip giver's own place", ChatColor.WHITE + (tg.getBoolean("skip_giver_place", true) ? "Yes" : "No"),
 					ChatColor.DARK_GRAY + "Click to switch");
 		}
-
-		ConfigurationSection other = t.getConfigurationSection("other_npc");
-		menu.button(OTHER_NPC, Material.VILLAGER_SPAWN_EGG, ChatColor.YELLOW + "Another NPC",
-				ChatColor.WHITE + (other == null ? "Default settings" : other.getInt("min_distance", 0) + "-" + other.getInt("max_distance", 1000) + " blocks"),
-				ChatColor.GRAY + "Who {other.npc} and {other.name} can be.", ChatColor.GRAY + "Only matters if the quest uses them.",
-				ChatColor.DARK_GRAY + "Click to edit");
 
 		ConfigurationSection buildings = t.getConfigurationSection("buildings");
 		menu.button(BUILDINGS, Material.BRICKS, ChatColor.YELLOW + "Named buildings",
@@ -230,10 +224,6 @@ class TemplatePage {
 		}
 		case BUILDINGS -> {
 			new BuildingsMenu(editor, player).show();
-			return;
-		}
-		case OTHER_NPC -> {
-			new OtherNpcMenu(editor, player, menu::show).show();
 			return;
 		}
 		case WHICH_TARGET -> d.shownTarget = d.shownTarget % targetCount(t) + 1;

@@ -331,9 +331,11 @@ public class GeneratedQuests implements Listener {
 		values.put("giver.name", "Example");
 		values.put("giver.place", "Example");
 		values.put("giver.npc", 0); // any valid id; TALK/DELIVER reject negative ids
-		values.put("other.npc", 0);
-		values.put("other.name", "Example");
-		values.put("other.place", "Example");
+		for (int n : t.otherNpcs().keySet()) {
+			values.put(OtherNpcSpec.prefix(n) + ".npc", 0);
+			values.put(OtherNpcSpec.prefix(n) + ".name", "Example");
+			values.put(OtherNpcSpec.prefix(n) + ".place", "Example");
+		}
 		List<TargetSpec> targets = t.targets();
 		for (int n = 1; n <= targets.size(); n++) {
 			TargetSpec spec = targets.get(n - 1);
@@ -709,18 +711,23 @@ public class GeneratedQuests implements Listener {
 		values.put("giver.place", giverPlaces.stream().filter(p -> p.kind() == PlaceKind.SETTLEMENT).map(PlaceRef::name).findFirst()
 				.orElse(giverPlaces.isEmpty() ? "these parts" : giverPlaces.get(0).name()));
 
-		if (t.otherNpc() != null) {
-			net.citizensnpcs.api.npc.NPC other = t.otherNpc().pick(at, giver.npcId(), random);
+		Set<Integer> takenNpcs = new HashSet<>(List.of(giver.npcId()));
+		for (Map.Entry<Integer, OtherNpcSpec> e : t.otherNpcs().entrySet()) {
+			OtherNpcSpec spec = e.getValue();
+			net.citizensnpcs.api.npc.NPC other = spec.pick(at, takenNpcs, random);
 			if (other == null) {
-				problems.add("no other quest giver " + t.otherNpc().minDistance() + "-" + t.otherNpc().maxDistance() + " blocks from the giver"
-						+ (t.otherNpc().pools().isEmpty() ? "" : " with job " + String.join("/", t.otherNpc().pools())));
+				problems.add("no " + (e.getKey() == 1 ? "other quest giver " : "quest giver for " + OtherNpcSpec.prefix(e.getKey()) + " ")
+						+ spec.minDistance() + "-" + spec.maxDistance() + " blocks from the giver"
+						+ (spec.pools().isEmpty() ? "" : " with job " + String.join("/", spec.pools())));
 				return null;
 			}
+			takenNpcs.add(other.getId());
 			Location otherAt = other.isSpawned() ? other.getEntity().getLocation() : other.getStoredLocation();
 			List<PlaceRef> otherPlaces = otherAt != null && places.isActive(world) ? places.placesAt(otherAt) : List.of();
-			values.put("other.npc", other.getId());
-			values.put("other.name", other.getName());
-			values.put("other.place", otherPlaces.stream().filter(p -> p.kind() == PlaceKind.SETTLEMENT).map(PlaceRef::name).findFirst()
+			String prefix = OtherNpcSpec.prefix(e.getKey());
+			values.put(prefix + ".npc", other.getId());
+			values.put(prefix + ".name", other.getName());
+			values.put(prefix + ".place", otherPlaces.stream().filter(p -> p.kind() == PlaceKind.SETTLEMENT).map(PlaceRef::name).findFirst()
 					.orElse(otherPlaces.isEmpty() ? "these parts" : otherPlaces.get(0).name()));
 		}
 

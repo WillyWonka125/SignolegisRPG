@@ -24,6 +24,7 @@ import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.EntryKi
 import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.Field;
 import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.FieldKind;
 import io.github.willywonka125.SignolegisRPG.quests.editor.EditorSchemas.TypeInfo;
+import io.github.willywonka125.SignolegisRPG.quests.generated.OtherNpcSpec;
 import io.github.willywonka125.SignolegisRPG.quests.generated.QuestTemplate;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
@@ -188,19 +189,22 @@ class EntryEditMenu extends EditorMenu {
 			QuestDraft d = draft();
 			if (d != null && d.isTemplate()) {
 				// Templates have no fixed NPCs: the quest giver, or another NPC, is filled in when the quest is made.
-				boolean other = "{other.npc}".equals(entry.values.get(key));
-				if (other && click.isRightClick()) {
-					new OtherNpcMenu(editor, player, this::show).show();
-				} else if (other) {
-					entry.values.put(key, "{giver.npc}");
-					draw();
-				} else if ("{giver.npc}".equals(entry.values.get(key))) {
-					entry.values.put(key, "{other.npc}");
-					new OtherNpcMenu(editor, player, this::show).show();
-				} else {
-					entry.values.put(key, "{giver.npc}"); // unset, or an old fixed NPC
-					draw();
+				int current = otherNumber(entry.values.get(key));
+				if (current > 0 && click.isRightClick()) {
+					new OtherNpcMenu(editor, player, current, this::show).show();
+					return;
 				}
+				List<String> options = new ArrayList<>(List.of("The quest giver"));
+				for (int n = 1; n <= OtherNpcSpec.MAX; n++) {
+					options.add(otherName(n));
+				}
+				new OptionPickerMenu(editor, player, "Which NPC?", options, o -> null, false,
+						() -> current > 0 ? List.of(otherName(current))
+								: "{giver.npc}".equals(entry.values.get(key)) ? List.of(options.get(0)) : List.of(),
+						picked -> {
+							int n = options.indexOf(picked.get(0));
+							entry.values.put(key, n == 0 ? "{giver.npc}" : "{" + OtherNpcSpec.prefix(n) + ".npc}");
+						}, this::show, 0).show();
 			} else {
 				editor.pickNpc(player, "Which NPC?", npc -> entry.values.put(key, npc.getId()), reopen());
 			}
@@ -433,6 +437,20 @@ class EntryEditMenu extends EditorMenu {
 		entry.values.put("id", "{" + QuestTemplate.placePrefix(n) + ".id}");
 	}
 
+	private static String otherName(int n) {
+		return n == 1 ? "Another NPC" : "Another NPC " + n;
+	}
+
+	/** @return 1 for "{other.npc}", 2 for "{other2.npc}", ...; 0 if it isn't one of those. */
+	private static int otherNumber(Object value) {
+		for (int n = 1; n <= OtherNpcSpec.MAX; n++) {
+			if (("{" + OtherNpcSpec.prefix(n) + ".npc}").equals(value)) {
+				return n;
+			}
+		}
+		return 0;
+	}
+
 	private void clearPlace() {
 		PLACE_KEYS.forEach(entry.values::remove);
 	}
@@ -474,7 +492,7 @@ class EntryEditMenu extends EditorMenu {
 	private String clickHint(Field field) {
 		return switch (field.kind()) {
 			case BOOL -> "Click to switch";
-			case NPC -> draft() != null && draft().isTemplate() ? "Click to switch: quest giver, another NPC (random). Right-click: its settings" : "Click, then right-click the NPC";
+			case NPC -> draft() != null && draft().isTemplate() ? "Click to pick: quest giver or another NPC. Right-click: that NPC's settings" : "Click, then right-click the NPC";
 			case ITEMS -> "Click to edit the items";
 			case QUEST -> "Click to pick the quest";
 			case LOCATION -> isTemplate() ? "Click to choose the spot" : "Click to use where you stand";
@@ -537,7 +555,7 @@ class EntryEditMenu extends EditorMenu {
 			case CHOICE -> Text.pretty(String.valueOf(value));
 			case ITEMS -> (entry.values.get("pick") instanceof Number p ? p + " at random of: " : "") + (Boolean.TRUE.equals(entry.values.get("random_amount")) ? "up to " : "")
 					+ itemsText((List<?>) value);
-			case NPC -> "{giver.npc}".equals(value) ? "The quest giver" : "{other.npc}".equals(value) ? "Another NPC (random)" : value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
+			case NPC -> "{giver.npc}".equals(value) ? "The quest giver" : otherNumber(value) > 0 ? otherName(otherNumber(value)) + " (random)" : value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
 			case DURATION -> value instanceof Number n ? Text.formatDuration(n.longValue()) : String.valueOf(value);
 			case BOOL -> Boolean.TRUE.equals(value) ? "Yes" : "No";
 			case ENTITY -> Text.pretty(String.valueOf(value));
