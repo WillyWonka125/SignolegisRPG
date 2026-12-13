@@ -15,7 +15,6 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
-import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -47,16 +46,8 @@ public class GearListener implements Listener {
 		return si.getConfig().getBoolean("combat.enabled", true);
 	}
 
-	/** The crafting result shows its stats before it's taken. */
-	@EventHandler(priority = EventPriority.MONITOR)
-	public void onPrepare(PrepareItemCraftEvent e) {
-		ItemStack result = e.getInventory().getResult();
-		if (enabled() && result != null && Gear.isGear(result) && !gear().isSetUp(result)) {
-			gear().setUp(result);
-			e.getInventory().setResult(result);
-		}
-	}
-
+	// Crafted gear gets its rarity and level when it is taken (onCraft), not in the preview, so moving items around
+	// in the grid can't reroll it.
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onCraft(CraftItemEvent e) {
 		ItemStack current = e.getCurrentItem();

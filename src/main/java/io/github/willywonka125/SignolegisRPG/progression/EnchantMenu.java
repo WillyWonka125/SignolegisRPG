@@ -17,6 +17,16 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.enchantment.EnchantItemEvent;
+import org.bukkit.event.enchantment.PrepareItemEnchantEvent;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.configuration.file.YamlConfiguration;
+import java.io.File;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -59,8 +69,103 @@ public class EnchantMenu implements Listener {
 	private final Signolegis si;
 	private final Random random = new Random();
 
+	/** Gear sitting in an open menu, saved to disk so a crash can't lose it (given back on join). */
+	private final Map<UUID, ItemStack> stashed = new HashMap<>();
+	private File stashFile;
+
 	public EnchantMenu(Signolegis si) {
-		this.si = si;
+		this.si = si; // (the plugin's data folder isn't ready yet, so the saved items load on first use)
+	}
+
+	private void loadStash() {
+		if (stashFile != null) {
+			return;
+		}
+		stashFile = new File(si.getDataFolder(), "enchant_menu_items.yml");
+		YamlConfiguration y = YamlConfiguration.loadConfiguration(stashFile);
+		for (String k : y.getKeys(false)) {
+			try {
+				stashed.put(UUID.fromString(k), y.getItemStack(k));
+			} catch (RuntimeException ex) {
+				si.getLogger().warning("Could not read a saved enchant-menu item for " + k + ": " + ex.getMessage());
+			}
+		}
+	}
+
+	private void saveStash() {
+		loadStash();
+		YamlConfiguration y = new YamlConfiguration();
+		stashed.forEach((id, it) -> y.set(id.toString(), it));
+		try {
+			if (stashed.isEmpty()) {
+				stashFile.delete();
+			} else {
+				y.save(stashFile);
+			}
+		} catch (IOException ex) {
+			si.getLogger().warning("Could not save enchant-menu items: " + ex.getMessage());
+		}
+	}
+
+	/** Keeps the disk copy of the menu's gear in step with the gear slot. */
+	private void stash(Player p, ItemStack item) {
+		loadStash();
+		ItemStack old = stashed.get(p.getUniqueId());
+		boolean none = item == null || item.getType().isAir();
+		if (none ? old == null : item.equals(old)) {
+			return;
+		}
+		if (none) {
+			stashed.remove(p.getUniqueId());
+		} else {
+			stashed.put(p.getUniqueId(), item.clone());
+		}
+		saveStash();
+	}
+
+	/** Gives back gear that was in a menu when the server stopped or crashed. */
+	@EventHandler
+	public void onJoin(PlayerJoinEvent e) {
+		loadStash();
+		Player p = e.getPlayer();
+		ItemStack item = stashed.remove(p.getUniqueId());
+		if (item == null) {
+			return;
+		}
+		saveStash();
+		Bukkit.getScheduler().runTask(si, () -> {
+			for (ItemStack left : p.getInventory().addItem(item).values()) {
+				p.getWorld().dropItemNaturally(p.getLocation(), left);
+			}
+			Chat.ok(p, "Your " + Text.pretty(item.getType().name()).toLowerCase() + " was returned from the enchanting menu.");
+		});
+	}
+
+	// -- Vanilla enchanting would skip the costs here, so Signolegis gear can't use it --
+
+	@EventHandler
+	public void onVanillaPrepare(PrepareItemEnchantEvent e) {
+		if (Gear.isGear(e.getItem())) {
+			e.setCancelled(true);
+			Chat.warn(e.getEnchanter(), "Gear is enchanted by right-clicking the table while holding it (or at an Enchantress).");
+		}
+	}
+
+	@EventHandler
+	public void onVanillaEnchant(EnchantItemEvent e) {
+		if (Gear.isGear(e.getItem())) {
+			e.setCancelled(true);
+		}
+	}
+
+	/** No enchanted books or merging gear on an anvil (renaming and repairing with materials still work). */
+	@EventHandler
+	public void onAnvil(PrepareAnvilEvent e) {
+		ItemStack first = e.getInventory().getItem(0);
+		ItemStack second = e.getInventory().getItem(1);
+		if (Gear.isGear(first) && second != null && (second.getType() == Material.ENCHANTED_BOOK || Gear.isGear(second))) {
+			e.setResult(null);
+		}
 	}
 
 	/** One enchantment in the grid: a vanilla or a Signolegis one. */
@@ -175,7 +280,7 @@ public class EnchantMenu implements Listener {
 	private String missing(Player p, Cost c) {
 		List<String> parts = new ArrayList<>();
 		int lapis = 0;
-		for (ItemStack it : p.getInventory().getContents()) {
+		for (ItemStack it : p.getInventory().getStorageContents()) { // same slots removeItem takes from (not offhand/armour)
 			if (it != null && it.getType() == Material.LAPIS_LAZULI && !it.hasItemMeta()) {
 				lapis += it.getAmount();
 			}
@@ -222,6 +327,7 @@ public class EnchantMenu implements Listener {
 	private void render(Player p, Holder h) {
 		Inventory inv = h.inv;
 		ItemStack gearItem = inv.getItem(SLOT_ITEM);
+		stash(p, gearItem);
 		boolean hasGear = Gear.isGear(gearItem);
 		// Background: dark glass, purple frame.
 		for (int i = 0; i < 54; i++) {
@@ -248,7 +354,7 @@ public class EnchantMenu implements Listener {
 			}
 		}
 		for (Enchantment en : Registry.ENCHANTMENT) {
-			if (!en.getKey().getKey().startsWith("curse") && en.canEnchantItem(gearItem)) {
+			if (!en.getKey().getKey().endsWith("_curse") && en.canEnchantItem(gearItem)) {
 				h.entries.add(new Entry(en, null));
 			}
 		}
@@ -496,6 +602,7 @@ public class EnchantMenu implements Listener {
 			return;
 		}
 		ItemStack item = h.inv.getItem(SLOT_ITEM);
+		stash(p, null);
 		if (item == null || item.getType().isAir()) {
 			return;
 		}

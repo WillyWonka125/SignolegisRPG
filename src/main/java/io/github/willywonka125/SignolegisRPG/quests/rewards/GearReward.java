@@ -140,7 +140,7 @@ public class GearReward implements Reward {
 		List<Enchantment> options = new ArrayList<>();
 		for (Enchantment ench : Registry.ENCHANTMENT) {
 			String k = ench.getKey().getKey();
-			if (!k.startsWith("curse") && !k.equals("mending") && ench.canEnchantItem(item)) {
+			if (!k.endsWith("_curse") && !k.equals("mending") && ench.canEnchantItem(item)) {
 				options.add(ench);
 			}
 		}

@@ -61,7 +61,7 @@ public enum Rarity {
 		double[] w = new double[all.length];
 		double total = 0;
 		for (int i = 0; i < all.length; i++) {
-			w[i] = all[i].weight * Math.exp(Math.max(0, luck) * 2.5 * (i - 1));
+			w[i] = all[i].weight * Math.exp(Math.min(1, Math.max(0, luck)) * 1.0 * (i - 1));
 			total += w[i];
 		}
 		double r = roll * total;

@@ -91,11 +91,12 @@ public class PlayerStats {
 			}
 		}
 		sets.forEach((set, n) -> out.add(set.bonus(n), 1));
-		double max = config().getDouble("combat.player.max_health", 40);
-		out.set(Stat.HEALTH, Math.min(max, out.get(Stat.HEALTH)));
+		// The level part is already capped (max_health); gear Health adds on top, up to a safety limit.
+		double limit = config().getDouble("combat.player.max_total_health", 200);
+		out.set(Stat.HEALTH, Math.min(limit, out.get(Stat.HEALTH)));
 		out.set(Stat.CRIT_CHANCE, Math.min(1, out.get(Stat.CRIT_CHANCE)));
-		out.set(Stat.DODGE, Math.min(0.5, out.get(Stat.DODGE)));
-		out.set(Stat.LIFESTEAL, Math.min(0.5, out.get(Stat.LIFESTEAL)));
+		out.set(Stat.DODGE, Math.min(config().getDouble("combat.player.max_dodge", 0.3), out.get(Stat.DODGE)));
+		out.set(Stat.LIFESTEAL, Math.min(config().getDouble("combat.player.max_lifesteal", 0.3), out.get(Stat.LIFESTEAL)));
 		return out;
 	}
 
