@@ -155,9 +155,13 @@ public class EnchantMenu implements Listener {
 			}
 		}
 		Object econ = MoneyReward.economy();
-		if (!p.getInventory().containsAtLeast(new ItemStack(Material.LAPIS_LAZULI), next)
-				|| econ != null && !GearUpgrades.withdraw(econ, p, cost(en, next))) {
-			Chat.error(p, "You need " + next + " lapis lazuli" + (econ != null ? " and " + MoneyReward.format(econ, cost(en, next)) : "") + ".");
+		String missing = GearUpgrades.missing(p, Material.LAPIS_LAZULI, next, econ, cost(en, next));
+		if (missing != null) {
+			Chat.error(p, missing);
+			return;
+		}
+		if (econ != null && !GearUpgrades.withdraw(econ, p, cost(en, next))) {
+			Chat.error(p, "The payment didn't go through.");
 			return;
 		}
 		p.getInventory().removeItem(new ItemStack(Material.LAPIS_LAZULI, next));

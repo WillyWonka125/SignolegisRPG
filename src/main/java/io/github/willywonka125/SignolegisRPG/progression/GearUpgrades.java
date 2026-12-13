@@ -155,9 +155,13 @@ public class GearUpgrades implements Listener {
 					+ (reforge ? " Rerolls its bonus stats, with a " + Math.round(bumpChance(rarity) * 100) + "% chance of a better rarity." : ""));
 			return;
 		}
-		if (!player.getInventory().containsAtLeast(new ItemStack(mat), mats)
-				|| econ != null && !withdraw(econ, player, coins)) {
-			Chat.error(player, "You need " + price + ". " + what + " costs that.");
+		String missing = missing(player, mat, mats, econ, coins);
+		if (missing != null) {
+			Chat.error(player, missing);
+			return;
+		}
+		if (econ != null && !withdraw(econ, player, coins)) {
+			Chat.error(player, "The payment didn't go through.");
 			return;
 		}
 		Skills skills = si.getSkills();
@@ -187,6 +191,40 @@ public class GearUpgrades implements Listener {
 			return 0;
 		}
 		return si.getConfig().getDouble("gear_upgrades.reforge_bump_chance", 0.05) * Math.pow(0.5, Math.max(0, r.ordinal() - Rarity.EPIC.ordinal()));
+	}
+
+	/**
+	 * @return "You are missing 3 iron ingot and 12 ⛃" listing only what is short, or null if the player has it all.
+	 * econ may be null (no coin cost).
+	 */
+	public static String missing(Player player, Material mat, int mats, Object econ, double coins) {
+		List<String> parts = new java.util.ArrayList<>();
+		int have = 0;
+		for (ItemStack it : player.getInventory().getContents()) {
+			if (it != null && it.getType() == mat && !it.hasItemMeta()) {
+				have += it.getAmount();
+			}
+		}
+		if (have < mats) {
+			parts.add((mats - have) + " " + mat.name().toLowerCase(Locale.ROOT).replace('_', ' '));
+		}
+		if (econ != null) {
+			double short_ = coins - balance(econ, player);
+			if (short_ > 0.0001) {
+				parts.add(MoneyReward.format(econ, Math.ceil(short_)));
+			}
+		}
+		return parts.isEmpty() ? null : "You are missing " + String.join(" and ", parts) + ".";
+	}
+
+	/** @return The player's Vault balance (0 if it can't be read). */
+	public static double balance(Object econ, Player player) {
+		try {
+			Class<?> c = Class.forName("net.milkbowl.vault.economy.Economy");
+			return ((Number) c.getMethod("getBalance", org.bukkit.OfflinePlayer.class).invoke(econ, player)).doubleValue();
+		} catch (ReflectiveOperationException ex) {
+			return 0;
+		}
 	}
 
 	/** Takes coins through Vault if the player has them. */
