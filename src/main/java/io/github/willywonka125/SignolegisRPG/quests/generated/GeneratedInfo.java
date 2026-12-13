@@ -14,16 +14,18 @@ import org.bukkit.configuration.ConfigurationSection;
  * @param seed That world's seed then.
  * @param shared First to finish claims it.
  * @param target The target place's key (PlaceRef.key()), or null.
+ * @param actors NPCs made for this quest.
  */
 public record GeneratedInfo(String template, String giver, int giverNpc, long created, String world, String worldUid, long seed,
-		boolean shared, String target) {
+		boolean shared, String target, java.util.List<QuestActors.Actor> actors) {
 
 	static GeneratedInfo load(ConfigurationSection s) {
 		if (s == null || s.getString("template") == null || s.getString("world") == null) {
 			throw new IllegalArgumentException("missing or incomplete 'generated:' section");
 		}
 		return new GeneratedInfo(s.getString("template"), s.getString("giver", ""), s.getInt("giver_npc", -1), s.getLong("created"),
-				s.getString("world"), s.getString("world_uid", ""), s.getLong("seed"), s.getBoolean("shared", false), s.getString("target"));
+				s.getString("world"), s.getString("world_uid", ""), s.getLong("seed"), s.getBoolean("shared", false), s.getString("target"),
+				QuestActors.Actor.load(s.getConfigurationSection("actors")));
 	}
 
 	void write(ConfigurationSection s) {
@@ -36,5 +38,8 @@ public record GeneratedInfo(String template, String giver, int giverNpc, long cr
 		s.set("seed", seed);
 		s.set("shared", shared);
 		s.set("target", target);
+		for (int n = 0; n < actors.size(); n++) {
+			actors.get(n).write(s.createSection("actors." + n));
+		}
 	}
 }

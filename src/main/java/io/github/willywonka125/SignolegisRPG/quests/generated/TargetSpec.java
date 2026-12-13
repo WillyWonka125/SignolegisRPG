@@ -22,10 +22,11 @@ import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
  *   max_distance: 1200       # default 1000, at most 4000
  *   ruined: never            # never (default), only, or any
  *   skip_giver_place: true   # don't pick the place the giver stands in (default true)
+ *   name: camp               # optional short name: {camp.name} etc. work like {place.name}
  * </pre>
  */
 public record TargetSpec(PlaceKind kind, List<String> subtypes, int minTier, int maxTier, int minDistance, int maxDistance,
-		String ruined, boolean skipGiverPlace) {
+		String ruined, boolean skipGiverPlace, String name) {
 
 	static final int MAX_DISTANCE = 4000;
 
@@ -59,7 +60,7 @@ public record TargetSpec(PlaceKind kind, List<String> subtypes, int minTier, int
 			throw new IllegalArgumentException("ruined must be never, only or any");
 		}
 		return new TargetSpec(kind, List.copyOf(subtypes), s.getInt("min_tier", 0), s.getInt("max_tier", 0), minDistance, maxDistance,
-				ruined, s.getBoolean("skip_giver_place", true));
+				ruined, s.getBoolean("skip_giver_place", true), s.getString("name", "").toLowerCase(Locale.ROOT));
 	}
 
 	/** @return true if this place, this far from the giver, may be the target. */

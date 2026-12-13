@@ -25,9 +25,13 @@ import io.github.willywonka125.SignolegisRPG.integration.places.BuildingRef;
  *
  * @param id      the placeholder group (a-z)
  * @param kinds   building kinds, the preferred one first; "home" = any home with a feature
- * @param atGiver true = in the giver's town, false = in the target settlement
+ * @param in "giver" = the giver's town; "target", "target2", ... = that target settlement
  */
-record BuildingSpec(String id, List<String> kinds, boolean atGiver) {
+record BuildingSpec(String id, List<String> kinds, String in) {
+
+	boolean atGiver() {
+		return in.equals("giver");
+	}
 
 	/** Any home with something to recognise it by. */
 	static final String HOME = "home";
@@ -38,10 +42,10 @@ record BuildingSpec(String id, List<String> kinds, boolean atGiver) {
 			"guardhouse", "dock", "barn", "tower", "gatehouse", "plaza");
 
 	/** Placeholder groups that already mean something else. */
-	static final Set<String> RESERVED = Set.of("giver", "place", "reward", "zone", "boss", "relic");
+	static final Set<String> RESERVED = Set.of("giver", "place", "reward", "zone", "boss", "relic", "item", "items", "player");
 
-	/** @param hasTarget whether the template has a settlement target (the default place to look in) */
-	static BuildingSpec load(String id, ConfigurationSection s, boolean hasTarget) {
+	/** @param settlements which targets are settlements, e.g. ["target", "target3"] */
+	static BuildingSpec load(String id, ConfigurationSection s, List<String> settlements) {
 		if (!id.matches("[a-z]+") || RESERVED.contains(id)) {
 			throw new IllegalArgumentException("building names may only use a-z and can't be " + RESERVED + " ('" + id + "')");
 		}
@@ -57,14 +61,11 @@ record BuildingSpec(String id, List<String> kinds, boolean atGiver) {
 		if (kinds.isEmpty() || !KINDS.containsAll(kinds)) {
 			throw new IllegalArgumentException("building '" + id + "': kind must be one of " + KINDS);
 		}
-		String in = s.getString("in", hasTarget ? "target" : "giver").toLowerCase(Locale.ROOT);
-		if (!in.equals("target") && !in.equals("giver")) {
-			throw new IllegalArgumentException("building '" + id + "': in must be target or giver");
+		String in = s.getString("in", settlements.contains("target") ? "target" : "giver").toLowerCase(Locale.ROOT);
+		if (!in.equals("giver") && !settlements.contains(in)) {
+			throw new IllegalArgumentException("building '" + id + "': in must be giver, or a target that is a settlement ('" + in + "' isn't)");
 		}
-		if (in.equals("target") && !hasTarget) {
-			throw new IllegalArgumentException("building '" + id + "': in: target needs a template.target");
-		}
-		return new BuildingSpec(id, List.copyOf(kinds), in.equals("giver"));
+		return new BuildingSpec(id, List.copyOf(kinds), in);
 	}
 
 	/**
@@ -88,14 +89,14 @@ record BuildingSpec(String id, List<String> kinds, boolean atGiver) {
 
 	/**
 	 * Picks every spec's building, no building twice.
+	 * @param towns the buildings of each town, by "giver", "target", "target2", ...
 	 * @return By spec id, or empty if one of them isn't there.
 	 */
-	static Optional<Map<String, BuildingRef>> pickAll(List<BuildingSpec> specs, List<BuildingRef> target,
-			List<BuildingRef> giver, Random random) {
+	static Optional<Map<String, BuildingRef>> pickAll(List<BuildingSpec> specs, Map<String, List<BuildingRef>> towns, Random random) {
 		Map<String, BuildingRef> out = new LinkedHashMap<>();
 		Set<BuildingRef> taken = new java.util.HashSet<>();
 		for (BuildingSpec spec : specs) {
-			Optional<BuildingRef> b = spec.pick(spec.atGiver ? giver : target, taken, random);
+			Optional<BuildingRef> b = spec.pick(towns.getOrDefault(spec.in, List.of()), taken, random);
 			if (b.isEmpty()) {
 				return Optional.empty();
 			}

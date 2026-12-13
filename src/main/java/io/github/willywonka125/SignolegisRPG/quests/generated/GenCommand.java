@@ -157,6 +157,7 @@ public class GenCommand {
 				lore.add(ChatColor.GRAY + "Max completions: " + ChatColor.WHITE + t.maxCompletions());
 			}
 			lore.add(ChatColor.GRAY + "Target: " + ChatColor.WHITE + (t.target() == null ? "none" : t.target().describe()));
+			t.people().forEach(person -> lore.add(ChatColor.GRAY + "Person: " + ChatColor.WHITE + person.id() + " at " + person.at()));
 			t.moreTargets().forEach(next -> lore.add(ChatColor.GRAY + "Then: " + ChatColor.WHITE + next.describe()));
 			lore.add("");
 			lore.add(ChatColor.DARK_GRAY + "Click to generate one here");

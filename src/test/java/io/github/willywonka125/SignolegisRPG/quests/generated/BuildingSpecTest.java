@@ -24,7 +24,7 @@ class BuildingSpecTest {
 	private static final List<BuildingRef> TOWN = List.of(INN, RED, IVY, IVY2);
 
 	private static BuildingSpec spec(String id, String... kinds) {
-		return new BuildingSpec(id, List.of(kinds), false);
+		return new BuildingSpec(id, List.of(kinds), "target");
 	}
 
 	@Test
@@ -43,8 +43,8 @@ class BuildingSpecTest {
 	@Test
 	void noBuildingIsUsedTwice() {
 		List<BuildingSpec> two = List.of(spec("first", "inn"), spec("second", "inn"));
-		assertTrue(BuildingSpec.pickAll(two, TOWN, List.of(), new Random(1)).isEmpty());
-		Map<String, BuildingRef> picked = BuildingSpec.pickAll(List.of(spec("a", "home"), spec("b", "home")), TOWN, List.of(),
+		assertTrue(BuildingSpec.pickAll(two, Map.of("target", TOWN), new Random(1)).isEmpty());
+		Map<String, BuildingRef> picked = BuildingSpec.pickAll(List.of(spec("a", "home"), spec("b", "home")), Map.of("target", TOWN),
 				new Random(1)).orElseThrow();
 		assertEquals(RED, picked.get("a"));
 		assertTrue(picked.get("b").feature().startsWith("ivy"));
@@ -72,10 +72,10 @@ class BuildingSpecTest {
 	void templatesSayWhichTownToLookIn() throws Exception {
 		YamlConfiguration y = new YamlConfiguration();
 		y.loadFromString("here: { kind: inn }\nthere: { kind: [manor, inn], in: giver }\nbad: { kind: castel }\n");
-		assertTrue(BuildingSpec.load("here", y.getConfigurationSection("here"), false).atGiver());
-		assertTrue(!BuildingSpec.load("here", y.getConfigurationSection("here"), true).atGiver());
-		assertTrue(BuildingSpec.load("there", y.getConfigurationSection("there"), true).atGiver());
-		assertThrows(IllegalArgumentException.class, () -> BuildingSpec.load("bad", y.getConfigurationSection("bad"), true));
-		assertThrows(IllegalArgumentException.class, () -> BuildingSpec.load("place", y.getConfigurationSection("here"), true));
+		assertTrue(BuildingSpec.load("here", y.getConfigurationSection("here"), List.of()).atGiver());
+		assertTrue(!BuildingSpec.load("here", y.getConfigurationSection("here"), List.of("target")).atGiver());
+		assertTrue(BuildingSpec.load("there", y.getConfigurationSection("there"), List.of("target")).atGiver());
+		assertThrows(IllegalArgumentException.class, () -> BuildingSpec.load("bad", y.getConfigurationSection("bad"), List.of("target")));
+		assertThrows(IllegalArgumentException.class, () -> BuildingSpec.load("place", y.getConfigurationSection("here"), List.of("target")));
 	}
 }

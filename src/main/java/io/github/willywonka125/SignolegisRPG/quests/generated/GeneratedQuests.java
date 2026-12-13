@@ -353,8 +353,12 @@ public class GeneratedQuests implements Listener {
 		}
 		t.rewardAmounts().keySet().forEach(name -> values.put("reward." + name, 10));
 		values.put("zone.level", 1);
+		for (int n = 1; n <= targets.size(); n++) {
+			alias(values, QuestTemplate.placePrefix(n), targets.get(n - 1).name());
+		}
 		putNames(values);
 		t.buildings().forEach(b -> b.putExample(values, "world"));
+		t.people().forEach(person -> person.putExample(values));
 		@SuppressWarnings("unchecked")
 		Map<String, Object> body = (Map<String, Object>) Placeholders.apply(ItemPools.choose(t.body(), null, values), values);
 		List<String> problems = new ArrayList<>();
@@ -623,6 +627,14 @@ public class GeneratedQuests implements Listener {
 		return list.get(list.size() - 1);
 	}
 
+	/** Gives a target's placeholders its own name too: {camp.name} like {place2.name}. */
+	private static void alias(Map<String, Object> values, String prefix, String name) {
+		if (!name.isEmpty()) {
+			new ArrayList<>(values.keySet()).stream().filter(k -> k.startsWith(prefix + "."))
+					.forEach(k -> values.put(name + k.substring(prefix.length()), values.get(k)));
+		}
+	}
+
 	private void putNames(Map<String, Object> values) {
 		values.put("boss.name", NameGen.boss(random));
 		values.put("relic.name", NameGen.relic(random));
@@ -632,9 +644,9 @@ public class GeneratedQuests implements Listener {
 	 * Fills {place.boss_*} and {place.hide_*} if the template uses them: the boss dais / a hiding spot when the
 	 * place has one, else its middle on the surface (y "surface", worked out when the player gets there).
 	 */
-	private void putSpots(QuestTemplate t, Map<String, Object> values, String prefix, PlaceRef target) {
+	private void putSpots(QuestTemplate t, Map<String, Object> values, String prefix, String name, PlaceRef target) {
 		String text = String.valueOf(t.body());
-		if (text.contains(prefix + ".boss_")) {
+		if (text.contains(prefix + ".boss_") || !name.isEmpty() && text.contains(name + ".boss_")) {
 			List<AnchorRef> bosses = si.getPlaces().spotsOf(target, "BOSS_SPAWN");
 			if (!bosses.isEmpty()) {
 				AnchorRef a = bosses.get(0);
@@ -647,7 +659,7 @@ public class GeneratedQuests implements Listener {
 				values.put(prefix + ".boss_z", target.z());
 			}
 		}
-		if (text.contains(prefix + ".hide_")) {
+		if (text.contains(prefix + ".hide_") || !name.isEmpty() && text.contains(name + ".hide_")) {
 			List<AnchorRef> spots = si.getPlaces().spotsOf(target, "HIDING_SPOT");
 			if (!spots.isEmpty()) {
 				AnchorRef a = spots.get(random.nextInt(spots.size()));
@@ -737,13 +749,14 @@ public class GeneratedQuests implements Listener {
 			giverBuildings = giverPlaces.stream().filter(p -> p.kind() == PlaceKind.SETTLEMENT).findFirst()
 					.map(p -> places.buildingsOf(world, p.id())).orElse(List.of());
 			// Checked alone first, so the reason is right when the giver's town is what's missing.
-			if (BuildingSpec.pickAll(t.buildings().stream().filter(BuildingSpec::atGiver).toList(), List.of(), giverBuildings,
+			if (BuildingSpec.pickAll(t.buildings().stream().filter(BuildingSpec::atGiver).toList(), Map.of("giver", giverBuildings),
 					random).isEmpty()) {
 				problems.add("the giver's town hasn't the buildings it needs");
 				return null;
 			}
 		}
-		List<BuildingRef> targetBuildings = List.of();
+		Map<String, List<BuildingRef>> towns = new HashMap<>(); // each town's buildings, by giver/target/target2...
+		towns.put("giver", giverBuildings);
 		boolean wantsTargetBuildings = t.buildings().stream().anyMatch(b -> !b.atGiver());
 		Map<String, BuildingRef> picked = null;
 
@@ -771,13 +784,6 @@ public class GeneratedQuests implements Listener {
 			Collections.shuffle(candidates, random);
 			String missing = "no " + spec.describe() + " around " + gx + ", " + gz + " has the buildings it needs";
 			for (PlaceRef c : candidates) {
-				if (wantsTargetBuildings) {
-					targetBuildings = places.buildingsOf(world, c.id());
-					picked = BuildingSpec.pickAll(t.buildings(), targetBuildings, giverBuildings, random).orElse(null);
-					if (picked == null) {
-						continue;
-					}
-				}
 				List<PlaceRef> found = new ArrayList<>(List.of(c));
 				for (TargetSpec next : t.moreTargets()) {
 					PlaceRef from = found.get(found.size() - 1);
@@ -795,6 +801,19 @@ public class GeneratedQuests implements Listener {
 					found.add(around.get(random.nextInt(around.size())));
 				}
 				if (found.size() == t.moreTargets().size() + 1) {
+					if (wantsTargetBuildings) {
+						for (int n = 1; n <= found.size(); n++) {
+							String key = QuestTemplate.targetKey(n);
+							if (t.buildings().stream().anyMatch(b -> b.in().equals(key))) {
+								towns.put(key, places.buildingsOf(world, found.get(n - 1).id()));
+							}
+						}
+						picked = BuildingSpec.pickAll(t.buildings(), towns, random).orElse(null);
+						if (picked == null) {
+							missing = "no " + spec.describe() + " around " + gx + ", " + gz + " has the buildings it needs";
+							continue;
+						}
+					}
 					target = c;
 					chain = found;
 					break;
@@ -809,18 +828,20 @@ public class GeneratedQuests implements Listener {
 				PlaceRef p = chain.get(n - 1);
 				double leg = p.distance(fromX, fromZ);
 				distance += leg;
-				putPlace(values, QuestTemplate.placePrefix(n), p, leg, direction(p.x() - fromX, p.z() - fromZ));
-				putSpots(t, values, QuestTemplate.placePrefix(n), p);
+				String prefix = QuestTemplate.placePrefix(n), name = t.targets().get(n - 1).name();
+				putPlace(values, prefix, p, leg, direction(p.x() - fromX, p.z() - fromZ));
+				putSpots(t, values, prefix, name, p);
+				alias(values, prefix, name);
 				fromX = p.x();
 				fromZ = p.z();
 			}
 		}
 		if (!t.buildings().isEmpty()) {
 			if (picked == null) {
-				picked = BuildingSpec.pickAll(t.buildings(), List.of(), giverBuildings, random).orElseThrow();
+				picked = BuildingSpec.pickAll(t.buildings(), towns, random).orElseThrow();
 			}
 			for (BuildingSpec b : t.buildings()) {
-				b.put(values, picked.get(b.id()), b.atGiver() ? giverBuildings : targetBuildings, world.getName());
+				b.put(values, picked.get(b.id()), towns.get(b.in()), world.getName());
 			}
 		}
 		putNames(values);
@@ -834,6 +855,37 @@ public class GeneratedQuests implements Listener {
 				values.put("reward." + e.getKey(), scaler.amount(t, e.getKey(), e.getValue(), tier, distance));
 			}
 		}
+		List<QuestActors.Actor> actors = new ArrayList<>();
+		PlaceRef giverTown = giverPlaces.stream().filter(p -> p.kind() == PlaceKind.SETTLEMENT).findFirst().orElse(null);
+		for (PersonSpec person : t.people()) {
+			BuildingSpec building = t.buildings().stream().filter(b -> b.id().equals(person.at())).findFirst().orElse(null);
+			String where = building != null ? building.in() : person.at();
+			PlaceRef town = where.equals("giver") ? giverTown : chain.get(where.equals("target") ? 0 : where.charAt(where.length() - 1) - '1');
+			BuildingRef door = building != null ? picked.get(building.id()) : null;
+			int x = door != null ? door.x() : town != null ? town.x() : at.getBlockX();
+			int z = door != null ? door.z() : town != null ? town.z() : at.getBlockZ();
+			net.citizensnpcs.api.npc.NPC npc = null;
+			if (!person.source().equals(PersonSpec.SPAWN)) {
+				npc = QuestActors.existing(si, person, world, x, z, door != null ? 12 : town != null ? 400 : 100,
+						door == null && town != null ? town.key() : null, takenNpcs, random);
+			}
+			if (npc == null && !person.source().equals(PersonSpec.EXISTING)) {
+				npc = QuestActors.create(si, person, world, x, z);
+				if (npc != null) {
+					actors.add(new QuestActors.Actor(npc.getId(), x, z, town != null ? town.id() : 0, door != null));
+				}
+			}
+			if (npc == null) {
+				problems.add("no NPC for " + person.id() + (person.source().equals(PersonSpec.EXISTING) ? " (nobody fitting lives there)" : ""));
+				actors.forEach(QuestActors::destroy);
+				return null;
+			}
+			takenNpcs.add(npc.getId());
+			values.put(person.id() + ".npc", npc.getId());
+			values.put(person.id() + ".name", npc.getName());
+			values.put(person.id() + ".place", town != null ? town.name() : "these parts");
+		}
+
 		Map<String, Object> picks = ItemPools.choose(t.body(), random, values);
 		// Paid by item value: only known once the items are picked.
 		if (t.rewardAmounts().values().stream().anyMatch(RewardFormula::paysItemValue)) {
@@ -858,7 +910,7 @@ public class GeneratedQuests implements Listener {
 		}
 		String id = QuestRegister.GENERATED_PREFIX + t.id() + "_" + (++counter);
 		GeneratedInfo info = new GeneratedInfo(t.id(), giver.key(), giver.npcId(), System.currentTimeMillis(), world.getName(),
-				world.getUID().toString(), world.getSeed(), t.shared(), target != null ? target.key() : null);
+				world.getUID().toString(), world.getSeed(), t.shared(), target != null ? target.key() : null, actors);
 
 		YamlConfiguration out = new YamlConfiguration();
 		info.write(out.createSection("generated"));
@@ -870,16 +922,19 @@ public class GeneratedQuests implements Listener {
 		} catch (IOException ex) {
 			logger.log(Level.SEVERE, "Could not save generated quest " + id, ex);
 			problems.add("couldn't save the quest file (see the console)");
+			actors.forEach(QuestActors::destroy);
 			return null;
 		}
 		// Load it back from the file, exactly as it will load after a restart.
 		Quest quest = qr.addGenerated(id, YamlConfiguration.loadConfiguration(file));
 		if (quest == null) {
 			file.delete();
+			actors.forEach(QuestActors::destroy);
 			problems.add("the quest it made doesn't load (see the console)");
 			return null;
 		}
 		infos.put(id, info);
+		QuestActors.assign(actors, id);
 		if (target != null) {
 			usedTargets.add(target.key());
 		}
@@ -1116,6 +1171,32 @@ public class GeneratedQuests implements Listener {
 		}
 	}
 
+	// -- People -------------------------------------
+
+	private final Set<QuestActors.Actor> leaving = new HashSet<>();
+
+	/** Makes quest NPCs appear as players doing their quest come near; also removes left-over ones once. */
+	public void startActorTask() {
+		Bukkit.getScheduler().runTaskLater(si, () -> QuestActors.removeOrphans(infos.keySet()), 200L);
+		Bukkit.getScheduler().runTaskTimer(si, () -> infos.forEach((id, info) -> {
+			World world = info.actors().isEmpty() ? null : Bukkit.getWorld(info.world());
+			if (world != null) {
+				List<Player> doing = holders.getOrDefault(id, Set.of()).stream().map(Bukkit::getPlayer).filter(Objects::nonNull)
+						.map(Player.class::cast).toList();
+				if (!doing.isEmpty()) {
+					QuestActors.appear(si, world, info.actors(), doing);
+				}
+			}
+		}), 100L, 40L);
+	}
+
+	/** Server stopping: removes the NPCs still waiting to go, then writes the state. */
+	public void shutdown() {
+		leaving.forEach(QuestActors::destroy);
+		leaving.clear();
+		flush();
+	}
+
 	// -- Ending and cleanup ----------------------------
 
 	/** Ends generated quests whose world was reset (other UID or seed). Completions stay counted. */
@@ -1182,6 +1263,18 @@ public class GeneratedQuests implements Listener {
 	private void maybeDelete(String id) {
 		if (isOffered(id) || holders.containsKey(id)) {
 			return;
+		}
+		GeneratedInfo gone = infos.get(id);
+		if (gone != null && !gone.actors().isEmpty()) {
+			// A little later, so an NPC doesn't vanish while the player is still talking to it.
+			leaving.addAll(gone.actors());
+			if (si.isEnabled()) {
+				Bukkit.getScheduler().runTaskLater(si, () -> gone.actors().forEach(a -> {
+					if (leaving.remove(a)) {
+						QuestActors.destroy(a);
+					}
+				}), 600L);
+			}
 		}
 		file(id).delete();
 		qr.removeGenerated(id);

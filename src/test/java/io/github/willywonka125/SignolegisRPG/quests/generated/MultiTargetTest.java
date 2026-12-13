@@ -35,6 +35,18 @@ class MultiTargetTest {
 	}
 
 	@Test
+	void readsPeopleBuildingsAndTownNames() throws Exception {
+		QuestTemplate t = load("  target: { place: settlement, name: docks }\n  buildings: { tavern: { kind: inn } }\n"
+				+ "  people: { smuggler: { at: tavern }, captain: { at: target, source: existing } }\n");
+		assertEquals("docks", t.target().name());
+		assertEquals(2, t.people().size());
+		assertEquals(PersonSpec.EITHER, t.people().get(0).source());
+		assertThrows(IllegalArgumentException.class, () -> load("  people: { smuggler: { at: tavern } }\n"));
+		assertThrows(IllegalArgumentException.class,
+				() -> load("  target: { place: site, name: camp }\n  people: { camp: { at: target } }\n"));
+	}
+
+	@Test
 	void refusesAGap() {
 		assertThrows(IllegalArgumentException.class, () -> load("  target: { place: site }\n  target3: { place: dungeon }\n"));
 		assertThrows(IllegalArgumentException.class, () -> load("  target2: { place: dungeon }\n"));

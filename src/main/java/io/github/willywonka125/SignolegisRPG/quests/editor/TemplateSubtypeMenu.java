@@ -79,7 +79,7 @@ class TemplateSubtypeMenu extends EditorMenu {
 			return;
 		}
 		if (slot == BACK_SLOT) {
-			new QuestEditMenu(editor, player).show();
+			new TownMenu(editor, player).show();
 			return;
 		}
 		List<String> chosen = chosen(d);

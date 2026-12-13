@@ -25,19 +25,19 @@ class TemplatePage {
 	private static final List<String> RUINED = List.of("never", "only", "any");
 
 	/** Row labels down the left side. */
-	private static final int QUEST_LABEL = 9, OFFER_LABEL = 18, TARGET_LABEL = 27, OTHER_LABEL = 36;
+	private static final int QUEST_LABEL = 9, OFFER_LABEL = 18, PLACES_LABEL = 27, OTHER_LABEL = 36;
 	private static final int POOLS = 19, WEIGHT = 20, SHARED = 21, COOLDOWN = 22, MAX_COMPLETIONS = 23, CREATOR = 24;
 	private static final int PLACE = 28, SUBTYPE = 29, MIN_DIST = 30, MAX_DIST = 31, MIN_TIER = 32, MAX_TIER = 33, RUINED_SLOT = 34, SKIP_GIVER = 35;
-	private static final int BUILDINGS = 40;
-	private static final int WHICH_TARGET = 42, ADD_TARGET = 43, REMOVE_TARGET = 44;
+	private static final int PLACES_PEOPLE = 28;
+	private static final int TOWN_NAME = 37, REMOVE_TARGET = 40;
 	/** Only dungeons and volcanoes have tiers; only settlements can be ruined. */
 	private static final List<String> TIERED = List.of("dungeon", "volcano");
 
-	private final QuestEditMenu menu;
+	private final EditorMenu menu;
 	private final QuestEditor editor;
 	private final Player player;
 
-	TemplatePage(QuestEditMenu menu) {
+	TemplatePage(EditorMenu menu) {
 		this.menu = menu;
 		this.editor = menu.editor;
 		this.player = menu.player;
@@ -51,8 +51,8 @@ class TemplatePage {
 	void draw(QuestDraft d) {
 		menu.button(QUEST_LABEL, Material.OAK_SIGN, ChatColor.GOLD + "The quest", ChatColor.GRAY + "What the player does and gets.");
 		menu.button(OFFER_LABEL, Material.OAK_SIGN, ChatColor.GOLD + "Offering it", ChatColor.GRAY + "Who offers it, and how often.");
-		menu.button(TARGET_LABEL, Material.OAK_SIGN, ChatColor.GOLD + "Target place", ChatColor.GRAY + "Where the quest sends players.");
-		menu.button(OTHER_LABEL, Material.OAK_SIGN, ChatColor.GOLD + "Level and buildings");
+		menu.button(PLACES_LABEL, Material.OAK_SIGN, ChatColor.GOLD + "Places & people", ChatColor.GRAY + "Where the quest goes and who's in it.");
+		menu.button(OTHER_LABEL, Material.OAK_SIGN, ChatColor.GOLD + "Level");
 		ConfigurationSection t = t(d);
 		menu.button(CREATOR, Material.PLAYER_HEAD, ChatColor.YELLOW + "Creator", ChatColor.WHITE + t.getString("creator", "human"),
 				ChatColor.GRAY + "Who wrote it. config.yml can turn", ChatColor.GRAY + "a creator's templates off.",
@@ -72,29 +72,24 @@ class TemplatePage {
 				ChatColor.GRAY + "How many of this template's quests", ChatColor.GRAY + "one player can ever finish.",
 				ChatColor.DARK_GRAY + "Left +1, right -1, shift = 5; 0 = unlimited");
 
+		int towns = t.isConfigurationSection("target") ? targetCount(t) : 0;
+		menu.button(PLACES_PEOPLE, Material.FILLED_MAP, ChatColor.YELLOW + "Places & People",
+				ChatColor.WHITE + String.valueOf(towns) + " target place" + (towns == 1 ? "" : "s") + ", "
+						+ PlacesMenu.names(d, "buildings").size() + " building(s), "
+						+ (PlacesMenu.names(d, "people").size() + PlacesMenu.otherNpcs(d).size()) + " person(s)",
+				ChatColor.GRAY + "Target places, named buildings", ChatColor.GRAY + "and people.", ChatColor.DARK_GRAY + "Click to edit");
+	}
+
+	/** The settings of the target the draft is showing (see {@link TownMenu}). */
+	void drawTarget(QuestDraft d) {
+		ConfigurationSection t = t(d);
 		int count = targetCount(t);
 		d.shownTarget = Math.max(1, Math.min(d.shownTarget, count));
 		int n = d.shownTarget;
 		ConfigurationSection tg = t.getConfigurationSection(QuestTemplate.targetKey(n));
-		menu.button(PLACE, Material.COMPASS, ChatColor.YELLOW + (count > 1 ? "Target " + n : "Target place"),
+		menu.button(PLACE, Material.COMPASS, ChatColor.YELLOW + "Target " + n,
 				ChatColor.WHITE + (tg == null ? "None" : Text.pretty(tg.getString("place", "?"))),
 				ChatColor.GRAY + "What {" + QuestTemplate.placePrefix(n) + ".*} placeholders point at.", ChatColor.DARK_GRAY + "Click to pick");
-		if (count > 1) {
-			menu.button(WHICH_TARGET, Material.MAP, ChatColor.GOLD + "Showing target " + n + " of " + count,
-					ChatColor.GRAY + "The settings above are for this one.",
-					ChatColor.GRAY + (n == 1 ? "Distances are from the giver." : "Distances are from target " + (n - 1) + "."),
-					ChatColor.DARK_GRAY + "Click for the next one");
-		}
-		if (tg != null && count < QuestTemplate.MAX_TARGETS) {
-			menu.button(ADD_TARGET, Material.LIME_DYE, ChatColor.GREEN + "Add target " + (count + 1),
-					ChatColor.GRAY + "A further place, looked for around", ChatColor.GRAY + "the one before it. Use {"
-							+ QuestTemplate.placePrefix(count + 1) + ".name} etc.");
-		}
-		if (count > 1) {
-			menu.button(REMOVE_TARGET, Material.RED_DYE, ChatColor.RED + "Remove target " + count,
-					ChatColor.GRAY + "The last one. Stages still using it", ChatColor.GRAY + "stop the template loading.",
-					ChatColor.DARK_GRAY + "Shift-right-click");
-		}
 		if (tg != null) {
 			String kind = tg.getString("place", "").toLowerCase(Locale.ROOT);
 			List<String> subs = tg.isList("subtype") ? tg.getStringList("subtype") : tg.isString("subtype") ? List.of(tg.getString("subtype")) : List.of();
@@ -132,12 +127,16 @@ class TemplatePage {
 					ChatColor.DARK_GRAY + "Click to switch");
 		}
 
-		ConfigurationSection buildings = t.getConfigurationSection("buildings");
-		menu.button(BUILDINGS, Material.BRICKS, ChatColor.YELLOW + "Named buildings",
-				ChatColor.WHITE + (buildings == null || buildings.getKeys(false).isEmpty() ? "None" : String.join(", ", buildings.getKeys(false))),
-				ChatColor.GRAY + "Buildings the quest talks about,", ChatColor.GRAY + "like the inn or a house.",
-				ChatColor.DARK_GRAY + "Click to edit");
-
+		menu.button(TOWN_NAME, Material.OAK_SIGN, ChatColor.YELLOW + "Name",
+				ChatColor.WHITE + (tg == null || tg.getString("name", "").isEmpty() ? "None" : tg.getString("name")),
+				ChatColor.GRAY + "Optional: then {name.*} works like", ChatColor.GRAY + "{" + QuestTemplate.placePrefix(n) + ".*} in text.",
+				ChatColor.DARK_GRAY + "Click to type one; type - for none");
+		menu.button(TOWN_NAME - 1, Material.PAPER, ChatColor.GRAY + (n == 1 ? "Distances are from the giver." : "Distances are from target " + (n - 1) + "."));
+		if (n == count) {
+			menu.button(REMOVE_TARGET, Material.RED_DYE, ChatColor.RED + "Remove this target",
+					ChatColor.GRAY + "Buildings, people and stages still", ChatColor.GRAY + "using it stop the template loading.",
+					ChatColor.DARK_GRAY + "Shift-right-click");
+		}
 	}
 
 	private static List<String> pools(ConfigurationSection t) {
@@ -188,6 +187,7 @@ class TemplatePage {
 		return values.get((i + 1) % values.size());
 	}
 
+	/** A click on the main page. */
 	void click(QuestDraft d, int slot, ClickType click) {
 		ConfigurationSection t = t(d);
 		int step = click.isRightClick() ? -1 : 1;
@@ -211,36 +211,51 @@ class TemplatePage {
 			return;
 		}
 		case MAX_COMPLETIONS -> t.set("max_completions", Math.max(0, t.getInt("max_completions", 0) + step * (click.isShiftClick() ? 5 : 1)));
+		case PLACES_PEOPLE -> {
+			new PlacesMenu(editor, player).show();
+			return;
+		}
+		default -> {
+			return;
+		}
+		}
+		menu.draw();
+	}
+
+	/** A click on a target's page. */
+	void clickTarget(QuestDraft d, int slot, ClickType click) {
+		ConfigurationSection t = t(d);
+		int step = click.isRightClick() ? -1 : 1;
+		switch (slot) {
 		case PLACE -> {
-			List<String> options = new ArrayList<>(PLACES);
 			String key = QuestTemplate.targetKey(d.shownTarget);
-			if (targetCount(t) == 1) {
-				options.add(0, "none"); // with further targets, the first can't go
-			}
-			new OptionPickerMenu(editor, player, "Pick the target place", options, o -> null, false,
+			new OptionPickerMenu(editor, player, "Pick the target place", new ArrayList<>(PLACES), o -> null, false,
 					() -> List.of(t.getString(key + ".place", "none").toLowerCase(Locale.ROOT)),
 					picked -> setPlace(t, key, picked.get(0)), menu::show, 0).show();
 			return;
 		}
-		case BUILDINGS -> {
-			new BuildingsMenu(editor, player).show();
+		case TOWN_NAME -> {
+			String key = QuestTemplate.targetKey(d.shownTarget);
+			editor.prompt(player, "Type a short name for this place, letters a-z only (e.g. camp), or - for none.", text -> {
+				String name = text.equals("-") ? "" : text.toLowerCase(Locale.ROOT);
+				if (!name.isEmpty() && !QuestTemplate.isBuildingName(name)) {
+					return "Use letters a-z only, and not a word like giver, place or reward.";
+				}
+				if (!name.isEmpty() && !name.equals(t.getString(key + ".name")) && PlacesMenu.taken(d, name)) {
+					return "Something is already called that.";
+				}
+				t.set(key + ".name", name.isEmpty() ? null : name);
+				return null;
+			}, menu::show);
 			return;
 		}
-		case WHICH_TARGET -> d.shownTarget = d.shownTarget % targetCount(t) + 1;
-		case ADD_TARGET -> {
-			int count = targetCount(t);
-			if (count >= QuestTemplate.MAX_TARGETS || !t.isConfigurationSection("target")) {
-				return;
-			}
-			t.set(QuestTemplate.targetKey(count + 1) + ".place", "dungeon");
-			d.shownTarget = count + 1;
-		}
 		case REMOVE_TARGET -> {
-			int count = targetCount(t);
-			if (count < 2 || click != ClickType.SHIFT_RIGHT) {
+			if (d.shownTarget != targetCount(t) || click != ClickType.SHIFT_RIGHT) {
 				return;
 			}
-			t.set(QuestTemplate.targetKey(count), null);
+			t.set(QuestTemplate.targetKey(d.shownTarget), null);
+			new PlacesMenu(editor, player).show();
+			return;
 		}
 		case SUBTYPE -> {
 			if (t.isConfigurationSection(QuestTemplate.targetKey(d.shownTarget))) {

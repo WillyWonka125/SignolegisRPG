@@ -191,6 +191,7 @@ public void onEnable() {
 		questAdmin = new QuestAdminCommand(this);
 		genCommand = new GenCommand(this);
 		anchorGivers = new AnchorGivers(this);
+		generatedQuests.startActorTask();
 		giversCommand = new GiversCommand(this);
 		questListener = new QuestListener(this);
 		questNPCListener = new QuestNPCListener(this);
@@ -347,7 +348,7 @@ public void onEnable() {
 	   if (mobEffects != null) mobEffects.stop();
 	   if (mobLevels != null) mobLevels.stop();
 	   if (skills != null) skills.stop();
-	   if (generatedQuests != null) generatedQuests.flush();
+	   if (generatedQuests != null) generatedQuests.shutdown();
 	   if (anchorGivers != null) anchorGivers.flush();
 	   if (qm != null) qm.shutdown();
 	   if (questMarkers != null) questMarkers.removeAll();

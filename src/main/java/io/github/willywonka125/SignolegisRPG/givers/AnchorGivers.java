@@ -43,6 +43,7 @@ import io.github.willywonka125.SignolegisRPG.util.QuestNPC;
 import net.citizensnpcs.api.CitizensAPI;
 import net.citizensnpcs.api.event.CitizensEnableEvent;
 import net.citizensnpcs.api.npc.NPC;
+import net.citizensnpcs.trait.CurrentLocation;
 import net.citizensnpcs.trait.LookClose;
 import net.citizensnpcs.trait.VillagerProfession;
 
@@ -386,6 +387,21 @@ public class AnchorGivers implements Listener {
 		return a.x() + "," + a.y() + "," + a.z();
 	}
 
+	/** @return A villager NPC with this job that isn't in the world yet, for a quest; null if Citizens refused. */
+	public NPC createActor(String job, Location at) {
+		try {
+			NPC npc = CitizensAPI.getNPCRegistry().createNPC(EntityType.VILLAGER, randomName() + " the " + title(job));
+			npc.getOrAddTrait(VillagerProfession.class).setProfession(profession(job));
+			npc.getOrAddTrait(LookClose.class).lookClose(true);
+			npc.getOrAddTrait(CurrentLocation.class).setLocation(at); // so waypoints can lead there before it appears
+			npcCache = null;
+			return npc;
+		} catch (RuntimeException ex) {
+			logger.log(Level.WARNING, "Could not create a quest NPC (" + job + ")", ex);
+			return null;
+		}
+	}
+
 	/** Creates and spawns one giver. @return The NPC, or null if Citizens refused. */
 	private NPC spawn(World w, PlaceRef p, String key, String job, Location at, String spot) {
 		String name = randomName() + " the " + title(job);
@@ -431,7 +447,7 @@ public class AnchorGivers implements Listener {
 	}
 
 	/** @return The spot itself, or the first free one up to 2 blocks above it (feet and head free, floor below); null if none. */
-	private static Location safeSpot(Location at) {
+	public static Location safeSpot(Location at) {
 		Block b = at.getBlock();
 		for (int dy = 0; dy <= 2; dy++) {
 			Block feet = b.getRelative(0, dy, 0);

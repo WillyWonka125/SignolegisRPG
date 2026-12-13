@@ -1,6 +1,8 @@
 package io.github.willywonka125.SignolegisRPG.quests.generated;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -35,7 +37,7 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  */
 public record QuestTemplate(String id, int weight, List<String> pools, boolean shared, long cooldown, int maxCompletions,
 		TargetSpec target, Map<String, RewardFormula> rewardAmounts, Map<String, Object> body, String creator,
-		List<BuildingSpec> buildings, Map<Integer, OtherNpcSpec> otherNpcs, List<TargetSpec> moreTargets) {
+		List<BuildingSpec> buildings, Map<Integer, OtherNpcSpec> otherNpcs, List<TargetSpec> moreTargets, List<PersonSpec> people) {
 
 	public static final String DEFAULT_POOL = "default";
 
@@ -141,10 +143,39 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 
 		List<BuildingSpec> buildings = new ArrayList<>();
 		ConfigurationSection buildingSection = t.getConfigurationSection("buildings");
+		List<TargetSpec> targets = new ArrayList<>();
+		if (target != null) {
+			targets.add(target);
+			targets.addAll(more);
+		}
+		Set<String> names = new HashSet<>(); // every entry's name, each may be used once
+		List<String> settlements = new ArrayList<>();
+		for (int n = 1; n <= targets.size(); n++) {
+			TargetSpec spec = targets.get(n - 1);
+			if (spec.kind() == PlaceKind.SETTLEMENT) {
+				settlements.add(targetKey(n));
+			}
+			if (!spec.name().isEmpty() && (!isBuildingName(spec.name()) || !names.add(spec.name()))) {
+				throw new IllegalArgumentException(targetKey(n) + ": name '" + spec.name() + "' is taken or not allowed");
+			}
+		}
 		if (buildingSection != null) {
-			boolean settlement = target != null && target.kind() == PlaceKind.SETTLEMENT;
 			for (String name : buildingSection.getKeys(false)) {
-				buildings.add(BuildingSpec.load(name, buildingSection.getConfigurationSection(name), settlement));
+				buildings.add(BuildingSpec.load(name, buildingSection.getConfigurationSection(name), settlements));
+				if (!names.add(name)) {
+					throw new IllegalArgumentException("two entries are called '" + name + "'");
+				}
+			}
+		}
+		List<PersonSpec> people = new ArrayList<>();
+		ConfigurationSection peopleSection = t.getConfigurationSection("people");
+		if (peopleSection != null) {
+			List<String> buildingNames = buildings.stream().map(BuildingSpec::id).toList();
+			for (String name : peopleSection.getKeys(false)) {
+				people.add(PersonSpec.load(name, peopleSection.getConfigurationSection(name), targets.size(), buildingNames));
+				if (!names.add(name)) {
+					throw new IllegalArgumentException("two entries are called '" + name + "'");
+				}
 			}
 		}
 
@@ -174,7 +205,7 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 			}
 		}
 		return new QuestTemplate(id, weight, List.copyOf(pools), t.getBoolean("shared", false), cooldown, maxCompletions, target,
-				Map.copyOf(amounts), body, creator, List.copyOf(buildings), others, List.copyOf(more));
+				Map.copyOf(amounts), body, creator, List.copyOf(buildings), others, List.copyOf(more), List.copyOf(people));
 	}
 
 	/** @return true if givers with this pool offer it. */

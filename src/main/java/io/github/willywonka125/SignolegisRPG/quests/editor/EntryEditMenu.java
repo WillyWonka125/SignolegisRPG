@@ -189,22 +189,37 @@ class EntryEditMenu extends EditorMenu {
 			QuestDraft d = draft();
 			if (d != null && d.isTemplate()) {
 				// Templates have no fixed NPCs: the quest giver, or another NPC, is filled in when the quest is made.
-				int current = otherNumber(entry.values.get(key));
-				if (current > 0 && click.isRightClick()) {
+				String value = String.valueOf(entry.values.get(key));
+				int current = otherNumber(value);
+				String person = personName(value);
+				if (click.isRightClick() && current > 0) {
 					new OtherNpcMenu(editor, player, current, this::show).show();
 					return;
 				}
+				if (click.isRightClick() && person != null) {
+					new PersonMenu(editor, player, person).show();
+					return;
+				}
 				List<String> options = new ArrayList<>(List.of("The quest giver"));
-				for (int n = 1; n <= OtherNpcSpec.MAX; n++) {
+				List<String> values = new ArrayList<>(List.of("{giver.npc}"));
+				for (String name : PlacesMenu.names(d, "people")) {
+					options.add(name);
+					values.add("{" + name + ".npc}");
+				}
+				List<Integer> others = new ArrayList<>(PlacesMenu.otherNpcs(d));
+				if (others.isEmpty()) {
+					others.add(1);
+				}
+				if (current > 0 && !others.contains(current)) {
+					others.add(current);
+				}
+				for (int n : others) {
 					options.add(otherName(n));
+					values.add("{" + OtherNpcSpec.prefix(n) + ".npc}");
 				}
 				new OptionPickerMenu(editor, player, "Which NPC?", options, o -> null, false,
-						() -> current > 0 ? List.of(otherName(current))
-								: "{giver.npc}".equals(entry.values.get(key)) ? List.of(options.get(0)) : List.of(),
-						picked -> {
-							int n = options.indexOf(picked.get(0));
-							entry.values.put(key, n == 0 ? "{giver.npc}" : "{" + OtherNpcSpec.prefix(n) + ".npc}");
-						}, this::show, 0).show();
+						() -> values.contains(value) ? List.of(options.get(values.indexOf(value))) : List.of(),
+						picked -> entry.values.put(key, values.get(options.indexOf(picked.get(0)))), this::show, 0).show();
 			} else {
 				editor.pickNpc(player, "Which NPC?", npc -> entry.values.put(key, npc.getId()), reopen());
 			}
@@ -256,9 +271,13 @@ class EntryEditMenu extends EditorMenu {
 					options.add(targetName(n) + ": hiding spot");
 					options.add(targetName(n) + ": boss spot");
 				}
+				int targetOptions = options.size();
+				List<String> buildings = PlacesMenu.names(editor.getDraft(player), "buildings");
+				buildings.forEach(b -> options.add("Building: " + b));
 				options.add("Where I'm standing now");
 				new OptionPickerMenu(editor, player, "Pick the spot", options, o -> null, false, () -> {
-					String spot = spotName(String.valueOf(entry.values.get("x")));
+					String x = String.valueOf(entry.values.get("x"));
+					String spot = buildingSpot(x) != null ? "Building: " + buildingSpot(x) : spotName(x);
 					return spot == null ? List.of() : List.of(spot);
 				}, picked -> {
 					String choice = picked.get(0);
@@ -269,6 +288,12 @@ class EntryEditMenu extends EditorMenu {
 						entry.values.put("x", here.getBlockX());
 						entry.values.put("y", here.getBlockY());
 						entry.values.put("z", here.getBlockZ());
+					} else if (at >= targetOptions) {
+						String name = buildings.get(at - targetOptions);
+						entry.values.put("world", "{" + name + ".world}");
+						entry.values.put("x", "{" + name + ".x}");
+						entry.values.put("y", "surface");
+						entry.values.put("z", "{" + name + ".z}");
 					} else {
 						String prefix = QuestTemplate.placePrefix(at / 2 + 1);
 						String spot = at % 2 == 0 ? "hide" : "boss";
@@ -437,8 +462,24 @@ class EntryEditMenu extends EditorMenu {
 		entry.values.put("id", "{" + QuestTemplate.placePrefix(n) + ".id}");
 	}
 
+	/** @return "smuggler" for "{smuggler.npc}" (a person), or null. */
+	private static String personName(String value) {
+		if (!value.matches("\\{[a-z]+\\.npc}") || value.equals("{giver.npc}") || value.equals("{other.npc}")) {
+			return null;
+		}
+		return value.substring(1, value.indexOf('.'));
+	}
+
+	/** @return The building an x of "{tavern.x}" points at, or null. */
+	private static String buildingSpot(String x) {
+		if (!x.matches("\\{[a-z]+\\.x}") || x.equals("{place.x}")) {
+			return null;
+		}
+		return x.substring(1, x.indexOf('.'));
+	}
+
 	private static String otherName(int n) {
-		return n == 1 ? "Another NPC" : "Another NPC " + n;
+		return n == 1 ? "Another NPC (anywhere near the giver)" : "Another NPC " + n;
 	}
 
 	/** @return 1 for "{other.npc}", 2 for "{other2.npc}", ...; 0 if it isn't one of those. */
@@ -492,7 +533,7 @@ class EntryEditMenu extends EditorMenu {
 	private String clickHint(Field field) {
 		return switch (field.kind()) {
 			case BOOL -> "Click to switch";
-			case NPC -> draft() != null && draft().isTemplate() ? "Click to pick: quest giver or another NPC. Right-click: that NPC's settings" : "Click, then right-click the NPC";
+			case NPC -> draft() != null && draft().isTemplate() ? "Click to pick: the quest giver or a person. Right-click: their settings" : "Click, then right-click the NPC";
 			case ITEMS -> "Click to edit the items";
 			case QUEST -> "Click to pick the quest";
 			case LOCATION -> isTemplate() ? "Click to choose the spot" : "Click to use where you stand";
@@ -547,7 +588,9 @@ class EntryEditMenu extends EditorMenu {
 			return "The " + targetName(targetOf(String.valueOf(value))).toLowerCase() + "'s kind";
 		}
 		return switch (field.kind()) {
-			case LOCATION -> spotName(String.valueOf(entry.values.get("x"))) != null ? spotName(String.valueOf(entry.values.get("x")))
+			case LOCATION -> buildingSpot(String.valueOf(entry.values.get("x"))) != null
+					? "Building: " + buildingSpot(String.valueOf(entry.values.get("x")))
+					: spotName(String.valueOf(entry.values.get("x"))) != null ? spotName(String.valueOf(entry.values.get("x")))
 					: entry.values.get("world") + " (" + entry.values.get("x") + ", "
 					+ (entry.values.containsKey("y") ? entry.values.get("y") + ", " : "") + entry.values.get("z") + ")";
 			case PLACE -> (entry.values.get("name") != null ? Text.color(String.valueOf(entry.values.get("name"))) : "#" + value)
@@ -555,7 +598,7 @@ class EntryEditMenu extends EditorMenu {
 			case CHOICE -> Text.pretty(String.valueOf(value));
 			case ITEMS -> (entry.values.get("pick") instanceof Number p ? p + " at random of: " : "") + (Boolean.TRUE.equals(entry.values.get("random_amount")) ? "up to " : "")
 					+ itemsText((List<?>) value);
-			case NPC -> "{giver.npc}".equals(value) ? "The quest giver" : otherNumber(value) > 0 ? otherName(otherNumber(value)) + " (random)" : value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
+			case NPC -> "{giver.npc}".equals(value) ? "The quest giver" : otherNumber(value) > 0 ? otherName(otherNumber(value)) + " (random)" : personName(String.valueOf(value)) != null ? personName(String.valueOf(value)) : value instanceof Number n ? Npcs.name(n.intValue()) + " (#" + n + ")" : String.valueOf(value);
 			case DURATION -> value instanceof Number n ? Text.formatDuration(n.longValue()) : String.valueOf(value);
 			case BOOL -> Boolean.TRUE.equals(value) ? "Yes" : "No";
 			case ENTITY -> Text.pretty(String.valueOf(value));

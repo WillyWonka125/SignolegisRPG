@@ -20,24 +20,29 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  */
 class BuildingsMenu extends EditorMenu {
 
-	private static final int PER_PAGE = 45;
 	private static final int KINDS = 20, WHERE = 24, HOW = 40;
 	private static final String PATH = "template.buildings";
 
 	private final String editing;
-	private final List<String> names = new ArrayList<>();
 
-	BuildingsMenu(QuestEditor editor, Player player) {
-		this(editor, player, null);
-	}
-
-	private BuildingsMenu(QuestEditor editor, Player player, String editing) {
-		super(editor, player, 54, editing == null ? "Named buildings" : "Building: " + editing);
+	BuildingsMenu(QuestEditor editor, Player player, String editing) {
+		super(editor, player, 54, "Building: " + editing);
 		this.editing = editing;
 	}
 
 	private static boolean settlementTarget(QuestDraft d) {
 		return "settlement".equalsIgnoreCase(d.raw().getString("template.target.place", ""));
+	}
+
+	/** @return The towns it can be in: the giver's, and every target that is a settlement. */
+	private static List<String> towns(QuestDraft d) {
+		List<String> out = new ArrayList<>(List.of("giver"));
+		for (int n = 1; n <= QuestTemplate.MAX_TARGETS; n++) {
+			if ("settlement".equalsIgnoreCase(d.raw().getString("template." + QuestTemplate.targetKey(n) + ".place", ""))) {
+				out.add(QuestTemplate.targetKey(n));
+			}
+		}
+		return out;
 	}
 
 	private static List<String> kinds(QuestDraft d, String name) {
@@ -48,22 +53,9 @@ class BuildingsMenu extends EditorMenu {
 		return kinds;
 	}
 
-	/** @return "target" or "giver", with the same default as loading the file. */
+	/** @return "giver", "target", "target2", ..., with the same default as loading the file. */
 	private static String where(QuestDraft d, String name) {
 		return d.raw().getString(PATH + "." + name + ".in", settlementTarget(d) ? "target" : "giver").toLowerCase(Locale.ROOT);
-	}
-
-	private static List<String> about(QuestDraft d, String name) {
-		List<String> lore = new ArrayList<>();
-		List<String> kinds = kinds(d, name);
-		lore.add(kinds.isEmpty() ? ChatColor.RED + "No type picked yet"
-				: ChatColor.WHITE + String.join(", then ", kinds.stream().map(Text::pretty).toList()));
-		boolean target = where(d, name).equals("target");
-		lore.add(ChatColor.GRAY + "In " + (target ? "the target settlement" : "the quest giver's town"));
-		if (target && !settlementTarget(d)) {
-			lore.add(ChatColor.RED + "The target place isn't a settlement.");
-		}
-		return lore;
 	}
 
 	@Override
@@ -73,34 +65,17 @@ class BuildingsMenu extends EditorMenu {
 			return;
 		}
 		inv.clear();
-		if (editing == null) {
-			names.clear();
-			ConfigurationSection all = d.raw().getConfigurationSection(PATH);
-			if (all != null) {
-				names.addAll(all.getKeys(false));
-			}
-			for (int i = 0; i < PER_PAGE && i < names.size(); i++) {
-				List<String> lore = about(d, names.get(i));
-				lore.add("");
-				lore.add(ChatColor.DARK_GRAY + "Left-click to edit");
-				lore.add(deleteHint(i));
-				button(i, Material.BRICKS, ChatColor.YELLOW + names.get(i), lore);
-			}
-			button(ADD_SLOT, Material.LIME_DYE, ChatColor.GREEN + "Add building", ChatColor.GRAY + "You'll be asked to name it.");
-			backButton();
-			return;
-		}
-		List<String> kindLore = new ArrayList<>(about(d, editing));
-		kindLore.add("");
-		kindLore.add(ChatColor.GRAY + "The first one you pick is preferred;");
-		kindLore.add(ChatColor.GRAY + "the others are fallbacks.");
-		kindLore.add(ChatColor.DARK_GRAY + "Click to pick");
-		button(KINDS, Material.CRAFTING_TABLE, ChatColor.YELLOW + "Building types", kindLore);
-		boolean target = where(d, editing).equals("target");
-		button(WHERE, Material.COMPASS, ChatColor.YELLOW + "Which town",
-				ChatColor.WHITE + (target ? "The target settlement" : "The quest giver's town"),
-				settlementTarget(d) ? ChatColor.DARK_GRAY + "Click to switch"
-						: ChatColor.GRAY + "Pick a settlement target to use it here.");
+		List<String> kinds = kinds(d, editing);
+		String where = where(d, editing);
+		button(KINDS, Material.CRAFTING_TABLE, ChatColor.YELLOW + "Building types",
+				kinds.isEmpty() ? ChatColor.RED + "No type picked yet"
+						: ChatColor.WHITE + String.join(", then ", kinds.stream().map(Text::pretty).toList()),
+				"", ChatColor.GRAY + "The first one you pick is preferred;", ChatColor.GRAY + "the others are fallbacks.",
+				ChatColor.DARK_GRAY + "Click to pick");
+		button(WHERE, Material.COMPASS, ChatColor.YELLOW + "Which town", ChatColor.WHITE + PlacesMenu.label(d, where),
+				towns(d).contains(where) ? ChatColor.GRAY + "The giver's, or a target settlement."
+						: ChatColor.RED + "That isn't a settlement: click to change.",
+				ChatColor.DARK_GRAY + "Click for the next one");
 		button(HOW, Material.OAK_SIGN, ChatColor.AQUA + "Using it in text",
 				ChatColor.WHITE + "{" + editing + ".desc}" + ChatColor.GRAY + " e.g. \"the house with the red door\"",
 				ChatColor.WHITE + "{" + editing + ".name}" + ChatColor.GRAY + " the building's name",
@@ -114,53 +89,16 @@ class BuildingsMenu extends EditorMenu {
 		if (d == null) {
 			return;
 		}
-		if (editing == null) {
-			if (slot == BACK_SLOT) {
-				new QuestEditMenu(editor, player).show();
-			} else if (slot == ADD_SLOT) {
-				add(d);
-			} else if (slot < names.size() && slot < PER_PAGE) {
-				if (click == ClickType.SHIFT_RIGHT) {
-					if (confirmClick(slot)) {
-						d.raw().set(PATH + "." + names.get(slot), null);
-					}
-					draw();
-				} else {
-					new BuildingsMenu(editor, player, names.get(slot)).show();
-				}
-			}
-			return;
-		}
 		if (slot == BACK_SLOT) {
-			new BuildingsMenu(editor, player).show();
+			new PlacesMenu(editor, player).show();
 		} else if (slot == KINDS) {
 			new OptionPickerMenu(editor, player, "Pick building types", QuestTemplate.buildingKinds(), o -> null, true,
 					() -> kinds(d, editing),
 					picked -> d.raw().set(PATH + "." + editing + ".kind", picked.size() == 1 ? picked.get(0) : picked), this::show, 0).show();
-		} else if (slot == WHERE && settlementTarget(d)) {
-			d.raw().set(PATH + "." + editing + ".in", where(d, editing).equals("target") ? "giver" : "target");
-			draw();
-		} else if (slot == WHERE && where(d, editing).equals("target")) {
-			d.raw().set(PATH + "." + editing + ".in", "giver");
+		} else if (slot == WHERE) {
+			List<String> towns = towns(d);
+			d.raw().set(PATH + "." + editing + ".in", towns.get((towns.indexOf(where(d, editing)) + 1) % towns.size()));
 			draw();
 		}
-	}
-
-	private void add(QuestDraft d) {
-		if (names.size() >= PER_PAGE) {
-			return;
-		}
-		String[] chosen = new String[1];
-		editor.prompt(player, "Type a short name for the building, letters a-z only (e.g. tavern). It becomes {tavern.desc}.", text -> {
-			String name = text.toLowerCase(Locale.ROOT);
-			if (!QuestTemplate.isBuildingName(name)) {
-				return "Use letters a-z only, and not a word like giver, place or reward.";
-			}
-			if (!d.raw().contains(PATH + "." + name)) {
-				d.raw().set(PATH + "." + name + ".kind", "inn");
-			}
-			chosen[0] = name;
-			return null;
-		}, () -> new BuildingsMenu(editor, player, chosen[0]).show());
 	}
 }
