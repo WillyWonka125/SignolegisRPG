@@ -249,7 +249,7 @@ class EntryEditMenu extends EditorMenu {
 		draw();
 	}
 
-	private static String clickHint(Field field) {
+	private String clickHint(Field field) {
 		return switch (field.kind()) {
 			case BOOL -> "Click to switch";
 			case NPC -> draft() != null && draft().isTemplate() ? "Click to use the quest giver" : "Click, then right-click the NPC";
