@@ -13,6 +13,8 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import io.github.willywonka125.SignolegisRPG.progression.Gear;
+import io.github.willywonka125.SignolegisRPG.quests.GearData;
 import io.github.willywonka125.SignolegisRPG.quests.QuestMenuItems;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
@@ -105,9 +107,18 @@ class QuestItemsMenu extends EditorMenu {
 		}
 		items.set(key + ".material", clicked.getType().name());
 		items.set(key + ".name", name);
-		if (meta != null && meta.hasLore()) {
+		List<String> saved = meta != null && meta.hasLore() ? meta.getLore() : null;
+		Gear gear = Gear.active();
+		if (gear != null && Gear.isGear(clicked)) {
+			saved = GearData.ownLore(saved); // level, stats and warnings are written again on the item
+			if (gear.isSetUp(clicked)) {
+				items.set(key + ".gear_level", gear.getLevel(clicked));
+				items.set(key + ".rarity", gear.getRarity(clicked).name().toLowerCase(Locale.ROOT));
+			}
+		}
+		if (saved != null) {
 			List<String> lore = new ArrayList<>();
-			for (String line : meta.getLore()) {
+			for (String line : saved) {
 				lore.add(line.replace(ChatColor.COLOR_CHAR, '&'));
 			}
 			items.set(key + ".lore", lore);

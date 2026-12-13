@@ -127,7 +127,8 @@ class QuestEditMenu extends EditorMenu {
 				ChatColor.GRAY + "XP rewards scale with it: a standard",
 				ChatColor.GRAY + "quest gives 25% of this level's XP.",
 				"", ChatColor.DARK_GRAY + "Left-click +1, right-click -1",
-				ChatColor.DARK_GRAY + "Shift = 10 at a time");
+				ChatColor.DARK_GRAY + "Shift = 10 at a time",
+				ChatColor.DARK_GRAY + (d.isTemplate() ? "Below 1 = Auto" : ""));
 
 		if (d.isTemplate()) {
 			button(at(d, AUTO_LEVEL_SLOT), d.levelAuto ? Material.LIME_DYE : Material.GRAY_DYE, ChatColor.YELLOW + "Auto level",
@@ -221,8 +222,9 @@ class QuestEditMenu extends EditorMenu {
 		}
 		case LEVEL_SLOT -> {
 			int step = click.isShiftClick() ? 10 : 1;
-			d.levelAuto = false;
-			d.level = Math.max(1, d.level + (click.isRightClick() ? -step : step));
+			int level = (d.isTemplate() && d.levelAuto ? 0 : d.level) + (click.isRightClick() ? -step : step);
+			d.levelAuto = d.isTemplate() && level < 1; // counting down past 1 goes back to Auto
+			d.level = Math.max(1, level);
 			draw();
 		}
 		case COOLDOWN_SLOT -> editor.prompt(player, "Type the cooldown: seconds, or e.g. 30m, 12h, 1d. 0 = none.", text -> {

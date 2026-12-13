@@ -15,6 +15,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import io.github.willywonka125.SignolegisRPG.progression.Gear;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /**
@@ -33,6 +34,7 @@ public final class ItemSpec {
 	private final String questTag;    // "<quest id>:<key>" for quest items, else null
 	private Tag<Material> tag;        // item group like logs, or null
 	private String tagName;           // its name without #, or null
+	private GearData gear;            // level and rarity of saved gear, or null
 
 	private ItemSpec(Material material, int amount, String name, List<String> lore) {
 		this(material, amount, name, lore, null);
@@ -116,7 +118,13 @@ public final class ItemSpec {
 				lore.add(Text.color(String.valueOf(line)));
 			}
 		}
+		GearData data = null;
+		if (tag == null && Gear.kindOf(material) != null) {
+			data = GearData.read(map, lore);
+			lore = GearData.ownLore(lore);
+		}
 		ItemSpec spec = new ItemSpec(material, amount, name, lore);
+		spec.gear = data;
 		spec.tag = tag;
 		spec.tagName = tagName;
 		return spec;
@@ -173,7 +181,7 @@ public final class ItemSpec {
 
 	/** @return How picky this is, for matching pickier specs first: quest item, name/lore, material, group. */
 	int strictness() {
-		return questTag != null ? 3 : name != null || lore != null ? 2 : tag == null ? 1 : 0;
+		return questTag != null ? 3 : name != null || lore != null || gear != null ? 2 : tag == null ? 1 : 0;
 	}
 
 	/** @return The item's material (for quest items, what it looks like). */
@@ -198,6 +206,9 @@ public final class ItemSpec {
 		if (item == null || (tag != null ? !tag.isTagged(item.getType()) : item.getType() != material)) {
 			return false;
 		}
+		if (gear != null && !gear.matches(item)) {
+			return false;
+		}
 		if (name == null && lore == null) {
 			return true;
 		}
@@ -208,7 +219,8 @@ public final class ItemSpec {
 		if (name != null && (!meta.hasDisplayName() || !name.equals(meta.getDisplayName()))) {
 			return false;
 		}
-		if (lore != null && (!meta.hasLore() || !lore.equals(meta.getLore()))) {
+		if (lore != null && (!meta.hasLore() || !lore.equals(Gear.kindOf(material) == null || tag != null
+				? meta.getLore() : GearData.ownLore(meta.getLore())))) {
 			return false;
 		}
 		return true;
@@ -260,6 +272,9 @@ public final class ItemSpec {
 					if (lore != null) meta.setLore(lore);
 					item.setItemMeta(meta);
 				}
+			}
+			if (gear != null) {
+				gear.apply(item);
 			}
 			stacks.add(item);
 			left -= size;

@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.bukkit.Material;
 
+import io.github.willywonka125.SignolegisRPG.progression.Gear;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
 /**
@@ -17,8 +18,9 @@ import io.github.willywonka125.SignolegisRPG.util.Text;
  * @param key The key in quest_items (a-z, 0-9, _).
  * @param name Colored display name.
  * @param lore Colored lore lines (may be empty).
+ * @param gear Level and rarity if it was made from gear, else null.
  */
-public record QuestItemDef(String key, Material material, String name, List<String> lore, boolean glint) {
+public record QuestItemDef(String key, Material material, String name, List<String> lore, boolean glint, GearData gear) {
 
 	/** @throws IllegalArgumentException if a setting is missing or wrong. */
 	public static QuestItemDef parse(String key, Map<?, ?> map) {
@@ -40,6 +42,11 @@ public record QuestItemDef(String key, Material material, String name, List<Stri
 			lore.add(Text.color(String.valueOf(map.get("lore"))));
 		}
 		boolean glint = !(map.get("glint") instanceof Boolean b) || b;
-		return new QuestItemDef(key, material, Text.color(name.toString()), List.copyOf(lore), glint);
+		GearData gear = null;
+		if (Gear.kindOf(material) != null) {
+			gear = GearData.read(map, lore);
+			lore.removeIf(Gear::isGeneratedLine);
+		}
+		return new QuestItemDef(key, material, Text.color(name.toString()), List.copyOf(lore), glint, gear);
 	}
 }

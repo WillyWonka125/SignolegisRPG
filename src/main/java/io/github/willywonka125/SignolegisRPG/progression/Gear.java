@@ -72,7 +72,20 @@ public class Gear {
 	private final NamespacedKey curseKey;
 	private final Random random = new Random();
 
+	private static Gear active;
+
+	/** @return The running gear system, or null (before startup, in tests). */
+	public static Gear active() {
+		return active;
+	}
+
+	/** @return true for a lore line the gear system writes itself, including the over-level warning. */
+	public static boolean isGeneratedLine(String line) {
+		return line.startsWith(WARNING_PREFIX) || line.startsWith(PENALTY_PREFIX) || isOwnLine(line);
+	}
+
 	public Gear(Signolegis instance, Progression progression) {
+		active = this;
 		si = instance;
 		this.progression = progression;
 		key = new NamespacedKey(instance, "gear_level");

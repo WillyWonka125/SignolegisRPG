@@ -15,6 +15,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import io.github.willywonka125.SignolegisRPG.util.Chat;
+import io.github.willywonka125.SignolegisRPG.progression.Gear;
+import io.github.willywonka125.SignolegisRPG.quests.GearData;
 import io.github.willywonka125.SignolegisRPG.quests.QuestMenuItems;
 import io.github.willywonka125.SignolegisRPG.util.Text;
 
@@ -82,6 +84,9 @@ class ItemsEditMenu extends EditorMenu {
 						lore.add(ChatColor.DARK_GRAY + "Press F: only that exact item");
 					}
 				}
+			}
+			if (item.get("gear_level") != null) {
+				lore.add(ChatColor.GRAY + "Level " + item.get("gear_level") + ", " + Text.pretty(String.valueOf(item.get("rarity"))));
 			}
 			if (material == null || !material.isItem()) {
 				lore.add(ChatColor.RED + "Unknown material: " + item.get("material"));
@@ -208,9 +213,18 @@ class ItemsEditMenu extends EditorMenu {
 		if (meta != null && meta.hasDisplayName()) {
 			item.put("name", uncolor(meta.getDisplayName()));
 		}
-		if (meta != null && meta.hasLore()) {
+		List<String> saved = meta != null && meta.hasLore() ? meta.getLore() : null;
+		Gear gear = Gear.active();
+		if (gear != null && Gear.isGear(clicked)) {
+			saved = GearData.ownLore(saved); // level, stats and warnings are written again on the item
+			if (gear.isSetUp(clicked)) {
+				item.put("gear_level", gear.getLevel(clicked));
+				item.put("rarity", gear.getRarity(clicked).name().toLowerCase(java.util.Locale.ROOT));
+			}
+		}
+		if (saved != null) {
 			List<String> lore = new ArrayList<>();
-			for (String line : meta.getLore()) {
+			for (String line : saved) {
 				lore.add(uncolor(line));
 			}
 			item.put("lore", lore);
@@ -219,7 +233,9 @@ class ItemsEditMenu extends EditorMenu {
 		for (Map<String, Object> existing : items()) {
 			if (Objects.equals(existing.get("material"), item.get("material"))
 					&& Objects.equals(existing.getOrDefault("name", existing.get("exact_name")), item.get("name"))
-					&& Objects.equals(existing.getOrDefault("lore", existing.get("exact_lore")), item.get("lore"))) {
+					&& Objects.equals(existing.getOrDefault("lore", existing.get("exact_lore")), item.get("lore"))
+					&& Objects.equals(existing.getOrDefault("gear_level", existing.get("exact_gear_level")), item.get("gear_level"))
+					&& Objects.equals(existing.getOrDefault("rarity", existing.get("exact_rarity")), item.get("rarity"))) {
 				if (AmountMenu.isScaling(existing.get("amount"))) {
 					Chat.send(player, ChatColor.RED + "That item's amount scales; click it to change it.");
 					return;
@@ -238,20 +254,24 @@ class ItemsEditMenu extends EditorMenu {
 	}
 
 	private static boolean isExact(Map<String, Object> item) {
-		return item.get("name") != null || item.get("lore") != null;
+		return item.get("name") != null || item.get("lore") != null || item.get("gear_level") != null;
 	}
 
 	private static boolean hasStash(Map<String, Object> item) {
-		return item.get("exact_name") != null || item.get("exact_lore") != null;
+		return item.get("exact_name") != null || item.get("exact_lore") != null || item.get("exact_gear_level") != null;
 	}
 
 	private void toggleExact(Map<String, Object> item) {
 		if (isExact(item)) {
 			move(item, "name", "exact_name");
 			move(item, "lore", "exact_lore");
+			move(item, "gear_level", "exact_gear_level");
+			move(item, "rarity", "exact_rarity");
 		} else if (hasStash(item)) {
 			move(item, "exact_name", "name");
 			move(item, "exact_lore", "lore");
+			move(item, "exact_gear_level", "gear_level");
+			move(item, "exact_rarity", "rarity");
 		} else {
 			Chat.send(player, ChatColor.GRAY + "That item has no name or lore, so any one of its type already counts.");
 		}

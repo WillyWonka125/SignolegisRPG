@@ -114,6 +114,9 @@ public class QuestItems implements Listener {
 		pdc.set(tagKey, PersistentDataType.STRING, tag(quest.getId(), def.key()));
 		pdc.set(ownerKey, PersistentDataType.STRING, owner.getUniqueId().toString());
 		item.setItemMeta(meta);
+		if (def.gear() != null) {
+			def.gear().apply(item);
+		}
 		return item;
 	}
 
