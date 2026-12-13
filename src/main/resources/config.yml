@@ -244,6 +244,8 @@ combat:
     base_health: 20
     health_per_levels: 3      # +2 HP (one heart) every this many levels
     max_health: 40
+    max_dodge: 0.3          # gear can't push Dodge or Lifesteal past these (0.3 = 30%)
+    max_lifesteal: 0.3
     max_total_health: 200   # safety limit once gear Health is added on top of the level Health
     # From level (power): attack = base_attack + attack_per_power x power, defense = defense_per_power x power.
     base_attack: 1
@@ -305,9 +307,10 @@ gear_upgrades:
   materials_per_level: 0.2   # materials = 1 + level x this
   coins_per_level: 20        # coins = level x this x (1 + 0.25 per rarity step above Crappy)
   essence_drop_chance: 0.05  # Arcane Essence (pays for enchanting) from hostile mobs
+  reforge_min_coins: 100     # a reforge costs at least this x (1 + 0.5 per rarity step)
   reforge_bump_chance: 0.05  # reforging (right-click a blast furnace holding gear): chance of +1 rarity, halves above Epic
 
-# Enchanting (DRAFT numbers). Enchanting table (right-click holding gear, or sneak for the normal table) and
+# Enchanting (DRAFT numbers). Enchanting table (right-click it while holding gear; gear can't use the vanilla table or anvil enchanting) and
 # Enchantress NPCs. Each level costs lapis lazuli = the level, coins, and Arcane Essence. The table can fail
 # (chance below; the Enchanting skill lowers it) and a failure can curse the item (-5% stats). Enchantresses
 # never fail, charge more, and sell exclusive enchants, and can lift curses.

@@ -95,8 +95,8 @@ public class PlayerStats {
 		double limit = config().getDouble("combat.player.max_total_health", 200);
 		out.set(Stat.HEALTH, Math.min(limit, out.get(Stat.HEALTH)));
 		out.set(Stat.CRIT_CHANCE, Math.min(1, out.get(Stat.CRIT_CHANCE)));
-		out.set(Stat.DODGE, Math.min(0.5, out.get(Stat.DODGE)));
-		out.set(Stat.LIFESTEAL, Math.min(0.5, out.get(Stat.LIFESTEAL)));
+		out.set(Stat.DODGE, Math.min(config().getDouble("combat.player.max_dodge", 0.3), out.get(Stat.DODGE)));
+		out.set(Stat.LIFESTEAL, Math.min(config().getDouble("combat.player.max_lifesteal", 0.3), out.get(Stat.LIFESTEAL)));
 		return out;
 	}
 

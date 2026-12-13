@@ -114,6 +114,9 @@ public class GearUpgrades implements Listener {
 		if (!(e.getWhoClicked() instanceof Player player) || !isStone(cursor) || !Gear.isGear(target)) {
 			return;
 		}
+		if (e.getClickedInventory() != player.getInventory()) {
+			return; // only gear in your own inventory (not menu icons or chests)
+		}
 		e.setCancelled(true);
 		Gear gear = si.getGear();
 		if (gear.getLevel(target) >= gear.cap(target)) {
@@ -132,10 +135,18 @@ public class GearUpgrades implements Listener {
 		if (e.getEntity().getKiller() == null || !(e.getEntity() instanceof Monster)) {
 			return;
 		}
-		if (random.nextDouble() < si.getConfig().getDouble("gear_upgrades.stone_drop_chance", 0.02)) {
+		// No drops from spawner, egg or plugin-spawned mobs (farms, quest mobs); weak mobs drop less.
+		String reason = e.getEntity().getEntitySpawnReason().name();
+		if (List.of("SPAWNER", "TRIAL_SPAWNER", "SPAWNER_EGG", "SPAWN_ITEM_USE", "CUSTOM", "DISPENSE_EGG", "COMMAND", "SLIME_SPLIT").contains(reason)) {
+			return;
+		}
+		int mobLevel = Math.max(1, si.getMobLevels().levelOf(e.getEntity()));
+		int playerLevel = Math.max(1, si.getLevels().getLevel(e.getEntity().getKiller()));
+		double scale = Math.min(1.5, (double) mobLevel / playerLevel);
+		if (random.nextDouble() < si.getConfig().getDouble("gear_upgrades.stone_drop_chance", 0.02) * scale) {
 			e.getDrops().add(stone(1));
 		}
-		if (random.nextDouble() < si.getConfig().getDouble("gear_upgrades.essence_drop_chance", 0.05)) {
+		if (random.nextDouble() < si.getConfig().getDouble("gear_upgrades.essence_drop_chance", 0.05) * scale) {
 			e.getDrops().add(essence(1));
 		}
 	}
@@ -192,7 +203,12 @@ public class GearUpgrades implements Listener {
 		Skill skill = CraftingSkills.skillFor(item.getType());
 		Material mat = costMaterial(item.getType());
 		int mats = reforge ? 2 * materialCost(level) : materialCost(level);
-		double coins = coinCost(level, rarity) * (reforge ? 1.5 : 1);
+		double coins = coinCost(level, rarity);
+		if (reforge) {
+			// At least a minimum that climbs with rarity, so low-level gear can't be reforged for free until it is Godlike.
+			double min = si.getConfig().getDouble("gear_upgrades.reforge_min_coins", 100) * (1 + 0.5 * rarity.ordinal());
+			coins = Math.round(Math.max(coins * 1.5, min));
+		}
 		Object econ = MoneyReward.economy();
 		String price = mats + " " + mat.name().toLowerCase(Locale.ROOT).replace('_', ' ')
 				+ (econ != null ? " and " + MoneyReward.format(econ, coins) : "");
@@ -247,7 +263,7 @@ public class GearUpgrades implements Listener {
 	public static String missing(Player player, Material mat, int mats, Object econ, double coins) {
 		List<String> parts = new java.util.ArrayList<>();
 		int have = 0;
-		for (ItemStack it : player.getInventory().getContents()) {
+		for (ItemStack it : player.getInventory().getStorageContents()) { // same slots removeItem takes from (not offhand/armour)
 			if (it != null && it.getType() == mat && !it.hasItemMeta()) {
 				have += it.getAmount();
 			}

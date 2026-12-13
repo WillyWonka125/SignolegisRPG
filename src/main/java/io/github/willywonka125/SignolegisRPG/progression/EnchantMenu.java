@@ -281,7 +281,7 @@ public class EnchantMenu implements Listener {
 	private String missing(Player p, Cost c) {
 		List<String> parts = new ArrayList<>();
 		int lapis = 0;
-		for (ItemStack it : p.getInventory().getContents()) {
+		for (ItemStack it : p.getInventory().getStorageContents()) { // same slots removeItem takes from (not offhand/armour)
 			if (it != null && it.getType() == Material.LAPIS_LAZULI && !it.hasItemMeta()) {
 				lapis += it.getAmount();
 			}
