@@ -133,11 +133,19 @@ final class QuestActors {
 	/** A spot inside the building or town the world generator marked for NPCs, else one on the ground. */
 	private static Location spot(Signolegis si, World world, Actor a) {
 		if (a.place() > 0) {
-			List<AnchorRef> anchors = si.getPlaces().anchorsOf(world, PlaceKind.SETTLEMENT, a.place(), null).stream()
-					.filter(r -> r.role().equals("NPC") || r.role().equals("INTERIOR"))
+			List<AnchorRef> all = si.getPlaces().anchorsOf(world, PlaceKind.SETTLEMENT, a.place(), null);
+			if (all.isEmpty()) {
+				// A countryside site, volcano or world tree rather than a town.
+				all = si.getPlaces().anchorsOf(world, PlaceKind.SITE, a.place(), null);
+			}
+			List<AnchorRef> anchors = all.stream()
 					.filter(r -> !a.building() || Math.hypot(r.x() - a.x(), r.z() - a.z()) <= 10).toList();
-			for (AnchorRef r : anchors.stream().sorted(java.util.Comparator.comparingDouble(
-					r -> Math.hypot(r.x() - a.x(), r.z() - a.z()))).toList()) {
+			// Indoor spots first, then a doorway; never a roof if the place has either.
+			java.util.Comparator<AnchorRef> order = java.util.Comparator.<AnchorRef>comparingInt(r -> r.role().equals("ENTRANCE") ? 1 : 0)
+					.thenComparingDouble(r -> Math.hypot(r.x() - a.x(), r.z() - a.z()));
+			for (AnchorRef r : anchors.stream()
+					.filter(r -> r.role().equals("NPC") || r.role().equals("INTERIOR") || r.role().equals("ENTRANCE"))
+					.sorted(order).toList()) {
 				if (!world.isChunkLoaded(r.x() >> 4, r.z() >> 4)) {
 					continue;
 				}

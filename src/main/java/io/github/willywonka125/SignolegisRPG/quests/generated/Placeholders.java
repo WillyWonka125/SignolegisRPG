@@ -12,12 +12,36 @@ import java.util.regex.Pattern;
 /**
  * Fills {group.name} placeholders into a template's settings (plain maps, lists and strings).
  * A string that is exactly one placeholder becomes the value itself, so "{place.id}" stays a number.
+ * Color codes typed or pasted inside the braces ({&5&lgiver.name}) are moved in front of it.
  */
 final class Placeholders {
 
 	private static final Pattern PLACEHOLDER = Pattern.compile("\\{([a-z]+[0-9]?\\.[a-z0-9_]+)\\}");
 
+	/** A color or format code: &5, &l, the same with the section sign, or &#RRGGBB. */
+	private static final String CODE = "[&\u00a7](?:#[0-9a-fA-F]{6}|[0-9a-fk-orxA-FK-ORX])";
+	private static final Pattern CODES = Pattern.compile(CODE);
+	private static final Pattern BRACED = Pattern.compile("\\{((?:" + CODE + "|[a-z0-9_.])+)\\}");
+
 	private Placeholders() { }
+
+	/** @return The text with codes inside a placeholder's braces moved in front of it: {&5giver.name} to &5{giver.name}. */
+	private static String codesOut(String s) {
+		Matcher m = BRACED.matcher(s);
+		StringBuilder b = new StringBuilder();
+		while (m.find()) {
+			StringBuilder codes = new StringBuilder();
+			Matcher c = CODES.matcher(m.group(1));
+			while (c.find()) {
+				codes.append(c.group());
+			}
+			String name = "{" + CODES.matcher(m.group(1)).replaceAll("") + "}";
+			boolean fix = !codes.isEmpty() && PLACEHOLDER.matcher(name).matches();
+			m.appendReplacement(b, Matcher.quoteReplacement(fix ? codes + name : m.group()));
+		}
+		m.appendTail(b);
+		return b.toString();
+	}
 
 	/** @return A copy of value with the placeholders filled in (unknown ones are left as they are). */
 	static Object apply(Object value, Map<String, Object> values) {
@@ -35,10 +59,16 @@ final class Placeholders {
 			}
 			return out;
 		}
-		if (value instanceof String s) {
+		if (value instanceof String raw) {
+			String s = codesOut(raw);
 			Matcher whole = PLACEHOLDER.matcher(s);
 			if (whole.matches() && values.containsKey(whole.group(1))) {
 				return values.get(whole.group(1));
+			}
+			// A number (an NPC id, a coordinate) has no use for colors.
+			Matcher bare = PLACEHOLDER.matcher(CODES.matcher(s).replaceAll(""));
+			if (bare.matches() && values.get(bare.group(1)) instanceof Number n) {
+				return n;
 			}
 			Matcher m = PLACEHOLDER.matcher(s);
 			StringBuilder b = new StringBuilder();
@@ -94,7 +124,7 @@ final class Placeholders {
 		} else if (value instanceof List<?> list) {
 			list.forEach(v -> collect(v, found));
 		} else if (value instanceof String s) {
-			Matcher m = PLACEHOLDER.matcher(s);
+			Matcher m = PLACEHOLDER.matcher(codesOut(s));
 			while (m.find()) {
 				found.add(m.group());
 			}
