@@ -159,9 +159,18 @@ public final class SettlementRenderer {
     // ------------------------------------------------------------------ lots
 
     /** The point-of-interest kind a planned lot is recorded as. */
+    /** The kind of the building on a lot (data-driven buildings carry their own). */
+    public static PoiKind poiKind(Lot lot) {
+        if (lot.prog() == SettlementLayout.Prog.CUSTOM) {
+            var def = io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.get(lot.bid());
+            return def == null ? PoiKind.HOUSE : def.kind();
+        }
+        return poiKind(lot.prog());
+    }
+
     public static PoiKind poiKind(SettlementLayout.Prog prog) {
         return switch (prog) {
-            case HOUSE, ROW, TOWNHOUSE, COTTAGE, HALF_TIMBERED, WORKSHOP_HOUSE -> PoiKind.HOUSE;
+            case HOUSE, ROW, TOWNHOUSE, COTTAGE, HALF_TIMBERED, WORKSHOP_HOUSE, CUSTOM -> PoiKind.HOUSE;
             case MANOR -> PoiKind.MANOR;
             case CATHEDRAL -> PoiKind.CATHEDRAL;
             case BAKERY -> PoiKind.BAKERY;
@@ -209,13 +218,23 @@ public final class SettlementRenderer {
         int w = lot.w(), d = lot.d();
         Lot built = built(lot, docks);
         SettlementLayout.Prog prog = built.prog();
-        PoiKind kind = poiKind(prog);
+        PoiKind kind = poiKind(built);
         String name = BuildingNames.name(built);
         BuildingNames.Feature feature = BuildingNames.feature(built);
         String featureText = feature == null ? "" : feature.text();
-        String[] signLines = BuildingNames.hasSign(prog) && !name.isEmpty() ? BuildingNames.signLines(name) : null;
+        String[] signLines = BuildingNames.hasSign(built) && !name.isEmpty() ? BuildingNames.signLines(name) : null;
 
         switch (prog) {
+            case CUSTOM -> {
+                var def = io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.get(built.bid());
+                if (def == null) return;
+                int h = def.height() + def.roofRise() + 1;
+                Plot.prepare(b, f, fy, 0, 0, w - 1, d - 1, 1, h, pal.foundation);
+                clearDoorstep(b, f, fy);
+                pending.add(new Pending(f, fy, kind, h, owner, name, "", () ->
+                        io.github.willywonka125.SignolegisRPG.worldgen.custom.CustomBuilder.build(new Plot(b, f, fy), def, pal, r, vil,
+                                signLines)));
+            }
             case HOUSE, ROW, TOWNHOUSE, APARTMENT, SHOP, INN, LIBRARY, WAREHOUSE, CHURCH, COTTAGE, HALF_TIMBERED,
                     WORKSHOP_HOUSE, MANOR, BAKERY, GUARDHOUSE, APOTHECARY -> {
                 Spec spec = spec(built, style, pal, vil, r, feature);

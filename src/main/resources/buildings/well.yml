@@ -1,0 +1,44 @@
+id: well
+name: Public Well
+kind: WELL
+# No sign: nobody names a well.
+size: {w: 5, d: 5}
+appears: {village: 0.06, town: 0.05, city: 0.03}
+zone: core
+max: 2
+roof: {type: gable}
+legend:
+  "S": $stone_block
+  "w": water
+  "L": $log
+  "f": $fence
+  "s": $stone_wall
+layers:
+  - y: 0
+    rows:
+      - "SSSSS"
+      - "SSSSS"
+      - "SSwSS"
+      - "SSSSS"
+      - "SSSSS"
+  - y: 1
+    rows:
+      - "....."
+      - ".fsf."
+      - ".s.s."
+      - ".fsf."
+      - "....."
+  - y: 2
+    rows:
+      - "....."
+      - ".f.f."
+      - "....."
+      - ".f.f."
+      - "....."
+  - y: 3
+    rows:
+      - "....."
+      - ".LLL."
+      - ".L.L."
+      - ".LLL."
+      - "....."

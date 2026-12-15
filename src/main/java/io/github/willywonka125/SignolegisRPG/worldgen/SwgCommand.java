@@ -184,6 +184,44 @@ final class SwgCommand implements TabExecutor {
                 Chat.info(sender, "Exporting map markers. Open the world in MC Map Viewer to see them.");
                 return true;
             }
+            case "building" -> {
+                String act = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "list";
+                if (act.equals("reload")) plugin.reloadGenConfig();
+                var all = io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.all();
+                var bad = io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.problems();
+                if (act.equals("check") || act.equals("reload")) {
+                    var pal = new io.github.willywonka125.SignolegisRPG.worldgen.gen.Palette(
+                            io.github.willywonka125.SignolegisRPG.worldgen.gen.Palette.Climate.TEMPERATE,
+                            io.github.willywonka125.SignolegisRPG.worldgen.config.Style.TOWN, new java.util.SplittableRandom(1));
+                    var faces = io.github.willywonka125.SignolegisRPG.worldgen.custom.CustomBuilder.Faces.sample();
+                    int problems = 0;
+                    for (var def : all.values()) {
+                        for (var en : def.legend().entrySet()) {
+                            String s = io.github.willywonka125.SignolegisRPG.worldgen.custom.CustomBuilder.dataString(
+                                    en.getValue(), faces, pal, new java.util.SplittableRandom(1));
+                            try {
+                                org.bukkit.Bukkit.createBlockData(s);
+                            } catch (IllegalArgumentException ex) {
+                                problems++;
+                                Chat.send(sender, ChatColor.RED + def.id() + " '" + en.getKey() + "': " + s + " is not a valid block");
+                            }
+                        }
+                    }
+                    for (var e : bad.entrySet()) {
+                        problems++;
+                        Chat.send(sender, ChatColor.RED + e.getKey() + ":" + ChatColor.GRAY + "\n  " + e.getValue());
+                    }
+                    if (problems == 0) Chat.ok(sender, all.size() + " buildings OK.");
+                    else Chat.send(sender, ChatColor.YELLOW + "" + problems + " problem(s).");
+                } else {
+                    Chat.send(sender, ChatColor.GOLD + "" + all.size() + " data-driven buildings: " + ChatColor.GRAY
+                            + String.join(", ", all.keySet()) + (bad.isEmpty() ? "" : ChatColor.RED + "  (" + bad.size()
+                            + " broken: /swg building check)"));
+                    Chat.send(sender, ChatColor.GRAY + "/swg building reload|check. To test one, set buildings.force in worldgen.yml "
+                            + "and /swg reload, then generate a new area.");
+                }
+                return true;
+            }
             case "reload" -> {
                 plugin.reloadGenConfig();
                 Chat.ok(sender, "Reloaded worldgen.yml. Only new chunks use the changes.");
@@ -572,7 +610,7 @@ final class SwgCommand implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             if (command.getName().equalsIgnoreCase("city")) return out;
-            for (String s : List.of("reload", "locate", "tp", "city", "dungeon", "volcano", "find", "randomtp", "here", "mapexport")) {
+            for (String s : List.of("reload", "locate", "tp", "city", "dungeon", "volcano", "find", "randomtp", "here", "mapexport", "building")) {
                 if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
             }
         } else if (args.length == 2) {
@@ -583,6 +621,8 @@ final class SwgCommand implements TabExecutor {
                 if (a0.equals("randomtp")) opts.add("any");
             } else if (a0.equals("find")) {
                 opts.addAll(allFindTypes());
+            } else if (a0.equals("building")) {
+                opts.addAll(List.of("list", "check", "reload"));
             } else if (a0.equals("volcano")) {
                 opts.add("chamber");
             }

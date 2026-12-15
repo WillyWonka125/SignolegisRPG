@@ -14,7 +14,7 @@ commands:
     permission: signolegis.admin
   swg:
     description: World generator admin commands
-    usage: /swg <reload|locate|tp|city|dungeon|volcano|find|randomtp|here|mapexport> [args]
+    usage: /swg <reload|locate|tp|city|dungeon|volcano|find|randomtp|here|mapexport|building> [args]
     permission: swg.admin
   city:
     description: Teleport to the nearest city
