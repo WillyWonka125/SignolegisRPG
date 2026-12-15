@@ -22,7 +22,7 @@ legend:
   "C": cauldron
   "B": barrel[facing=up]
   "b": hay_block
-  "x": {block: chest, facing: front, loot: VILLAGE_LEATHERWORKER}
+  "x": {block: chest, facing: front, loot: VILLAGE_TANNERY}
   "f": $fence
   "F": $fence
   "N": {block: air, npc: tanner}
