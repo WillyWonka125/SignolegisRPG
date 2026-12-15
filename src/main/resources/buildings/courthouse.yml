@@ -1,0 +1,77 @@
+id: courthouse
+name: Courthouse
+kind: COURTHOUSE
+sign:
+  - "The {adjective} Scales"
+  - "{family_name}'s Court"
+  - "The Assize Hall"
+size: {w: 11, d: 11}
+appears: {village: 0.0, town: 0.008, city: 0.012}
+zone: core
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "P": $planks
+  "l": lectern[facing=front]
+  "T": "$stairs[facing=back]"
+  "N": {block: air, npc: chancellor}
+layers:
+  - y: 0
+    rows:
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSL"
+      - "SPPPPPPPPPS"
+      - "S....l....S"
+      - "S.........S"
+      - "S.TTT.TTT.S"
+      - "S.........S"
+      - "S.TTT.TTT.S"
+      - "S.........S"
+      - "S.N.......S"
+      - "S.........S"
+      - "LSSSSDSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWL"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "W.........W"
+      - "W.........W"
+      - "LWWWWdWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLL"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "LLLLLLLLLLL"

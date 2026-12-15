@@ -1,0 +1,70 @@
+id: convent
+name: Convent
+kind: CONVENT
+sign:
+  - "{given_name}'s Convent"
+  - "The {colour} Veil"
+size: {w: 9, d: 9}
+appears: {village: 0.0, town: 0.008, city: 0.01}
+zone: mid
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "b": bookshelf
+  "A": smooth_stone
+  "c": candle
+  "o": oak_stairs[facing=front]
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: cleric}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SbbbbbbbS"
+      - "S.c...c.S"
+      - "S...A...S"
+      - "S.oo.oo.S"
+      - "S.oo.oo.S"
+      - "S..N.x..S"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

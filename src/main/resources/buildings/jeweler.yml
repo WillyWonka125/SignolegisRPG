@@ -1,0 +1,61 @@
+id: jeweler
+name: Jeweler
+kind: JEWELER
+sign:
+  - "{family_name}'s Jewels"
+  - "The {colour} Gem"
+  - "{given_name} the Jeweller"
+size: {w: 7, d: 7}
+appears: {village: 0.0, town: 0.02, city: 0.03}
+zone: core
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "b": bookshelf
+  "t": $slab
+  "c": {block: chest, facing: front}
+  "N": {block: air, npc: jeweler}
+layers:
+  - y: 0
+    rows:
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+  - y: 1
+    rows:
+      - "LSSSSSL"
+      - "SbbbbbS"
+      - "S.N...S"
+      - "S.ttt.S"
+      - "S.....S"
+      - "S.c...S"
+      - "LSSDSSL"
+  - y: 2
+    rows:
+      - "LWWWWWL"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "LWWdWWL"
+  - y: 3
+    rows:
+      - "LLLLLLL"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "LLLLLLL"

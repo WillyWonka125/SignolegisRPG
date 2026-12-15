@@ -1,0 +1,65 @@
+id: general_store
+name: General Store
+kind: GENERAL_STORE
+sign:
+  - "{family_name}'s Goods"
+  - "The {colour} Crate"
+  - "{given_name}'s Sundries"
+size: {w: 9, d: 8}
+appears: {village: 0.01, town: 0.04, city: 0.03}
+zone: core
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "P": $planks
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "c": {block: chest, facing: front}
+  "N": {block: air, npc: merchant}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "ScBBBBBcS"
+      - "S...N...S"
+      - "S.PPPPP.S"
+      - "S.......S"
+      - "S...c...S"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "W.......W"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

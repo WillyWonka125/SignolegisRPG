@@ -1,0 +1,53 @@
+id: tollhouse
+name: Tollhouse
+kind: TOLLHOUSE
+sign:
+  - "{family_name}'s Toll"
+  - "The Bridge Toll"
+  - "The {adjective} Gate"
+size: {w: 7, d: 5}
+appears: {village: 0.005, town: 0.01, city: 0.005}
+zone: edge
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "P": $planks
+  "C": {block: chest, facing: front}
+  "N": {block: air, npc: watchman}
+layers:
+  - y: 0
+    rows:
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+  - y: 1
+    rows:
+      - "LSSSSSL"
+      - "SB...BS"
+      - "S.PPP.S"
+      - "S.N..CS"
+      - "LSSDSSL"
+  - y: 2
+    rows:
+      - "LWWWWWL"
+      - "G.....G"
+      - "W.....W"
+      - "W.....W"
+      - "LWWdWWL"
+  - y: 3
+    rows:
+      - "LLLLLLL"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "LLLLLLL"

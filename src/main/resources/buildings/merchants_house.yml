@@ -1,0 +1,66 @@
+id: merchants_house
+name: Merchant's House
+kind: MERCHANTS_HOUSE
+sign:
+  - "{family_name} & Sons"
+  - "The {colour} Purse"
+  - "{given_name} the Factor"
+size: {w: 9, d: 8}
+appears: {village: 0.0, town: 0.02, city: 0.03}
+zone: mid
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "P": $planks
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "l": lectern[facing=back]
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front, loot: VILLAGE_PLAINS_HOUSE}
+  "N": {block: air, npc: merchant}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SxlBN...S"
+      - "S.PPP...S"
+      - "S.......S"
+      - "S.......S"
+      - "SB.....BS"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

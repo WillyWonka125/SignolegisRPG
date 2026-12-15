@@ -1,0 +1,71 @@
+id: dyer
+name: Dyer
+kind: DYER
+sign:
+  - "{family_name}'s Dye Works"
+  - "The {colour} Vat"
+  - "{given_name} the Dyer"
+size: {w: 7, d: 9}
+appears: {village: 0.0, town: 0.02, city: 0.03}
+zone: edge          # smelly: away from the centre
+max: 1
+roof: {type: gable, steep: true}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "C": cauldron
+  "R": red_wool
+  "Y": yellow_wool
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: dyer}
+layers:
+  - y: 0
+    rows:
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+  - y: 1
+    rows:
+      - "LSSSSSL"
+      - "SC.C..S"
+      - "S..N..S"
+      - "SRY...S"
+      - "S.....S"
+      - "S.B...S"
+      - "S....xS"
+      - "S.....S"
+      - "LSSDSSL"
+  - y: 2
+    rows:
+      - "LWWWWWL"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "W.....W"
+      - "W.....W"
+      - "LWWdWWL"
+  - y: 3
+    rows:
+      - "LLLLLLL"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "LLLLLLL"

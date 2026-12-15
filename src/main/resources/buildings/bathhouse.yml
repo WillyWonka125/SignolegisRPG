@@ -1,0 +1,61 @@
+id: bathhouse
+name: Bathhouse
+kind: BATHHOUSE
+sign:
+  - "The {adjective} Bath"
+  - "{family_name}'s Baths"
+size: {w: 9, d: 7}
+appears: {village: 0.0, town: 0.01, city: 0.02}
+zone: mid
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "P": $planks
+  "w": water
+  "C": cauldron
+  "B": barrel[facing=up]
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "N": {block: air, npc: bathkeeper}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SCBN...BS"
+      - "S.wwwww.S"
+      - "S.wwwww.S"
+      - "SP.....PS"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

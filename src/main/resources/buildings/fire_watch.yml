@@ -1,0 +1,52 @@
+id: fire_watch
+name: Fire Watch
+kind: FIRE_WATCH
+sign:
+  - "The Watch Bucket"
+  - "{given_name}'s Watch"
+  - "The {adjective} Ember"
+size: {w: 5, d: 5}
+appears: {village: 0.0, town: 0.01, city: 0.015}
+zone: any
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "P": $planks
+  "N": {block: air, npc: watchman}
+layers:
+  - y: 0
+    rows:
+      - "_____"
+      - "_____"
+      - "_____"
+      - "_____"
+      - "_____"
+  - y: 1
+    rows:
+      - "LSSSL"
+      - "SB.BS"
+      - "S.N.S"
+      - "S...S"
+      - "LSDSL"
+  - y: 2
+    rows:
+      - "LWWWL"
+      - "GPPPG"
+      - "WPPPW"
+      - "GPPPG"
+      - "LWdWL"
+  - y: 3
+    rows:
+      - "LLLLL"
+      - "L...L"
+      - "L...L"
+      - "L...L"
+      - "LLLLL"

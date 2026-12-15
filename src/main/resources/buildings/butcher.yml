@@ -1,0 +1,66 @@
+id: butcher
+name: Butcher
+kind: BUTCHER
+sign:
+  - "{family_name}'s Butchery"
+  - "The {adjective} Cleaver"
+  - "{given_name} the Butcher"
+size: {w: 7, d: 8}
+appears: {village: 0.0, town: 0.03, city: 0.03}
+zone: edge          # smelly: away from the centre
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "s": smoker[facing=front]
+  "K": oak_log[axis=y]
+  "c": {block: chest, facing: front, loot: VILLAGE_BUTCHER}
+  "N": {block: air, npc: butcher}
+layers:
+  - y: 0
+    rows:
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+  - y: 1
+    rows:
+      - "LSSSSSL"
+      - "SsBBBsS"
+      - "S.N.K.S"
+      - "S.....S"
+      - "S.K...S"
+      - "S.c...S"
+      - "S.....S"
+      - "LSSDSSL"
+  - y: 2
+    rows:
+      - "LWWWWWL"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "W.....W"
+      - "LWWdWWL"
+  - y: 3
+    rows:
+      - "LLLLLLL"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "LLLLLLL"

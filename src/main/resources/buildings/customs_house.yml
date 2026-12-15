@@ -1,0 +1,69 @@
+id: customs_house
+name: Customs House
+kind: CUSTOMS_HOUSE
+sign:
+  - "The Weigh House"
+  - "{family_name}'s Customs"
+  - "The {adjective} Scale"
+size: {w: 11, d: 9}
+appears: {village: 0.0, town: 0.01, city: 0.012}
+zone: edge          # by the gates and the roads
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "C": {block: chest, facing: front}
+  "P": $planks
+  "N": {block: air, npc: merchant}
+layers:
+  - y: 0
+    rows:
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSL"
+      - "SBBBB.BBBBS"
+      - "S.........S"
+      - "S..PPPPP..S"
+      - "S.N.......S"
+      - "S.C.......S"
+      - "S.........S"
+      - "S.........S"
+      - "LSSSSDSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWL"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "W.........W"
+      - "LWWWWdWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLL"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "LLLLLLLLLLL"

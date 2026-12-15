@@ -1,0 +1,69 @@
+id: hospital
+name: Hospital
+kind: HOSPITAL
+sign:
+  - "The {adjective} Infirmary"
+  - "{family_name}'s Hospital"
+size: {w: 11, d: 9}
+appears: {village: 0.0, town: 0.008, city: 0.012}
+zone: mid
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "w": white_wool
+  "c": cauldron
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: cleric}
+layers:
+  - y: 0
+    rows:
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSL"
+      - "SBBBBBBBBBS"
+      - "S.w.w.w.w.S"
+      - "S.........S"
+      - "S.w.w.w.w.S"
+      - "S..N...x..S"
+      - "Sc........S"
+      - "S.........S"
+      - "LSSSSDSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWL"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "LWWWWdWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLL"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "LLLLLLLLLLL"

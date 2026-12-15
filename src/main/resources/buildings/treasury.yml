@@ -1,0 +1,60 @@
+id: treasury
+name: Treasury
+kind: TREASURY
+sign:
+  - "The {adjective} Coffer"
+  - "{family_name}'s Vault"
+  - "The Strongbox"
+size: {w: 9, d: 7}
+appears: {village: 0.0, town: 0.005, city: 0.01}
+zone: core
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "I": iron_bars
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "C": {block: chest, facing: front}
+  "P": $planks
+  "N": {block: air, npc: chancellor}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SCC.C.CCS"
+      - "S.......S"
+      - "S..PPP..S"
+      - "S.N.....S"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "I.......I"
+      - "W.......W"
+      - "W.......W"
+      - "I.......I"
+      - "W.......W"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

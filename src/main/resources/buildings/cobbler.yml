@@ -1,0 +1,62 @@
+id: cobbler
+name: Cobbler
+kind: COBBLER
+sign:
+  - "{family_name}'s Boots"
+  - "The {adjective} Last"
+  - "{given_name} the Cobbler"
+size: {w: 7, d: 7}
+appears: {village: 0.0, town: 0.03, city: 0.03}
+zone: mid
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "T": crafting_table
+  "t": $slab
+  "c": {block: chest, facing: front}
+  "N": {block: air, npc: leatherworker}
+layers:
+  - y: 0
+    rows:
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+  - y: 1
+    rows:
+      - "LSSSSSL"
+      - "SBBBTBS"
+      - "S.N.t.S"
+      - "S.....S"
+      - "S.c...S"
+      - "S.....S"
+      - "LSSDSSL"
+  - y: 2
+    rows:
+      - "LWWWWWL"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "LWWdWWL"
+  - y: 3
+    rows:
+      - "LLLLLLL"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "LLLLLLL"

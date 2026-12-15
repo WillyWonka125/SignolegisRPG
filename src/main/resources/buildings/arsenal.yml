@@ -1,0 +1,67 @@
+id: arsenal
+name: Arsenal
+kind: ARSENAL
+sign:
+  - "The {adjective} Arsenal"
+  - "{family_name}'s Arsenal"
+  - "The {colour} Bolt"
+size: {w: 11, d: 8}
+appears: {town: 0.005, city: 0.01}
+zone: edge
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "P": $planks
+  "F": fletching_table
+  "A": anvil
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front, loot: VILLAGE_WEAPONSMITH}
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "N": {block: air, npc: weaponsmith}
+layers:
+  - y: 0
+    rows:
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSL"
+      - "SxBFN....AS"
+      - "SBxB.....BS"
+      - "S.........S"
+      - "S.........S"
+      - "S.........S"
+      - "S.........S"
+      - "LSSSSDSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWL"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "LWWWWdWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLL"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "LLLLLLLLLLL"

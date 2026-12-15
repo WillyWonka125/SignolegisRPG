@@ -1,0 +1,60 @@
+id: smokehouse
+name: Smokehouse
+kind: SMOKEHOUSE
+sign:
+  - "{family_name}'s Smokehouse"
+  - "The {adjective} Smoke"
+  - "{given_name} the Smoker"
+size: {w: 7, d: 7}
+appears: {village: 0.01, town: 0.02, city: 0.02}
+zone: edge          # smoke: away from the centre
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "M": smoker[facing=front]
+  "c": campfire
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: smokehouse}
+layers:
+  - y: 0
+    rows:
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+  - y: 1
+    rows:
+      - "LSSSSSL"
+      - "SM...BS"
+      - "SN....S"
+      - "S..c..S"
+      - "S.x...S"
+      - "S.....S"
+      - "LSSDSSL"
+  - y: 2
+    rows:
+      - "LSSSSSL"
+      - "S.....S"
+      - "S.....S"
+      - "S.....S"
+      - "S.....S"
+      - "S.....S"
+      - "LSSdSSL"
+  - y: 3
+    rows:
+      - "LLLLLLL"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "LLLLLLL"

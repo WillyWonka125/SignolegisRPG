@@ -1,0 +1,59 @@
+id: leper_house
+name: Leper House
+kind: LEPER_HOUSE
+sign:
+  - "The {adjective} Lazar"
+  - "{family_name}'s Lazar House"
+size: {w: 7, d: 7}
+appears: {village: 0.0, town: 0.005, city: 0.006}
+zone: edge
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "w": white_wool
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: cleric}
+layers:
+  - y: 0
+    rows:
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+  - y: 1
+    rows:
+      - "LSSSSSL"
+      - "S.w.w.S"
+      - "S.....S"
+      - "S.....S"
+      - "S.N.x.S"
+      - "S.....S"
+      - "LSSDSSL"
+  - y: 2
+    rows:
+      - "LWWWWWL"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "LWWdWWL"
+  - y: 3
+    rows:
+      - "LLLLLLL"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "LLLLLLL"

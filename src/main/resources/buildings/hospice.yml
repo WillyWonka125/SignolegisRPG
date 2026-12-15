@@ -1,0 +1,64 @@
+id: hospice
+name: Hospice
+kind: HOSPICE
+sign:
+  - "The {adjective} Refuge"
+  - "{given_name}'s Hospice"
+size: {w: 9, d: 8}
+appears: {village: 0.0, town: 0.006, city: 0.01}
+zone: mid
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "w": white_wool
+  "c": cauldron
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: cleric}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "S.w.w.w.S"
+      - "S.......S"
+      - "S.w.w.w.S"
+      - "S..N..x.S"
+      - "Sc......S"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

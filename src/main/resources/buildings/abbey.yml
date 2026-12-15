@@ -1,0 +1,79 @@
+id: abbey
+name: Abbey
+kind: ABBEY
+sign:
+  - "The {adjective} Abbey"
+  - "{family_name} Abbey"
+size: {w: 13, d: 11}
+appears: {village: 0.0, town: 0.005, city: 0.012}
+zone: mid
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "b": bookshelf
+  "A": smooth_stone
+  "c": candle
+  "o": oak_stairs[facing=front]
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front, loot: VILLAGE_TEMPLE}
+  "N": {block: air, npc: cleric}
+layers:
+  - y: 0
+    rows:
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSSSL"
+      - "SbbbbbbbbbbbS"
+      - "S..c..A..c..S"
+      - "S...........S"
+      - "S..oo.....ooS"
+      - "S..oo.....ooS"
+      - "S...........S"
+      - "S.N.........S"
+      - "SB........x.S"
+      - "S...........S"
+      - "LSSSSSDSSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWWWL"
+      - "G...........G"
+      - "W...........W"
+      - "G...........G"
+      - "W...........W"
+      - "G...........G"
+      - "W...........W"
+      - "G...........G"
+      - "W...........W"
+      - "G...........G"
+      - "LWWWWWdWWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLLLL"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "LLLLLLLLLLLLL"

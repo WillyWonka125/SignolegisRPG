@@ -1,0 +1,71 @@
+id: training_grounds
+name: Training Grounds
+kind: TRAINING_GROUNDS
+sign:
+  - "{family_name}'s Training Yard"
+  - "The {adjective} Quintain"
+  - "{given_name}'s Drill Hall"
+size: {w: 13, d: 9}
+appears: {village: 0.0, town: 0.01, city: 0.012}
+zone: mid
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "T": target
+  "h": hay_block
+  "B": "barrel[facing=up]"
+  "A": anvil
+  "R": {block: chest, facing: front, loot: VILLAGE_WEAPONSMITH}
+  "N": {block: air, npc: weaponsmith}
+layers:
+  - y: 0
+    rows:
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSSSL"
+      - "S.T.T.T.T.T.S"
+      - "S..h.....h..S"
+      - "SR..........S"
+      - "S...........S"
+      - "SB.........BS"
+      - "S.A.N.......S"
+      - "S...........S"
+      - "LSSSSSDSSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWWWL"
+      - "W...........W"
+      - "G...........G"
+      - "W...........W"
+      - "W...........W"
+      - "G...........G"
+      - "W...........W"
+      - "W...........W"
+      - "LWWWWWdWWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLLLL"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "LLLLLLLLLLLLL"

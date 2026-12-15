@@ -1,0 +1,74 @@
+id: monastery
+name: Monastery
+kind: MONASTERY
+sign:
+  - "The {adjective} Cloister"
+  - "Brother {given_name}"
+  - "{family_name}'s Friary"
+size: {w: 11, d: 9}
+appears: {village: 0.0, town: 0.008, city: 0.012}
+zone: mid
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "b": bookshelf
+  "l": "lectern[facing=back]"
+  "A": smooth_stone
+  "c": candle
+  "r": red_carpet
+  "o": oak_stairs[facing=front]
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front, loot: VILLAGE_TEMPLE}
+  "N": {block: air, npc: cleric}
+layers:
+  - y: 0
+    rows:
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSL"
+      - "SbbbbbbbbbS"
+      - "S.l.A.c...S"
+      - "S...N.....S"
+      - "S.rrrrr...S"
+      - "S.........S"
+      - "S.oo...oo.S"
+      - "S.B......xS"
+      - "LSSSSDSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWL"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "LWWWWdWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLL"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "LLLLLLLLLLL"

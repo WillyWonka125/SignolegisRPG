@@ -1,0 +1,67 @@
+id: armorer
+name: Armorer
+kind: ARMORER
+sign:
+  - "{family_name}'s Armoury"
+  - "The {adjective} Shield"
+  - "{given_name} the Armourer"
+size: {w: 8, d: 8}
+appears: {village: 0.0, town: 0.03, city: 0.03}
+zone: mid
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "F": furnace[facing=front]
+  "A": anvil[facing=front]
+  "T": smithing_table
+  "g": grindstone
+  "c": {block: chest, facing: front, loot: VILLAGE_ARMORER}
+  "N": {block: air, npc: armorer}
+layers:
+  - y: 0
+    rows:
+      - "________"
+      - "________"
+      - "________"
+      - "________"
+      - "________"
+      - "________"
+      - "________"
+      - "________"
+  - y: 1
+    rows:
+      - "LSSSSSSL"
+      - "SFF.TAAS"
+      - "S...N..S"
+      - "S......S"
+      - "S.c....S"
+      - "S......S"
+      - "S......S"
+      - "LSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWL"
+      - "W......W"
+      - "G......G"
+      - "W......W"
+      - "G......G"
+      - "W......W"
+      - "W......W"
+      - "LWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLL"
+      - "L......L"
+      - "L......L"
+      - "L......L"
+      - "L......L"
+      - "L......L"
+      - "L......L"
+      - "LLLLLLLL"

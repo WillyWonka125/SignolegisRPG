@@ -1,0 +1,71 @@
+id: siege_workshop
+name: Siege Workshop
+kind: SIEGE_WORKSHOP
+sign:
+  - "{family_name}'s Siegeworks"
+  - "The {adjective} Ram"
+  - "{given_name} the Engineer"
+size: {w: 11, d: 9}
+appears: {village: 0.0, town: 0.008, city: 0.012}
+zone: mid
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "t": "$log[axis=u]"
+  "T": crafting_table
+  "A": anvil
+  "B": "barrel[facing=up]"
+  "R": {block: chest, facing: front, loot: VILLAGE_TOOLSMITH}
+  "N": {block: air, npc: engineer}
+layers:
+  - y: 0
+    rows:
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSL"
+      - "Stttt.....S"
+      - "S.TN......S"
+      - "SA.......AS"
+      - "S.........S"
+      - "SR........S"
+      - "S....B...BS"
+      - "S.........S"
+      - "LSSSSDSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWL"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "W.........W"
+      - "LWWWWdWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLL"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "LLLLLLLLLLL"
