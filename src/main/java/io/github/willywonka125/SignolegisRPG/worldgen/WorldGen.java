@@ -194,6 +194,9 @@ public final class WorldGen implements Listener {
     public void reloadGenConfig() {
         io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.load(
                 new File(owner.getDataFolder(), "buildings"), getLogger());
+        io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.all().values().forEach(def ->
+                io.github.willywonka125.SignolegisRPG.worldgen.custom.CustomBuilder.badBlocks(def)
+                        .forEach(line -> getLogger().warning("Building " + line)));
         io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.force =
                 YamlConfiguration.loadConfiguration(configFile).getString("buildings.force", "").trim();
         config = YamlConfiguration.loadConfiguration(configFile);

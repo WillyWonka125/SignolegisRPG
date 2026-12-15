@@ -127,6 +127,26 @@ public final class CustomBuilder {
         };
     }
 
+    /**
+     * Legend entries the server rejects (block names are checked when the file loads; the [states] can only be
+     * checked on a running server).
+     * @return One line per bad entry.
+     */
+    public static java.util.List<String> badBlocks(BuildingDef def) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        Palette pal = new Palette(Palette.Climate.TEMPERATE, io.github.willywonka125.SignolegisRPG.worldgen.config.Style.TOWN,
+                new SplittableRandom(1));
+        for (var en : def.legend().entrySet()) {
+            String s = dataString(en.getValue(), Faces.sample(), pal, new SplittableRandom(1));
+            try {
+                Bukkit.createBlockData(s);
+            } catch (IllegalArgumentException ex) {
+                out.add(def.id() + " '" + en.getKey() + "': " + s + " is not a valid block");
+            }
+        }
+        return out;
+    }
+
     /** Parses a block-data string, or null (with one warning per string) if it's not valid. */
     public static BlockData data(String s, String owner) {
         BlockData cached = CACHE.get(s);

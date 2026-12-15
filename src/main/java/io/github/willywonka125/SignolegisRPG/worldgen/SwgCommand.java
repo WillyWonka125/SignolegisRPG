@@ -202,21 +202,11 @@ final class SwgCommand implements TabExecutor {
                 var all = io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.all();
                 var bad = io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.problems();
                 if (act.equals("check") || act.equals("reload")) {
-                    var pal = new io.github.willywonka125.SignolegisRPG.worldgen.gen.Palette(
-                            io.github.willywonka125.SignolegisRPG.worldgen.gen.Palette.Climate.TEMPERATE,
-                            io.github.willywonka125.SignolegisRPG.worldgen.config.Style.TOWN, new java.util.SplittableRandom(1));
-                    var faces = io.github.willywonka125.SignolegisRPG.worldgen.custom.CustomBuilder.Faces.sample();
                     int problems = 0;
                     for (var def : all.values()) {
-                        for (var en : def.legend().entrySet()) {
-                            String s = io.github.willywonka125.SignolegisRPG.worldgen.custom.CustomBuilder.dataString(
-                                    en.getValue(), faces, pal, new java.util.SplittableRandom(1));
-                            try {
-                                org.bukkit.Bukkit.createBlockData(s);
-                            } catch (IllegalArgumentException ex) {
-                                problems++;
-                                Chat.send(sender, ChatColor.RED + def.id() + " '" + en.getKey() + "': " + s + " is not a valid block");
-                            }
+                        for (String line : io.github.willywonka125.SignolegisRPG.worldgen.custom.CustomBuilder.badBlocks(def)) {
+                            problems++;
+                            Chat.send(sender, ChatColor.RED + line);
                         }
                     }
                     for (var e : bad.entrySet()) {
