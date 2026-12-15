@@ -461,7 +461,7 @@ final class SwgCommand implements TabExecutor {
     /**
      * /swg find site <building> (teleport) and /swg locate site <building> (show where): the nearest
      * settlement that plans a building of this kind, and the nearest such building in it. Uses the plan,
-     * so a building may be missing in the rare case its site was cancelled (water, steep ground).
+     * skipping settlements already surveyed as unbuildable (water, steep ground). One not surveyed yet can still turn out skipped.
      */
     private void findBuilding(Player player, String kindName, boolean teleport) {
         PoiKind kind;
@@ -479,6 +479,7 @@ final class SwgCommand implements TabExecutor {
         Location from = player.getLocation();
         int x = from.getBlockX(), z = from.getBlockZ(), checked = 0;
         for (var s : plugin.api().settlementsNear(world, x, z, 20000)) {
+            if (!s.exists()) continue; // surveyed and skipped: nothing is built there
             if (++checked > 80) break;
             io.github.willywonka125.SignolegisRPG.worldgen.api.PlannedBuilding best = null;
             double bestD = Double.MAX_VALUE;
