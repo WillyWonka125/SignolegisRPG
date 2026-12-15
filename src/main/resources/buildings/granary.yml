@@ -1,0 +1,62 @@
+id: granary
+name: Granary
+kind: GRANARY
+sign:
+  - "{family_name}'s Granary"
+  - "The {adjective} Sheaf"
+size: {w: 9, d: 8}
+appears: {village: 0.02, town: 0.03, city: 0.01}
+zone: edge
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "P": $planks
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "h": hay_block
+  "H": barrel[facing=up]
+  "x": {block: chest, facing: front, loot: VILLAGE_PLAINS_HOUSE}
+  "N": {block: air, npc: farmer}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LPPPPPPPL"
+      - "PhhH...xP"
+      - "PhhH...xP"
+      - "P.......P"
+      - "P.......P"
+      - "P.....N.P"
+      - "P.......P"
+      - "LPPPDPPPL"
+  - y: 2
+    rows:
+      - "LPPPPPPPL"
+      - "PhhH....P"
+      - "PhhH....P"
+      - "P.......P"
+      - "P.......P"
+      - "P.......P"
+      - "P.......P"
+      - "LPPPdPPPL"
+  - y: 3
+    rows:
+      - "LPPPPPPPL"
+      - "P.......P"
+      - "P.......P"
+      - "P.......P"
+      - "P.......P"
+      - "P.......P"
+      - "P.......P"
+      - "LPPPPPPPL"

@@ -1,0 +1,5 @@
+# Bundled buildings, one file name per line. Keep in step with this folder (BundledBuildingsTest checks).
+tanner.yml
+chandler.yml
+granary.yml
+well.yml

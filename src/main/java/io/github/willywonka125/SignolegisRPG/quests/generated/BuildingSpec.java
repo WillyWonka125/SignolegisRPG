@@ -41,6 +41,20 @@ record BuildingSpec(String id, List<String> kinds, String in) {
 			"blacksmith", "warehouse", "market_hall", "church", "cathedral", "manor", "castle", "palace", "stable",
 			"guardhouse", "dock", "barn", "tower", "gatehouse", "plaza");
 
+	/** Every kind a quest may name: the plan's kinds plus the data-driven building kinds (buildings/*.yml). */
+	static final Set<String> ALL_KINDS = allKinds();
+
+	private static Set<String> allKinds() {
+		Set<String> all = new java.util.HashSet<>(KINDS);
+		boolean on = false;
+		for (io.github.willywonka125.SignolegisRPG.worldgen.api.PoiKind k : io.github.willywonka125.SignolegisRPG.worldgen.api.PoiKind.values()) {
+			if (k == io.github.willywonka125.SignolegisRPG.worldgen.api.PoiKind.TAVERN) on = true;
+			if (on) all.add(k.name().toLowerCase(Locale.ROOT));
+			if (k == io.github.willywonka125.SignolegisRPG.worldgen.api.PoiKind.BARBER_SURGEON) break;
+		}
+		return Set.copyOf(all);
+	}
+
 	/** Placeholder groups that already mean something else. */
 	static final Set<String> RESERVED = Set.of("giver", "place", "reward", "zone", "boss", "relic", "item", "items", "player", "pay");
 
@@ -58,8 +72,8 @@ record BuildingSpec(String id, List<String> kinds, String in) {
 		} else if (s.isString("kind")) {
 			kinds.add(s.getString("kind").toLowerCase(Locale.ROOT));
 		}
-		if (kinds.isEmpty() || !KINDS.containsAll(kinds)) {
-			throw new IllegalArgumentException("building '" + id + "': kind must be one of " + KINDS);
+		if (kinds.isEmpty() || !ALL_KINDS.containsAll(kinds)) {
+			throw new IllegalArgumentException("building '" + id + "': kind must be one of " + ALL_KINDS);
 		}
 		String in = s.getString("in", settlements.contains("target") ? "target" : "giver").toLowerCase(Locale.ROOT);
 		if (!in.equals("giver") && !settlements.contains(in)) {

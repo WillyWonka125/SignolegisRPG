@@ -42,6 +42,10 @@ public final class BuildingNames {
             case BLACKSMITH -> fitting(id, List.of("{family_name}'s Forge", "The {adjective} Anvil", "The {colour} Hammer"));
             case WAREHOUSE -> fitting(id, List.of("{family_name} Storehouse", "{family_name} & Sons"));
             case MARKET -> "Market Hall";
+            case CUSTOM -> {
+                var def = io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.get(lot.bid());
+                yield def == null ? "" : def.signPatterns().isEmpty() ? def.name() : fitting(id, def.signPatterns());
+            }
             case CHURCH -> Words.fill("Church of St. {given_name}", id);
             case CATHEDRAL -> Words.fill("Cathedral of St. {given_name}", id);
             case HOUSE, ROW, TOWNHOUSE, COTTAGE, HALF_TIMBERED, WORKSHOP_HOUSE, APARTMENT ->
@@ -56,6 +60,13 @@ public final class BuildingNames {
             case INN, BAKERY, APOTHECARY, GUARDHOUSE, STABLE, DOCK, MANOR, SHOP, LIBRARY, BLACKSMITH, WAREHOUSE -> true;
             default -> false;
         };
+    }
+
+    /** Whether this lot's building hangs a name sign (data-driven buildings do when they list sign patterns). */
+    public static boolean hasSign(Lot lot) {
+        if (lot.prog() != Prog.CUSTOM) return hasSign(lot.prog());
+        var def = io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.get(lot.bid());
+        return def != null && !def.signPatterns().isEmpty();
     }
 
     /** The name broken into at most four sign lines. */

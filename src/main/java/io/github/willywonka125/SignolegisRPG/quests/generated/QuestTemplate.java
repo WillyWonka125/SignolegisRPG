@@ -72,7 +72,7 @@ public record QuestTemplate(String id, int weight, List<String> pools, boolean s
 	}
 	/** @return The kinds template.buildings may ask for, "home" first. */
 	public static List<String> buildingKinds() {
-		return BuildingSpec.KINDS.stream().sorted(java.util.Comparator.comparing((String k) -> !k.equals(BuildingSpec.HOME))
+		return BuildingSpec.ALL_KINDS.stream().sorted(java.util.Comparator.comparing((String k) -> !k.equals(BuildingSpec.HOME))
 				.thenComparing(k -> k)).toList();
 	}
 

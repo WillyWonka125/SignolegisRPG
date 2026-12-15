@@ -323,3 +323,9 @@ map-markers:
   margin-regions: 1
 
 debug: false
+
+# Data-driven buildings (buildings/*.yml in the plugin folder and in the jar; see docs/BUILDING_FORMAT.md).
+buildings:
+  # Testing aid: the id of one building. Half of all ordinary house lots in NEW settlements become it.
+  # Use /swg reload, then explore a newly generated settlement. Leave empty for normal generation.
+  force: ""
