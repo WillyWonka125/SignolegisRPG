@@ -36,7 +36,7 @@ chapters:
       - type: ENTER
         text: "Go to a village, town or city."
         in: [settlement]
-        say: ["Wren is nowhere. There is a note tucked into your Dicta, which was in your pocket the whole time.", "\"Get a job. Be boring. -W\""]
+        say: ["Wren is gone. Your Dicta is still in your pocket, and there's a note tucked inside it.", "\"Get a job. Be boring. -W\""]
 
   - id: be_boring
     title: "I.1 Be Boring"
@@ -46,7 +46,7 @@ chapters:
       - type: TALK
         text: "Find work. Ask Maud at a tavern or inn."
         in: [tavern, inn, alehouse, roadside_inn]
-        say: ["Maud: \"Sit. Eat. Be unremarkable.\"", "Maud: \"Then take this crate to the bakers. It's flour. You won't open it, because it's flour.\""]
+        say: ["Maud: \"Sit down and eat. Try not to be interesting.\"", "Maud: \"Then take this crate to the bakers. It's flour. You won't open it, because it's flour.\""]
       - type: DELIVER
         text: "Carry Maud's crate to a bakery, mill or granary. Do not open it."
         in: [bakery, mill, watermill, windmill, granary]
@@ -54,7 +54,7 @@ chapters:
       - type: FIND
         text: "Read what fell out, somewhere private: search inside any house."
         in: [house, boarding_house, cottage]
-        say: ["It is half a mark, drawn in brown ink. Looking at it makes your teeth warm.", "Under it, in another hand: \"tried the rest at the burying ground. if I'm not back, don't\""]
+        say: ["It is half a mark, drawn in brown ink. Looking at it makes your teeth warm.", "Under it, in different handwriting: \"tried the rest at the burying ground. if I'm not back, don't\""]
       - type: KILL
         text: "Go to a graveyard or a ruin and defeat 15 monsters there."
         in: [graveyard, ruins]
@@ -83,18 +83,18 @@ chapters:
       - type: FIND
         text: "Find the transport order. Search a prison, courthouse or town hall."
         in: [prison, courthouse, town_hall, guardhouse, barracks, keep]
-        say: ["ROUTE: below. SIGNED: for the Council. The line for a return date has been printed shut.", "The clerks say the Cavae don't use the roads. They use what was under the roads first."]
+        say: ["ROUTE: below. SIGNED: for the Council. Where the return date should go, the form is printed solid black.", "The clerks say the Cavae don't use the roads. They use the tunnels that were there before the roads."]
       - type: ENTER
         text: "Follow the cart underground: enter any dungeon."
         in: [dungeon]
-        say: ["Wheel ruts, in stone that is older than the kingdom. They are fresh."]
+        say: ["There are fresh wheel ruts in the stone. These tunnels are older than the kingdom."]
       - type: BOSS
         text: "Stop the cart. It's inside the dungeon."
         in: [dungeon]
         targets: [IRON_GOLEM]
         name: "The Carter"
         amount: 300
-        say: ["It folds up around a mark in its chest, and the mark goes out.", "The cart is empty. It was empty when it left."]
+        say: ["It collapses, and the glowing mark in its chest goes dark.", "The cart is empty. It was empty when it left."]
       - type: TALK
         text: "Go back to Maud at a tavern or inn."
         in: [tavern, inn, alehouse, roadside_inn]
