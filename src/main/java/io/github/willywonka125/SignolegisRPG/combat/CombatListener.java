@@ -231,7 +231,8 @@ public class CombatListener implements Listener {
 		if (killer == null || dead.getPersistentDataContainer().has(bossKey, PersistentDataType.STRING)) {
 			return; // bosses split their XP themselves
 		}
-		long xp = Math.max(1, Math.round(si.getProgression().mobXp(level, mobs.strengthOf(dead)) * mobs.xpFactor(dead)));
+		long xp = Math.max(1, Math.round(si.getProgression().mobXp(level, mobs.strengthOf(dead)) * mobs.xpFactor(dead)
+				* si.getExploitGuards().killFactor(killer, dead.getLocation())));
 		long given = si.getLevels().giveXp(killer, xp);
 		String hit = lastPopup.remove(killer.getUniqueId());
 		actionBar(killer, (hit != null ? hit + ChatColor.DARK_GRAY + "  ☠  " : "") + ChatColor.AQUA + "+" + Levels.format(given) + " XP");

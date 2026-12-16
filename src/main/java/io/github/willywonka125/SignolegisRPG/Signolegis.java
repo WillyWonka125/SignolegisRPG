@@ -127,6 +127,8 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	/** Player data in SQLite; null when features.database is off or the database couldn't open. */
 	private io.github.willywonka125.SignolegisRPG.core.PlayerStore playerStore = null;
 	private io.github.willywonka125.SignolegisRPG.core.AdminTools adminTools = null;
+	private io.github.willywonka125.SignolegisRPG.core.ExploitGuards exploitGuards = null;
+	private io.github.willywonka125.SignolegisRPG.cities.Cities cities = null;
 
 	// Theme!
 	ChatColor notYetColor = ChatColor.DARK_RED;
@@ -254,6 +256,12 @@ public void onEnable() {
 		var mainMenu = new io.github.willywonka125.SignolegisRPG.core.MainMenu(this);
 		getCommand("menu").setExecutor(mainMenu);
 		getServer().getPluginManager().registerEvents(mainMenu, this);
+		cities = new io.github.willywonka125.SignolegisRPG.cities.Cities(this);
+		getCommand("services").setExecutor(cities);
+		getServer().getPluginManager().registerEvents(cities, this);
+		cities.start();
+		exploitGuards = new io.github.willywonka125.SignolegisRPG.core.ExploitGuards(this);
+		getServer().getPluginManager().registerEvents(exploitGuards, this);
 		getLogger().info("SignolegisRPG is starting");
 		getServer().getPluginManager().registerEvents(ch, this);
 		getServer().getPluginManager().registerEvents(gu, this);
@@ -683,7 +691,7 @@ public void onEnable() {
 
    private static final List<String> SUBCOMMANDS = List.of("help", "listlores", "registerlore", "getlore", "deletelore",
 		   "registerchest", "deletechest", "listchests", "chesteditor", "resetrefills", "quest", "npcquest", "gen",
-		   "givers", "level", "gear", "feedback", "selftest", "coins", "reload", "confirm");
+		   "givers", "level", "gear", "feedback", "selftest", "coins", "shopcheck", "reload", "confirm");
 
    @Override
    public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
@@ -766,6 +774,8 @@ public void onEnable() {
    public io.github.willywonka125.SignolegisRPG.combat.MobLevels getMobLevels() { return mobLevels; }
    public io.github.willywonka125.SignolegisRPG.combat.PlayerStats getPlayerStats() { return playerStats; }
    public WorldGen getWorldGen() { return worldGen; }
+   public io.github.willywonka125.SignolegisRPG.core.ExploitGuards getExploitGuards() { return exploitGuards; }
+   public io.github.willywonka125.SignolegisRPG.cities.Cities getCities() { return cities; }
    public io.github.willywonka125.SignolegisRPG.core.PlayerStore getPlayerStore() { return playerStore; }
    public QuestEditor getQuestEditor() { return questEditor; }
    public GenCommand getGenCommand() { return genCommand; }

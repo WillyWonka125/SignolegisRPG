@@ -11,7 +11,7 @@ import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.quests.rewards.MoneyReward;
 import io.github.willywonka125.SignolegisRPG.util.Chat;
 
-/** /sg selftest and /sg coins. Both work from the console too. */
+/** /sg selftest, /sg coins and /sg shopcheck. All work from the console too. */
 public final class AdminTools {
 
 	private final Signolegis si;
@@ -27,6 +27,10 @@ public final class AdminTools {
 		}
 		if (args[0].equalsIgnoreCase("selftest")) {
 			selftest(sender);
+			return true;
+		}
+		if (args[0].equalsIgnoreCase("shopcheck")) {
+			si.getExploitGuards().shopcheck(sender);
 			return true;
 		}
 		if (args[0].equalsIgnoreCase("coins")) {

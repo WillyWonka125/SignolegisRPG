@@ -40,6 +40,9 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.cities.Cities;
+import io.github.willywonka125.SignolegisRPG.cities.CityMenu;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
 import io.github.willywonka125.SignolegisRPG.combat.Stat;
 import io.github.willywonka125.SignolegisRPG.combat.StatBlock;
 import io.github.willywonka125.SignolegisRPG.progression.GearSet;
@@ -351,7 +354,30 @@ public final class MainMenu implements Listener, CommandExecutor {
 					ChatColor.GRAY + "Your 14 skills and their abilities.", "", ChatColor.YELLOW + "Click to open"), Page.SKILLS);
 			link(24, icon(Material.BOOK, ChatColor.AQUA + "Codex",
 					ChatColor.GRAY + "Zones, rarities, armor sets and how things work.", "", ChatColor.YELLOW + "Click to open"), Page.CODEX);
-			inv.setItem(29, locked(Material.ENDER_PEARL, "Fast travel", "Arrives with waystones, in Phase 2."));
+			Cities cities = si.getCities();
+			if (cities.on("fast_travel")) {
+				button(29, icon(Material.ENDER_PEARL, ChatColor.GOLD + "Fast travel",
+						ChatColor.GRAY + "Go back to any village, town or city you've been to.", "", ChatColor.YELLOW + "Click to open"),
+						() -> CityMenu.openTravel(si, cities, player, 0));
+			} else {
+				inv.setItem(29, locked(Material.ENDER_PEARL, "Fast travel", "Turned off on this server."));
+			}
+			PlaceRef town = cities.on("contracts") ? cities.settlementAt(player) : null;
+			if (town != null) {
+				button(38, icon(Material.EMERALD, ChatColor.GREEN + "Contracts",
+						ChatColor.GRAY + "Daily and weekly jobs in " + town.name() + ".", "", ChatColor.YELLOW + "Click to open"),
+						() -> CityMenu.openContracts(si, cities, player, town));
+			} else {
+				inv.setItem(38, locked(Material.EMERALD, "Contracts", "Walk into a village, town or city to see its jobs."));
+			}
+			PlaceRef building = cities.on("building_services") ? cities.serviceBuildingAt(player) : null;
+			if (building != null) {
+				button(42, icon(Material.BELL, ChatColor.GOLD + "This building",
+						ChatColor.GRAY + "See what's on offer here.", "", ChatColor.YELLOW + "Click to open"),
+						() -> player.performCommand("services"));
+			} else {
+				inv.setItem(42, locked(Material.BELL, "Building services", "Step inside a tavern, bathhouse, church or guildhall."));
+			}
 			inv.setItem(31, locked(Material.CHEST, "Collections", "Arrives with the bestiary, in Phase 3."));
 			inv.setItem(33, locked(Material.PLAYER_HEAD, "Party", "Arrives with dungeons, in Phase 4."));
 			link(40, icon(Material.COMPARATOR, ChatColor.WHITE + "Settings",

@@ -10,6 +10,59 @@ features:
   database: true
   # Record every coin the plugin gives or takes, for /sg coins. Needs the database.
   coin_log: true
+  # Taverns, bathhouses, churches and guildhalls do things. Needs the database.
+  building_services: true
+  # Travel back to settlements you've been to, from the main menu. Needs the database.
+  fast_travel: true
+  # Daily and weekly jobs in every settlement. Needs the database.
+  contracts: true
+  # Less XP for camping one spot, and a minimum level to pay or trade with other players.
+  exploit_guards: true
+
+cities:
+  # Which buildings offer what: TAVERN, BATHHOUSE, ABBEY or CONTRACTS. The key is the building's kind.
+  services:
+    inn: TAVERN
+    roadside_inn: TAVERN
+    tavern: TAVERN
+    alehouse: TAVERN
+    bathhouse: BATHHOUSE
+    church: ABBEY
+    cathedral: ABBEY
+    chapel: ABBEY
+    abbey: ABBEY
+    monastery: ABBEY
+    convent: ABBEY
+    shrine: ABBEY
+    guildhall: CONTRACTS
+    town_hall: CONTRACTS
+    market_hall: CONTRACTS
+    prison: CONTRACTS
+    guardhouse: CONTRACTS
+  prices:
+    tavern: 25
+    bathhouse: 40
+    abbey_curse: 300
+  travel:
+    base: 20
+    per_1000_blocks: 10
+    max: 500
+    other_world: 250
+  contracts:
+    # A daily contract pays base + per_level x the zone's quest level. Weekly ones pay four times that.
+    coins_base: 60
+    coins_per_level: 3
+    # Most daily contracts one player can finish per day, over all settlements.
+    daily_limit: 9
+
+exploit_guards:
+  # After this many mob kills in one chunk within the window, kills there give less XP.
+  grind:
+    full_kills: 40
+    minutes: 10
+    xp_factor: 0.25
+  # Level needed to use /pay and /trade.
+  transfer_min_level: 5
 
 quests:
   hud:

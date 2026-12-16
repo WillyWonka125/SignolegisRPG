@@ -44,6 +44,10 @@ public final class PlayerStore {
 
 	public static final String QUESTS = "quests";
 	public static final String SKILLS = "skills";
+	/** Discovered waystones. Database only: no older version has a file for these. */
+	public static final String TRAVEL = "travel";
+	/** Taken and finished contracts. Database only. */
+	public static final String CONTRACTS = "contracts";
 
 	/** A YAML file newer than our last write by more than this was changed by something else. */
 	private static final long CHANGED_MARGIN_MS = 5_000;
@@ -60,6 +64,8 @@ public final class PlayerStore {
 		this.db = db;
 		sections.put(QUESTS, new ConcurrentHashMap<>());
 		sections.put(SKILLS, new ConcurrentHashMap<>());
+		sections.put(TRAVEL, new ConcurrentHashMap<>());
+		sections.put(CONTRACTS, new ConcurrentHashMap<>());
 	}
 
 	/**
@@ -285,6 +291,18 @@ public final class PlayerStore {
 				touch();
 			} catch (SQLException | IOException ex) {
 				log.log(Level.SEVERE, "Could not save skills", ex);
+			}
+		});
+	}
+
+	/** Saves one player's data in a section that has no YAML copy. */
+	public void save(String section, UUID id, String text) {
+		sections.get(section).put(id, text);
+		worker.execute(() -> {
+			try {
+				upsert(id, section, text);
+			} catch (SQLException ex) {
+				log.log(Level.SEVERE, "Could not save " + section + " data for " + id, ex);
 			}
 		});
 	}
