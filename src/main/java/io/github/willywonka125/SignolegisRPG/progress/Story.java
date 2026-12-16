@@ -16,7 +16,16 @@ import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.GameMode;
 import org.bukkit.Sound;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Villager;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.util.Vector;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -50,7 +59,7 @@ import io.github.willywonka125.SignolegisRPG.util.Chat;
  */
 public final class Story implements Listener {
 
-	enum Type { TALK, DELIVER, FIND, ENTER, KILL, BOSS, PAY, WAIT, LEVEL }
+	enum Type { ARRIVE, TALK, DELIVER, FIND, ENTER, KILL, BOSS, PAY, WAIT, LEVEL }
 
 	/**
 	 * One step of a chapter.
@@ -63,8 +72,16 @@ public final class Story implements Listener {
 
 	record Chapter(String id, String title, int level, int coins, List<Step> steps) { }
 
+	private static final List<String> WREN = List.of("wren");
+
 	private final Signolegis si;
 	private final NamespacedKey bossKey;
+	private final NamespacedKey wrenKey;
+	private final NamespacedKey strokeKey;
+	/** Each player's Wren, while they're around. Only that player can see them. */
+	private final Map<UUID, UUID> wrens = new HashMap<>();
+	/** Seconds each player has been online towards Wren's arrival; written to the database now and then. */
+	private final Map<UUID, Integer> online = new HashMap<>();
 	private List<Chapter> chapters = List.of();
 	/** Each player's story boss, while it's alive. */
 	private final Map<UUID, UUID> bosses = new HashMap<>();
@@ -72,6 +89,8 @@ public final class Story implements Listener {
 	public Story(Signolegis instance) {
 		si = instance;
 		bossKey = new NamespacedKey(instance, "story_boss");
+		wrenKey = new NamespacedKey(instance, "story_wren");
+		strokeKey = new NamespacedKey(instance, "story_stroke");
 	}
 
 	public boolean on() {
@@ -100,7 +119,7 @@ public final class Story implements Listener {
 		Bukkit.getScheduler().runTaskTimer(si, () -> {
 			if (on()) {
 				for (Player p : Bukkit.getOnlinePlayers()) {
-					checkEnter(p);
+					tick(p);
 				}
 			}
 		}, 60L, 40L);
@@ -115,6 +134,228 @@ public final class Story implements Listener {
 			}
 		}
 		bosses.clear();
+		for (UUID id : List.copyOf(wrens.keySet())) {
+			removeWren(id);
+		}
+		for (Player p : Bukkit.getOnlinePlayers()) {
+			saveOnline(p);
+		}
+	}
+
+	/** @return Whether the story has shown itself to this player yet. Before Wren arrives there is no story. */
+	public boolean revealed(Player p) {
+		if (!on()) {
+			return false;
+		}
+		YamlConfiguration d = data(p);
+		Step s = step(d);
+		return d.getInt("chapter") > 0 || s != null && s.type() != Type.ARRIVE;
+	}
+
+	private void saveOnline(Player p) {
+		Integer seconds = online.get(p.getUniqueId());
+		if (seconds == null) {
+			return;
+		}
+		YamlConfiguration d = data(p);
+		Step s = step(d);
+		if (s != null && s.type() == Type.ARRIVE) {
+			d.set("count", seconds);
+			save(p, d);
+		}
+	}
+
+	/** Every two seconds, for each player online. */
+	private void tick(Player p) {
+		if (p.getGameMode() == GameMode.SPECTATOR || p.isDead()) {
+			return;
+		}
+		YamlConfiguration d = data(p);
+		if (!d.getBoolean("started") && d.getInt("chapter") == 0 && chapters.get(0).steps().get(0).type() == Type.ARRIVE) {
+			d.set("started", true);
+			d.set("step", 0);
+			save(p, d);
+		}
+		Step s = step(d);
+		UUID id = p.getUniqueId();
+		if (s == null || !s.in().equals(WREN)) {
+			removeWren(id);
+		}
+		if (s == null) {
+			return;
+		}
+		if (s.type() == Type.ARRIVE) {
+			int seconds = online.getOrDefault(id, d.getInt("count")) + 2;
+			if (seconds >= si.getConfig().getInt("story.wren_after_seconds", 1020)) {
+				online.remove(id);
+				advance(p, d);
+				spawnWren(p);
+			} else {
+				online.put(id, seconds);
+				if (seconds % 30 < 2) {
+					saveOnline(p);
+				}
+			}
+		} else if (s.type() == Type.ENTER && inPlace(p, s.in())) {
+			advance(p, d);
+		} else if (s.in().equals(WREN) && wren(p) == null) {
+			spawnWren(p);
+		}
+	}
+
+	// -- Wren ---------------------------------------
+
+	private Entity wren(Player p) {
+		UUID id = wrens.get(p.getUniqueId());
+		Entity e = id == null ? null : Bukkit.getEntity(id);
+		return e != null && e.isValid() && e.getWorld().equals(p.getWorld()) ? e : null;
+	}
+
+	private void removeWren(UUID player) {
+		UUID id = wrens.remove(player);
+		Entity e = id == null ? null : Bukkit.getEntity(id);
+		if (e != null) {
+			e.remove();
+		}
+	}
+
+	/** Puts Wren a short walk from the player and has them walk up. */
+	private void spawnWren(Player p) {
+		removeWren(p.getUniqueId());
+		Vector away = p.getLocation().getDirection().setY(0);
+		if (away.lengthSquared() < 0.01) {
+			away = new Vector(1, 0, 0);
+		}
+		Location at = p.getLocation().add(away.normalize().multiply(7));
+		int ground = p.getWorld().getHighestBlockYAt(at) + 1;
+		// Underground or under a roof the surface is the wrong place, so appear beside the player.
+		at = Math.abs(ground - p.getLocation().getY()) <= 4 ? new Location(p.getWorld(), at.getX(), ground, at.getZ()) : p.getLocation();
+		Villager w = p.getWorld().spawn(at, Villager.class, v -> {
+			v.setVisibleByDefault(false);
+			v.setCustomName(ChatColor.AQUA + "Wren");
+			v.setCustomNameVisible(true);
+			v.setAI(false);
+			v.setInvulnerable(true);
+			v.setSilent(true);
+			v.setCollidable(false);
+			v.setPersistent(false);
+			v.getPersistentDataContainer().set(wrenKey, PersistentDataType.STRING, p.getUniqueId().toString());
+		});
+		if (!w.isValid()) {
+			return;
+		}
+		p.showEntity(si, w);
+		wrens.put(p.getUniqueId(), w.getUniqueId());
+		Bukkit.getScheduler().runTaskTimer(si, task -> {
+			if (!w.isValid() || !p.isOnline() || !w.getWorld().equals(p.getWorld())) {
+				task.cancel();
+				return;
+			}
+			Location from = w.getLocation();
+			Vector to = p.getLocation().toVector().subtract(from.toVector());
+			double distance = to.length();
+			if (distance > 24) {
+				removeWren(p.getUniqueId());
+				task.cancel();
+				return;
+			}
+			Location next = from.clone();
+			if (distance > 2.5) {
+				next.add(to.clone().normalize().multiply(0.14));
+			}
+			if (to.lengthSquared() > 0.01) {
+				next.setDirection(to);
+			}
+			w.teleport(next);
+		}, 2L, 2L);
+	}
+
+	private boolean isWren(Entity e) {
+		return e.getPersistentDataContainer().has(wrenKey, PersistentDataType.STRING);
+	}
+
+	@EventHandler(priority = EventPriority.LOW)
+	public void onTalkToWren(PlayerInteractEntityEvent e) {
+		if (!isWren(e.getRightClicked())) {
+			return;
+		}
+		e.setCancelled(true);
+		Player p = e.getPlayer();
+		if (e.getHand() != EquipmentSlot.HAND || !e.getRightClicked().getUniqueId().equals(wrens.get(p.getUniqueId())) || !on()) {
+			return;
+		}
+		Step s = step(data(p));
+		if (s != null && s.in().equals(WREN)) {
+			act(p);
+		}
+	}
+
+	// -- Wren's stroke: one stone block, one hit ----
+
+	private boolean stroked(ItemStack item) {
+		return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(strokeKey, PersistentDataType.BYTE);
+	}
+
+	private void giveStroke(Player p) {
+		for (ItemStack it : p.getInventory().getStorageContents()) {
+			if (it != null && it.getType().name().endsWith("_PICKAXE")) {
+				mark(it);
+				return;
+			}
+		}
+		ItemStack pick = new ItemStack(Material.WOODEN_PICKAXE);
+		mark(pick);
+		Rewards.giveItem(p, pick);
+	}
+
+	private void mark(ItemStack item) {
+		ItemMeta meta = item.getItemMeta();
+		meta.getPersistentDataContainer().set(strokeKey, PersistentDataType.BYTE, (byte) 1);
+		item.setItemMeta(meta);
+	}
+
+	private static boolean plainStone(Material m) {
+		return switch (m) {
+			case STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF -> true;
+			default -> false;
+		};
+	}
+
+	@EventHandler(ignoreCancelled = true)
+	public void onStrokeHit(BlockDamageEvent e) {
+		if (stroked(e.getItemInHand()) && plainStone(e.getBlock().getType())) {
+			e.setInstaBreak(true);
+		}
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onStrokeSpent(BlockBreakEvent e) {
+		ItemStack tool = e.getPlayer().getInventory().getItemInMainHand();
+		if (stroked(tool) && plainStone(e.getBlock().getType())) {
+			ItemMeta meta = tool.getItemMeta();
+			meta.getPersistentDataContainer().remove(strokeKey);
+			tool.setItemMeta(meta);
+			e.getPlayer().playSound(e.getPlayer().getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.7f);
+		}
+	}
+
+	private boolean atTarget(Player p, Step s) {
+		if (!s.in().equals(WREN)) {
+			return inBuilding(p, s.in());
+		}
+		Entity w = wren(p);
+		return w != null && w.getLocation().distance(p.getLocation()) < 8;
+	}
+
+	private void notThere(Player p, Step s) {
+		if (s.in().equals(WREN)) {
+			if (wren(p) == null) {
+				spawnWren(p);
+			}
+			Chat.error(p, "Wren is on their way over. Right-click them when they reach you.");
+		} else {
+			Chat.error(p, "You need to be inside the right building: " + String.join(", ", s.in()).replace('_', ' ') + ".");
+		}
 	}
 
 	/** @throws IllegalArgumentException if a chapter or step is written wrong */
@@ -275,19 +516,23 @@ public final class Story implements Listener {
 		}
 		Step s = step(d);
 		switch (s.type()) {
+			case ARRIVE -> { }
 			case TALK, FIND -> {
-				if (inBuilding(p, s.in())) {
+				if (atTarget(p, s)) {
 					advance(p, d);
 				} else {
-					Chat.error(p, "You need to be inside the right building: " + String.join(", ", s.in()).replace('_', ' ') + ".");
+					notThere(p, s);
 				}
 			}
 			case DELIVER -> {
-				if (!inBuilding(p, s.in())) {
-					Chat.error(p, "You need to be inside the right building: " + String.join(", ", s.in()).replace('_', ' ') + ".");
+				if (!atTarget(p, s)) {
+					notThere(p, s);
 				} else if (!s.targets().isEmpty() && !take(p, s.targets(), s.amount())) {
 					Chat.error(p, "You don't have the " + s.amount() + " items yet.");
 				} else {
+					if (s.name().equals("stroke")) {
+						giveStroke(p);
+					}
 					advance(p, d);
 				}
 			}
@@ -367,16 +612,11 @@ public final class Story implements Listener {
 			hp.setBaseValue(s.amount());
 			boss.setHealth(s.amount());
 		}
+		if (boss instanceof Mob mob) {
+			mob.setTarget(p);
+		}
 		bosses.put(p.getUniqueId(), boss.getUniqueId());
 		p.playSound(at, Sound.ENTITY_WITHER_SPAWN, 0.4f, 1.4f);
-	}
-
-	private void checkEnter(Player p) {
-		YamlConfiguration d = data(p);
-		Step s = step(d);
-		if (s != null && s.type() == Type.ENTER && inPlace(p, s.in())) {
-			advance(p, d);
-		}
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR)
@@ -421,7 +661,8 @@ public final class Story implements Listener {
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onLoad(EntitiesLoadEvent e) {
 		for (Entity entity : e.getEntities()) {
-			if (entity.getPersistentDataContainer().has(bossKey, PersistentDataType.STRING) && !bosses.containsValue(entity.getUniqueId())) {
+			if (entity.getPersistentDataContainer().has(bossKey, PersistentDataType.STRING) && !bosses.containsValue(entity.getUniqueId())
+					|| isWren(entity) && !wrens.containsValue(entity.getUniqueId())) {
 				entity.remove();
 			}
 		}
@@ -429,6 +670,9 @@ public final class Story implements Listener {
 
 	@EventHandler
 	public void onQuit(PlayerQuitEvent e) {
+		saveOnline(e.getPlayer());
+		online.remove(e.getPlayer().getUniqueId());
+		removeWren(e.getPlayer().getUniqueId());
 		UUID id = bosses.remove(e.getPlayer().getUniqueId());
 		Entity boss = id == null ? null : Bukkit.getEntity(id);
 		if (boss != null) {
@@ -474,9 +718,10 @@ public final class Story implements Listener {
 			}
 			lore.add("");
 			lore.add(ChatColor.YELLOW + switch (s.type()) {
-				case TALK -> "Click here once you're inside to talk";
+				case ARRIVE -> "";
+				case TALK -> s.in().equals(WREN) ? "Right-click Wren, or click here next to them" : "Click here once you're inside to talk";
 				case FIND -> "Click here once you're inside to search";
-				case DELIVER -> "Click here once you're inside to hand over";
+				case DELIVER -> s.in().equals(WREN) ? "Right-click Wren with the items on you" : "Click here once you're inside to hand over";
 				case PAY -> "Click to pay";
 				case WAIT -> "Click to see if it's ready";
 				case LEVEL -> "Click when you've reached the level";

@@ -65,20 +65,26 @@ Collections and bestiary
 
 Factions
 - [ ] The shield icon in `/menu` shows five factions, all at Stranger.
-- [ ] Discover two new waystones (walk into two new settlements): The Chancery becomes Known, and fast travel fares drop 5%.
-- [ ] Finish a "defeat" contract: your standing with the Marchwardens goes up.
-- [ ] Finish a delivery contract: your standing with the Free Charters goes up.
+- [ ] Discover two new waystones (walk into two new settlements): The Ordinance becomes Known, and fast travel fares drop 5%.
+- [ ] Finish a "defeat" contract: your standing with the Delvers goes up.
+- [ ] Finish a delivery contract: your standing with the Free Guilds goes up.
 
-Story (Prologue and Act I)
-- [ ] The candle icon in `/menu` opens The story, with 4 chapters and only the Prologue open.
-- [ ] Begin the Prologue. Click "What to do now" outside a church: it tells you where to go. Inside a church: it moves on.
-- [ ] Hand in 8 plain logs inside a blacksmith or cooper. The logs are taken.
-- [ ] Kill 6 zombies: the count on the story page goes up and the step finishes.
-- [ ] In a settlement, click the Hobb step: a named zombie appears. Kill it and the step finishes.
-- [ ] Finish the last church step: you get coins, XP and a "Chapter complete" title.
-- [ ] I.1 opens at level 5. Walking into a village, and later into ruins, ticks those steps by itself.
-- [ ] I.2: the fee takes 120 coins, and the wait step makes you wait two minutes.
-- [ ] I.3: the Considerate Man only appears when you click the step inside a dungeon.
+Story: Prologue
+To skip the 17 minute wait, set `story: wren_after_seconds: 30` in `plugins/SignolegisRPG/config.yml` and run `/sg reload`.
+- [ ] Your hotbar has a book called Your Dicta, and right-clicking it opens the menu (no more compass).
+- [ ] Before Wren arrives, the menu shows blank "Obligations" paper where the story will be, and nothing prompts you.
+- [ ] After the wait, Wren walks up to you. Right-click them and they talk.
+- [ ] With a second player online: they can't see your Wren.
+- [ ] Right-click Wren with fewer than 16 logs: nothing is taken. With 16 plain logs: they are taken.
+- [ ] Bring 8 cobblestone. Your pickaxe breaks the next stone block in one hit, and only that one.
+- [ ] Walk into a village: Wren's note appears and you get coins, XP and "Chapter complete".
+- [ ] Log out partway through the wait and back in: the wait carries on and does not start over.
+
+Story: Act I
+- [ ] I.1 opens at level 5 from the candle icon. Each building step tells you where to go if you click it in the wrong place.
+- [ ] The Misspelled (a husk) only appears when you click that step in a graveyard or ruin.
+- [ ] I.2 opens at level 12. The Carter (an iron golem) appears in a dungeon and attacks you.
+- [ ] Finishing with Maud at a tavern ends Act I, and the story page says "To be continued".
 - [ ] Tell me if any step asks for a building you can't find in your world. Those are easy to change in `story.yml`.
 
 ## If something is wrong

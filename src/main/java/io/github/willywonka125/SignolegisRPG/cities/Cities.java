@@ -208,7 +208,7 @@ public final class Cities implements Listener, CommandExecutor {
 
 	/** What a service costs this player, after their faction discount. */
 	double price(Player player, String service, double fallback) {
-		Faction faction = service.equals("abbey_curse") ? Faction.LANTERN : Faction.CHARTERS;
+		Faction faction = service.equals("abbey_curse") ? Faction.LAMPLIT : Faction.GUILDS;
 		double full = si.getConfig().getDouble("cities.prices." + service, fallback);
 		return Math.round(full * (1 - 0.10 * si.getReputation().rank(player, faction)));
 	}
@@ -330,7 +330,7 @@ public final class Cities implements Listener, CommandExecutor {
 		known.set(key + ".y", at.getY());
 		known.set(key + ".z", at.getZ());
 		store().save(PlayerStore.TRAVEL, player.getUniqueId(), known.saveToString());
-		si.getReputation().add(player, Faction.CHANCERY, 50);
+		si.getReputation().add(player, Faction.ORDINANCE, 50);
 		player.sendTitle(ChatColor.GOLD + place.name(), ChatColor.GRAY + "Waystone discovered", 10, 50, 15);
 		player.playSound(at, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1f);
 		Chat.ok(player, "You can now fast travel to " + place.name() + " from the main menu.");
@@ -359,7 +359,7 @@ public final class Cities implements Listener, CommandExecutor {
 		}
 		double full = fare(Math.hypot(to.x() - player.getLocation().getX(), to.z() - player.getLocation().getZ()),
 				c.getDouble("cities.travel.base", 20), c.getDouble("cities.travel.per_1000_blocks", 10), c.getDouble("cities.travel.max", 500));
-		return Math.round(full * (1 - 0.05 * si.getReputation().rank(player, Faction.CHANCERY)));
+		return Math.round(full * (1 - 0.05 * si.getReputation().rank(player, Faction.ORDINANCE)));
 	}
 
 	static double fare(double blocks, double base, double per1000, double max) {
@@ -453,7 +453,7 @@ public final class Cities implements Listener, CommandExecutor {
 	int coinsFor(Player player, PlaceRef settlement, Contract c) {
 		int base = ContractBoard.coins(c, si.getProgression().zoneAt(settlement.x(), settlement.z()).questLevel(),
 				si.getConfig().getDouble("cities.contracts.coins_base", 60), si.getConfig().getDouble("cities.contracts.coins_per_level", 3));
-		int ranks = si.getReputation().townRank(player, placeKey(settlement)) + (c.kill() ? si.getReputation().rank(player, Faction.MARCHWARDENS) : 0);
+		int ranks = si.getReputation().townRank(player, placeKey(settlement)) + (c.kill() ? si.getReputation().rank(player, Faction.DELVERS) : 0);
 		return (int) Math.round(base * (1 + 0.05 * ranks));
 	}
 
@@ -521,9 +521,9 @@ public final class Cities implements Listener, CommandExecutor {
 		int coins = coinsFor(player, settlement, c);
 		int standing = c.weekly() ? 160 : 40;
 		si.getReputation().addTown(player, placeKey(settlement), settlement.name(), standing);
-		si.getReputation().add(player, c.kill() ? Faction.MARCHWARDENS : Faction.CHARTERS, standing);
+		si.getReputation().add(player, c.kill() ? Faction.DELVERS : Faction.GUILDS, standing);
 		if (c.target().equals("ZOMBIE") || c.target().equals("SKELETON")) {
-			si.getReputation().add(player, Faction.LANTERN, standing);
+			si.getReputation().add(player, Faction.LAMPLIT, standing);
 		}
 		int level = si.getLevels().getLevel(player);
 		long xp = Math.max(1, Math.round(si.getProgression().xpToNext(level) * (c.weekly() ? 0.25 : 0.06)));
