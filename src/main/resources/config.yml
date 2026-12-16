@@ -36,6 +36,31 @@ features:
   skill_perks: true
   # One screen for upgrading and reforging, at smithing tables and blast furnaces.
   forge: true
+  # The Market page in the menu (needs CrownEconomy, which has the auction house and trading).
+  market: true
+  # Sieges, warlords and eruptions at generated places. Needs a generated world.
+  world_events: true
+  # Wanted monsters at generated ruins and sites. Needs the database and a generated world.
+  bounties: true
+  # Keys that call up a boss in a generated ruin or dungeon.
+  boss_keys: true
+
+events:
+  # A world event is picked this often, near someone who's online, and announced 10 minutes ahead.
+  every_minutes: 90
+  min_players: 1
+  radius: 1500
+  # Coins for each player who did at least 5% of the fighting.
+  coins: 500
+
+bounties:
+  per_day: 3
+
+boss_keys:
+  prices:
+    iron: 750
+    gold: 2500
+    black: 6000
 
 elites:
   # Chance that a naturally spawning monster of at least min_level is an elite, with a special attack.

@@ -7,6 +7,12 @@ softdepend: [Vault, ProtocolLib]
 loadbefore: [Multiverse-Core]
 api-version: '1.21'
 commands:
+  bounty:
+    description: See your bounty and any world event
+    usage: /bounty
+  event:
+    description: See the current world event
+    usage: /event
   party:
     description: Play together with up to three other people
     usage: /party

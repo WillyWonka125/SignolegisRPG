@@ -58,6 +58,8 @@ public final class PlayerStore {
 	public static final String ACCESSORIES = "accessories";
 	public static final String PERKS = "perks";
 
+	public static final String BOUNTIES = "bounties";
+
 	/** A YAML file newer than our last write by more than this was changed by something else. */
 	private static final long CHANGED_MARGIN_MS = 5_000;
 
@@ -81,6 +83,7 @@ public final class PlayerStore {
 		sections.put(DUNGEONS, new ConcurrentHashMap<>());
 		sections.put(ACCESSORIES, new ConcurrentHashMap<>());
 		sections.put(PERKS, new ConcurrentHashMap<>());
+		sections.put(BOUNTIES, new ConcurrentHashMap<>());
 	}
 
 	/**

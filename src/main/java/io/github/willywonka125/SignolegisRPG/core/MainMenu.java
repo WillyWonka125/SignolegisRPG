@@ -429,6 +429,27 @@ public final class MainMenu implements Listener, CommandExecutor {
 			} else {
 				inv.setItem(23, locked(Material.EXPERIENCE_BOTTLE, "Skill perks", "Turned off on this server."));
 			}
+			if (si.getMarket().on()) {
+				button(30, icon(Material.GOLD_INGOT, ChatColor.GOLD + "Market",
+						ChatColor.GRAY + "Auction house, shop and trading.", "", ChatColor.YELLOW + "Click to open"),
+						() -> si.getMarket().open(player));
+			} else {
+				inv.setItem(30, locked(Material.GOLD_INGOT, "Market", "Not available on this server."));
+			}
+			if (si.getBounties().on()) {
+				button(32, icon(Material.GOAT_HORN, ChatColor.LIGHT_PURPLE + "Bounties and events",
+						ChatColor.GRAY + "Hunt a wanted monster, or see what's happening.", "", ChatColor.YELLOW + "Click to open"),
+						() -> si.getBounties().open(player));
+			} else {
+				inv.setItem(32, locked(Material.GOAT_HORN, "Bounties and events", "Turned off on this server."));
+			}
+			if (si.getBossKeys().on()) {
+				button(41, icon(Material.TRIAL_KEY, ChatColor.GOLD + "Boss keys",
+						ChatColor.GRAY + "Buy a key and pick a fight.", "", ChatColor.YELLOW + "Click to open"),
+						() -> si.getBossKeys().open(player));
+			} else {
+				inv.setItem(41, locked(Material.TRIAL_KEY, "Boss keys", "Turned off on this server."));
+			}
 			link(40, icon(Material.COMPARATOR, ChatColor.WHITE + "Settings",
 					ChatColor.GRAY + "Quest display, waypoints, messages, your Dicta.", "", ChatColor.YELLOW + "Click to open"), Page.SETTINGS);
 		}

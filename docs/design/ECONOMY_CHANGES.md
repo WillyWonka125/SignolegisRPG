@@ -54,3 +54,13 @@ Every change made to the CrownEconomy plugin's settings, newest first: what chan
 | Weathered cut copper slab | 3.75 | 4.50 | 3.37 |
 | Weathered cut copper stairs | 7.50 | 13.50 | 6.75 |
 | Weathered cut copper | 7.50 | 9.00 | 6.75 |
+
+## 2026-12-16: new ways to earn and spend coins (Phase 5)
+
+These are in SignolegisRPG, on the new branch, so they only take effect once that version is installed. Nothing in CrownEconomy's files was changed: its auction house (5% tax) and trading already do what the plan asked for.
+
+| Change | Amount | Why | How to change it |
+|---|---|---|---|
+| World events pay each player who did at least 5% of the fighting | 500 coins, about once every 90 minutes | A reason to show up together. The 5% floor stops people being paid for standing nearby. | `events.coins` and `events.every_minutes` in the plugin's `config.yml` |
+| Bounties pay when the wanted monster dies | 200 coins + 8 per monster level, 3 a day | A steady earner for solo players. The daily cap limits how much it can add. | `bounties.per_day` in `config.yml` |
+| Boss keys are sold for coins | 750, 2,500 or 6,000 coins | A place for rich players' coins to go. Bosses drop gear and no coins. | `boss_keys.prices` in `config.yml` |

@@ -144,6 +144,32 @@ The Forge
 - [ ] Reforge: the rarity stays the same or goes up.
 - [ ] Sneak and right-click the smithing table: the normal Minecraft screen opens.
 
+## Phase 5: market, events, bounties and boss keys (about 25 minutes)
+
+Market
+- [ ] The gold ingot in `/menu` opens Market. "Auction house" opens the `/ah` screen and "Server shop" opens `/shop`.
+- [ ] With a second player standing next to you, their head shows up. Click it: they get a trade request.
+
+World events
+- [ ] Stand within a few hundred blocks of a generated town or ruin and run `/event start` (admin). Chat announces the event with coordinates.
+- [ ] Walk to it: a horn sounds, monsters appear and a red bar counts down the wave.
+- [ ] After three waves a named boss appears. Kill it: you get 500 coins and XP, and chat says the event was won.
+- [ ] With a second player who only watches: they get nothing.
+- [ ] Start another and run `/event stop`: the bar and the monsters disappear.
+
+Bounties
+- [ ] Open "Bounties and events" (goat horn) outside and click "Take a bounty": it tells you which buildings hand them out.
+- [ ] Stand inside a prison, guardhouse or town hall and take one: you get a name, a place and coordinates.
+- [ ] Walk to the coordinates: the named monster appears. Kill it: you're paid.
+- [ ] Take and finish two more: the fourth that day is refused.
+- [ ] Take one, then "Give up this bounty": you can take a new one.
+
+Boss keys
+- [ ] The key icon in `/menu` opens Boss keys. Buy an Iron Boss Key: 750 coins are taken.
+- [ ] Right-click with it in the open: it says it only works in a ruin or a dungeon, and you keep the key.
+- [ ] Right-click with it inside a ruin or a dungeon: the key is used up and The Bailiff appears.
+- [ ] Beat The Bailiff: you get a piece of gear.
+
 ## If something is wrong
 
 - **Undo the new version, keep your progress:** stop the server, `.\scripts\rollback.ps1`.

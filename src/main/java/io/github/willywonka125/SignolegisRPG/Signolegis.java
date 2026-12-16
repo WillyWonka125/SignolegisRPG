@@ -138,6 +138,10 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private io.github.willywonka125.SignolegisRPG.progress.Accessories accessories = null;
 	private io.github.willywonka125.SignolegisRPG.progress.Perks perks = null;
 	private io.github.willywonka125.SignolegisRPG.progress.Forge forge = null;
+	private io.github.willywonka125.SignolegisRPG.progress.Events events = null;
+	private io.github.willywonka125.SignolegisRPG.progress.Bounties bounties = null;
+	private io.github.willywonka125.SignolegisRPG.progress.BossKeys bossKeys = null;
+	private io.github.willywonka125.SignolegisRPG.progress.Market market = null;
 
 	// Theme!
 	ChatColor notYetColor = ChatColor.DARK_RED;
@@ -268,6 +272,18 @@ public void onEnable() {
 		perks = new io.github.willywonka125.SignolegisRPG.progress.Perks(this);
 		getServer().getPluginManager().registerEvents(perks, this);
 		forge = new io.github.willywonka125.SignolegisRPG.progress.Forge(this);
+		events = new io.github.willywonka125.SignolegisRPG.progress.Events(this);
+		getServer().getPluginManager().registerEvents(events, this);
+		getCommand("event").setExecutor(events);
+		events.start();
+		bounties = new io.github.willywonka125.SignolegisRPG.progress.Bounties(this);
+		getServer().getPluginManager().registerEvents(bounties, this);
+		getCommand("bounty").setExecutor(bounties);
+		bounties.start();
+		bossKeys = new io.github.willywonka125.SignolegisRPG.progress.BossKeys(this);
+		getServer().getPluginManager().registerEvents(bossKeys, this);
+		bossKeys.start();
+		market = new io.github.willywonka125.SignolegisRPG.progress.Market(this);
 		gu = new GeneralUtil(this);
 		ch = new ChestHandler(this);
 		ml = new MenuListener(this);
@@ -412,6 +428,9 @@ public void onEnable() {
 	   if (qm != null) qm.shutdown();
 	   if (questMarkers != null) questMarkers.removeAll();
 	   if (questEditor != null) questEditor.saveDrafts(); // unsaved editor drafts survive the restart
+	   if (events != null) events.stop();
+	   if (bounties != null) bounties.stop();
+	   if (bossKeys != null) bossKeys.stop();
 	   if (dungeons != null) dungeons.stop();
 	   if (parties != null) parties.stop();
 	   if (story != null) story.stop();
@@ -819,6 +838,10 @@ public void onEnable() {
    public io.github.willywonka125.SignolegisRPG.progress.Accessories getAccessories() { return accessories; }
    public io.github.willywonka125.SignolegisRPG.progress.Perks getPerks() { return perks; }
    public io.github.willywonka125.SignolegisRPG.progress.Forge getForge() { return forge; }
+   public io.github.willywonka125.SignolegisRPG.progress.Events getEvents() { return events; }
+   public io.github.willywonka125.SignolegisRPG.progress.Bounties getBounties() { return bounties; }
+   public io.github.willywonka125.SignolegisRPG.progress.BossKeys getBossKeys() { return bossKeys; }
+   public io.github.willywonka125.SignolegisRPG.progress.Market getMarket() { return market; }
    public io.github.willywonka125.SignolegisRPG.core.ExploitGuards getExploitGuards() { return exploitGuards; }
    public io.github.willywonka125.SignolegisRPG.cities.Cities getCities() { return cities; }
    public io.github.willywonka125.SignolegisRPG.core.PlayerStore getPlayerStore() { return playerStore; }

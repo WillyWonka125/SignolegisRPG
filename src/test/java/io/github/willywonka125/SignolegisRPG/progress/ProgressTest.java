@@ -59,6 +59,18 @@ class ProgressTest {
 	}
 
 	@Test
+	void eventPayNeedsARealShare() {
+		assertEquals(0, Events.payout(0.04, 500));
+		assertEquals(500, Events.payout(0.05, 500));
+	}
+
+	@Test
+	void bountyPayGrowsWithLevel() {
+		assertEquals(280, Bounties.reward(10));
+		assertEquals(1000, Bounties.reward(100));
+	}
+
+	@Test
 	void reputationRanks() {
 		assertEquals(0, Reputation.rank(99));
 		assertEquals(1, Reputation.rank(100));
