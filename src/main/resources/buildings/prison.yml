@@ -1,0 +1,76 @@
+id: prison
+name: Gaol
+kind: PRISON
+sign:
+  - "The {adjective} Cage"
+  - "The Old Gaol"
+  - "{family_name}'s Gaol"
+size: {w: 11, d: 11}
+appears: {village: 0.0, town: 0.006, city: 0.01}
+zone: edge
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "I": iron_bars
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "P": $planks
+  "C": {block: chest, facing: front}
+  "N": {block: air, npc: guard}
+layers:
+  - y: 0
+    rows:
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSL"
+      - "S..I...I..S"
+      - "S.PI...IP.S"
+      - "S..I...I..S"
+      - "SIIIIIIIIIS"
+      - "S.........S"
+      - "S...PPP...S"
+      - "S.N.......S"
+      - "S.........S"
+      - "S.C.......S"
+      - "LSSSSDSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWL"
+      - "I..I...I..I"
+      - "W..I...I..W"
+      - "I..I...I..I"
+      - "W.........W"
+      - "W.........W"
+      - "I.........I"
+      - "W.........W"
+      - "W.........W"
+      - "W.........W"
+      - "LWWWWdWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLL"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "LLLLLLLLLLL"

@@ -1,0 +1,49 @@
+id: latrine
+name: Public Latrine
+kind: LATRINE
+# No sign: nobody names a public latrine.
+size: {w: 5, d: 5}
+appears: {village: 0.0, town: 0.008, city: 0.012}
+zone: edge
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": "barrel[facing=up]"
+  "f": $fence
+  "N": {block: air, npc: gongfarmer}
+layers:
+  - y: 0
+    rows:
+      - "_____"
+      - "_____"
+      - "_____"
+      - "_____"
+      - "_____"
+  - y: 1
+    rows:
+      - "LSSSL"
+      - "SBBBS"
+      - "S.N.S"
+      - "Sf.fS"
+      - "LSDSL"
+  - y: 2
+    rows:
+      - "LWWWL"
+      - "W...W"
+      - "G...G"
+      - "W...W"
+      - "LWdWL"
+  - y: 3
+    rows:
+      - "LLLLL"
+      - "L...L"
+      - "L...L"
+      - "L...L"
+      - "LLLLL"

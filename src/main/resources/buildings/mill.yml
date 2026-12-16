@@ -1,0 +1,71 @@
+id: mill
+name: Grist Mill
+kind: MILL
+sign:
+  - "{family_name}'s Grist Mill"
+  - "The {adjective} Millstone"
+  - "{given_name} the Miller"
+size: {w: 9, d: 9}
+appears: {village: 0.01, town: 0.02, city: 0.01}
+zone: any
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": "barrel[facing=up]"
+  "H": hopper
+  "M": grindstone
+  "h": hay_block
+  "R": {block: chest, facing: front}
+  "N": {block: air, npc: miller}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SBB.....S"
+      - "S..H....S"
+      - "S.NM....S"
+      - "SB......S"
+      - "Sh.....hS"
+      - "SR......S"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "W.......W"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

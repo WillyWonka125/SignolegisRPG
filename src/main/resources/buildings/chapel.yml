@@ -1,0 +1,70 @@
+id: chapel
+name: Chapel
+kind: CHAPEL
+sign:
+  - "{given_name}'s Chapel"
+  - "The {adjective} Lamp"
+  - "{family_name} Chapel"
+size: {w: 7, d: 9}
+appears: {village: 0.0, town: 0.012, city: 0.01}
+zone: mid
+max: 1
+roof: {type: gable, steep: true}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "A": smooth_stone
+  "c": candle
+  "o": oak_stairs[facing=front]
+  "x": {block: chest, facing: front, loot: VILLAGE_TEMPLE}
+  "N": {block: air, npc: cleric}
+layers:
+  - y: 0
+    rows:
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+  - y: 1
+    rows:
+      - "LSSSSSL"
+      - "S.cAc.S"
+      - "S.....S"
+      - "S.o.o.S"
+      - "S.o.o.S"
+      - "S.....S"
+      - "S.N.x.S"
+      - "S.....S"
+      - "LSSDSSL"
+  - y: 2
+    rows:
+      - "LWWWWWL"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "LWWdWWL"
+  - y: 3
+    rows:
+      - "LLLLLLL"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "LLLLLLL"

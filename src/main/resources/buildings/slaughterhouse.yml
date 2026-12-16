@@ -1,0 +1,69 @@
+id: slaughterhouse
+name: Slaughterhouse
+kind: SLAUGHTERHOUSE
+sign:
+  - "{family_name}'s Shambles"
+  - "The {adjective} Cleaver"
+  - "{given_name} the Butcher"
+size: {w: 9, d: 9}
+appears: {village: 0.0, town: 0.02, city: 0.02}
+zone: edge          # the smell: away from the centre
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "C": cauldron
+  "K": smooth_stone
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: butcher}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SC..K..CS"
+      - "S..K..K.S"
+      - "S..N....S"
+      - "SB.....BS"
+      - "S.......S"
+      - "Sx......S"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "W.......W"
+      - "W.......W"
+      - "W.......W"
+      - "W.......W"
+      - "W.......W"
+      - "W.......W"
+      - "W.......W"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

@@ -1,0 +1,81 @@
+id: brewery
+name: Brewery
+kind: BREWERY
+sign:
+  - "{family_name}'s Brewery"
+  - "The {adjective} Hop"
+  - "{given_name} the Brewer"
+size: {w: 11, d: 9}
+appears: {village: 0.0, town: 0.02, city: 0.03}
+zone: mid
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "P": $planks
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "T": brewing_stand
+  "c": cauldron
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: brewery}
+layers:
+  - y: 0
+    rows:
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+  - y: 1
+    rows:
+      - "LPPPPPPPPPL"
+      - "PBB.TcT.BBP"
+      - "P...N.....P"
+      - "P.........P"
+      - "Px.......xP"
+      - "P.........P"
+      - "PB.B.....BP"
+      - "P.........P"
+      - "LPPPPDPPPPL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWL"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "LWWWWdWWWWL"
+  - y: 3
+    rows:
+      - "LWWWWWWWWWL"
+      - "W.........W"
+      - "W.........W"
+      - "W.........W"
+      - "W.........W"
+      - "W.........W"
+      - "W.........W"
+      - "W.........W"
+      - "LWWWWWWWWWL"
+  - y: 4
+    rows:
+      - "LLLLLLLLLLL"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "LLLLLLLLLLL"

@@ -181,6 +181,10 @@ buildings:
   max-slope: 7
   # Skip a building if more than this fraction of its footprint is water.
   max-water-fraction: 0.2
+  # Data-driven buildings are buildings/*.yml in the plugin folder and in the jar (see docs/BUILDING_FORMAT.md).
+  # Testing aid: the id of one of them. Half of all ordinary house lots in NEW settlements become it.
+  # Use /swg reload, then explore a newly generated settlement. Leave empty for normal generation.
+  force: ""
   # Fill chests with vanilla village loot tables.
   loot-chests: true
   # Default chance that a house gets a villager (see villagers.home-chance for per-style values).

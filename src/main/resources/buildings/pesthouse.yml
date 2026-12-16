@@ -1,0 +1,60 @@
+id: pesthouse
+name: Pesthouse
+kind: PESTHOUSE
+sign:
+  - "The {adjective} Quarantine"
+  - "{family_name}'s Pesthouse"
+size: {w: 5, d: 7}
+appears: {village: 0.0, town: 0.005, city: 0.006}
+zone: edge
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "t": brewing_stand
+  "w": white_wool
+  "N": {block: air, npc: cleric}
+layers:
+  - y: 0
+    rows:
+      - "_____"
+      - "_____"
+      - "_____"
+      - "_____"
+      - "_____"
+      - "_____"
+      - "_____"
+  - y: 1
+    rows:
+      - "LSSSL"
+      - "SBtBS"
+      - "S...S"
+      - "SN..S"
+      - "S...S"
+      - "Sw..S"
+      - "LSDSL"
+  - y: 2
+    rows:
+      - "LWWWL"
+      - "W...W"
+      - "G...G"
+      - "W...W"
+      - "G...G"
+      - "W...W"
+      - "LWdWL"
+  - y: 3
+    rows:
+      - "LLLLL"
+      - "L...L"
+      - "L...L"
+      - "L...L"
+      - "L...L"
+      - "L...L"
+      - "LLLLL"

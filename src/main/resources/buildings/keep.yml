@@ -1,0 +1,91 @@
+id: keep
+name: Keep
+kind: KEEP
+sign:
+  - "The {adjective} Keep"
+  - "{family_name}'s Keep"
+size: {w: 13, d: 11}
+appears: {village: 0.0, town: 0.005, city: 0.01}
+zone: core
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "P": $planks
+  "T": crafting_table
+  "r": red_carpet
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front, loot: VILLAGE_ARMORER}
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "N": {block: air, npc: castellan}
+layers:
+  - y: 0
+    rows:
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+  - y: 1
+    rows:
+      - "SSSSSSSSSSSSS"
+      - "SxBP......BxS"
+      - "STN.......PPS"
+      - "S...........S"
+      - "S..rrrrr....S"
+      - "S..rrrrr....S"
+      - "S...........S"
+      - "SxxB.......xS"
+      - "S...........S"
+      - "S...........S"
+      - "SSSSSSDSSSSSS"
+  - y: 2
+    rows:
+      - "SSSSSSSSSSSSS"
+      - "G...........G"
+      - "S...........S"
+      - "G...........G"
+      - "S...........S"
+      - "G...........G"
+      - "S...........S"
+      - "G...........G"
+      - "S...........S"
+      - "G...........G"
+      - "SSSSSSdSSSSSS"
+  - y: 3
+    rows:
+      - "WWWWWWWWWWWWW"
+      - "W...........W"
+      - "W...........W"
+      - "W...........W"
+      - "W...........W"
+      - "W...........W"
+      - "W...........W"
+      - "W...........W"
+      - "W...........W"
+      - "W...........W"
+      - "WWWWWWWWWWWWW"
+  - y: 4
+    rows:
+      - "LLLLLLLLLLLLL"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "LLLLLLLLLLLLL"

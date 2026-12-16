@@ -1,0 +1,62 @@
+id: pottery
+name: Pottery
+kind: POTTERY
+sign:
+  - "{family_name}'s Potworks"
+  - "The {adjective} Jug"
+  - "{given_name} the Potter"
+size: {w: 7, d: 7}
+appears: {village: 0.0, town: 0.03, city: 0.02}
+zone: mid
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "F": furnace[facing=front]
+  "p": flower_pot
+  "c": clay
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: pottery}
+layers:
+  - y: 0
+    rows:
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+  - y: 1
+    rows:
+      - "LSSSSSL"
+      - "SFppppS"
+      - "S.N...S"
+      - "S.c..xS"
+      - "S.....S"
+      - "S.....S"
+      - "LSSDSSL"
+  - y: 2
+    rows:
+      - "LWWWWWL"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "LWWdWWL"
+  - y: 3
+    rows:
+      - "LLLLLLL"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "LLLLLLL"

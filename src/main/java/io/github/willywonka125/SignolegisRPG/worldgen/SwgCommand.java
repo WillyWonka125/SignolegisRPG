@@ -123,6 +123,18 @@ final class SwgCommand implements TabExecutor {
         }
         switch (sub) {
             case "find" -> {
+                if (args.length >= 2 && args[1].equalsIgnoreCase("site")) {
+                    if (!(sender instanceof Player player)) {
+                        Chat.error(sender, "Run this in-game.");
+                        return true;
+                    }
+                    if (args.length < 3) {
+                        Chat.usage(sender, "/swg find site <building>" + ChatColor.GRAY + " (e.g. tanner, inn, town_hall)");
+                        return true;
+                    }
+                    findBuilding(player, args[2], true);
+                    return true;
+                }
                 if (args.length < 2) {
                     Chat.usage(sender, "/swg find <type>" + ChatColor.GRAY + " (types: " + String.join(", ", allFindTypes()) + ")");
                     return true;
@@ -182,6 +194,34 @@ final class SwgCommand implements TabExecutor {
                             + " region files" + ChatColor.GRAY + " -> " + r.file().getPath()));
                 }
                 Chat.info(sender, "Exporting map markers. Open the world in MC Map Viewer to see them.");
+                return true;
+            }
+            case "building" -> {
+                String act = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "list";
+                if (act.equals("reload")) plugin.reloadGenConfig();
+                var all = io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.all();
+                var bad = io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.problems();
+                if (act.equals("check") || act.equals("reload")) {
+                    int problems = 0;
+                    for (var def : all.values()) {
+                        for (String line : io.github.willywonka125.SignolegisRPG.worldgen.custom.CustomBuilder.badBlocks(def)) {
+                            problems++;
+                            Chat.send(sender, ChatColor.RED + line);
+                        }
+                    }
+                    for (var e : bad.entrySet()) {
+                        problems++;
+                        Chat.send(sender, ChatColor.RED + e.getKey() + ":" + ChatColor.GRAY + "\n  " + e.getValue());
+                    }
+                    if (problems == 0) Chat.ok(sender, all.size() + " buildings OK.");
+                    else Chat.send(sender, ChatColor.YELLOW + "" + problems + " problem(s).");
+                } else {
+                    Chat.send(sender, ChatColor.GOLD + "" + all.size() + " data-driven buildings: " + ChatColor.GRAY
+                            + String.join(", ", all.keySet()) + (bad.isEmpty() ? "" : ChatColor.RED + "  (" + bad.size()
+                            + " broken: /swg building check)"));
+                    Chat.send(sender, ChatColor.GRAY + "/swg building reload|check. To test one, set buildings.force in worldgen.yml "
+                            + "and /swg reload, then generate a new area.");
+                }
                 return true;
             }
             case "reload" -> {
@@ -249,6 +289,14 @@ final class SwgCommand implements TabExecutor {
                     Chat.error(sender, "Run this in-game.");
                     return true;
                 }
+                if (sub.equals("locate") && args.length >= 2 && args[1].equalsIgnoreCase("site")) {
+                    if (args.length < 3) {
+                        Chat.usage(sender, "/swg locate site <building>");
+                        return true;
+                    }
+                    findBuilding(player, args[2], false);
+                    return true;
+                }
                 World world = player.getWorld();
                 if (!SettlementChunkGenerator.isOurs(world)) {
                     Chat.send(sender, ChatColor.RED + "This world doesn't use the SignolegisRPG world generator.");
@@ -290,6 +338,7 @@ final class SwgCommand implements TabExecutor {
                         Chat.cmd("/swg dungeon", "Teleport into the nearest dungeon."),
                         Chat.cmd("/swg volcano [chamber]", "Teleport to the nearest volcano's rim shrine, or its magma chamber."),
                         Chat.cmd("/swg find <type>", "Teleport to the nearest of any type."),
+                        Chat.cmd("/swg find site <building>", "Teleport to the nearest building (tanner, inn...). /swg locate site shows it."),
                         Chat.cmd("/swg randomtp <type|any> <distance> [tolerance]", "Random settlement about that far from 0,0."),
                         Chat.cmd("/swg here [x y z [world]]", "Everything generated you're in or near."),
                         Chat.cmd("/swg mapexport", "Write swg-markers.json for MC Map Viewer."),
@@ -409,6 +458,56 @@ final class SwgCommand implements TabExecutor {
     }
 
     /** Teleport to the nearest countryside site of a type, skipping sites that couldn't be built. */
+    /**
+     * /swg find site <building> (teleport) and /swg locate site <building> (show where): the nearest
+     * settlement that plans a building of this kind, and the nearest such building in it. Uses the plan,
+     * so a building may be missing in the rare case its site was cancelled (water, steep ground).
+     */
+    private void findBuilding(Player player, String kindName, boolean teleport) {
+        PoiKind kind;
+        try {
+            kind = PoiKind.valueOf(kindName.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            Chat.send(player, ChatColor.RED + "Unknown building '" + kindName + "'. Try tab completion.");
+            return;
+        }
+        World world = player.getWorld();
+        if (!plugin.isManaged(world)) {
+            Chat.send(player, ChatColor.RED + "Run this in a world made with the SignolegisRPG generator.");
+            return;
+        }
+        Location from = player.getLocation();
+        int x = from.getBlockX(), z = from.getBlockZ(), checked = 0;
+        for (var s : plugin.api().settlementsNear(world, x, z, 20000)) {
+            if (++checked > 80) break;
+            io.github.willywonka125.SignolegisRPG.worldgen.api.PlannedBuilding best = null;
+            double bestD = Double.MAX_VALUE;
+            for (var b : plugin.api().plannedBuildings(world, s.id())) {
+                if (b.kind() != kind) continue;
+                double d = Math.hypot(b.x() - x, b.z() - z);
+                if (d < bestD) {
+                    bestD = d;
+                    best = b;
+                }
+            }
+            if (best == null) continue;
+            String label = (best.name().isEmpty() ? kindName.toLowerCase(Locale.ROOT) : best.name()) + " in " + s.name();
+            if (!teleport) {
+                Chat.send(player, ChatColor.GREEN + "Nearest " + kindName.toLowerCase(Locale.ROOT) + ": " + label
+                        + ChatColor.GRAY + " at " + best.x() + ", " + best.z() + " (" + (int) bestD + " blocks)");
+                return;
+            }
+            final int bx = best.x(), bz = best.z();
+            final int dist = (int) bestD;
+            search(player, "the nearest " + kindName.toLowerCase(Locale.ROOT), () -> loadThen(player, world, bx >> 4, bz >> 4, () -> {
+                Location target = new Location(world, bx + 0.5, world.getHighestBlockYAt(bx, bz) + 1, bz + 0.5, from.getYaw(), 0);
+                arrive(player, target, ChatColor.GREEN + "Teleported to " + label + ChatColor.GRAY + " (" + dist + " blocks away)");
+            }));
+            return;
+        }
+        Chat.send(player, ChatColor.YELLOW + "No " + kindName.toLowerCase(Locale.ROOT) + " planned within 20000 blocks.");
+    }
+
     private void findCountryside(Player player, String type) {
         World world = player.getWorld();
         Location loc = player.getLocation();
@@ -572,7 +671,7 @@ final class SwgCommand implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
             if (command.getName().equalsIgnoreCase("city")) return out;
-            for (String s : List.of("reload", "locate", "tp", "city", "dungeon", "volcano", "find", "randomtp", "here", "mapexport")) {
+            for (String s : List.of("reload", "locate", "tp", "city", "dungeon", "volcano", "find", "randomtp", "here", "mapexport", "building")) {
                 if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
             }
         } else if (args.length == 2) {
@@ -580,13 +679,23 @@ final class SwgCommand implements TabExecutor {
             List<String> opts = new ArrayList<>();
             if (a0.equals("locate") || a0.equals("tp") || a0.equals("randomtp")) {
                 opts.addAll(settlementTypeNames());
+                if (a0.equals("locate")) opts.add("site");
                 if (a0.equals("randomtp")) opts.add("any");
             } else if (a0.equals("find")) {
                 opts.addAll(allFindTypes());
+                opts.add("site");
+            } else if (a0.equals("building")) {
+                opts.addAll(List.of("list", "check", "reload"));
             } else if (a0.equals("volcano")) {
                 opts.add("chamber");
             }
             for (String o : opts) if (o.startsWith(pre)) out.add(o);
+        } else if (args.length == 3 && args[1].equalsIgnoreCase("site")
+                && (args[0].equalsIgnoreCase("find") || args[0].equalsIgnoreCase("locate"))) {
+            for (PoiKind k : PoiKind.values()) {
+                String n = k.name().toLowerCase(Locale.ROOT);
+                if (n.startsWith(args[2].toLowerCase(Locale.ROOT))) out.add(n);
+            }
         } else if (args.length == 3 && args[0].equalsIgnoreCase("randomtp")) {
             out.addAll(List.of("1000", "2500", "5000", "10000"));
         }

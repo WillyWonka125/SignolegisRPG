@@ -1,0 +1,63 @@
+id: armory
+name: Armory
+kind: ARMORY
+sign:
+  - "The {colour} Shield"
+  - "{family_name}'s Armory"
+  - "The {adjective} Mail"
+size: {w: 9, d: 7}
+appears: {town: 0.01, city: 0.02}
+zone: mid
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "P": $planks
+  "a": anvil
+  "I": iron_block
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front, loot: VILLAGE_ARMORER}
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "N": {block: air, npc: armorer}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SxIaN...S"
+      - "SB.....BS"
+      - "S.P.....S"
+      - "S.......S"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

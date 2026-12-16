@@ -1,0 +1,66 @@
+id: lumber_mill
+name: Lumber Mill
+kind: LUMBER_MILL
+sign:
+  - "{family_name}'s Sawmill"
+  - "The {adjective} Saw"
+  - "{given_name} the Sawyer"
+size: {w: 11, d: 8}
+appears: {village: 0.01, town: 0.015, city: 0.005}
+zone: edge
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "t": "$log[axis=u]"
+  "P": $planks
+  "T": crafting_table
+  "R": {block: chest, facing: front}
+  "N": {block: air, npc: sawyer}
+layers:
+  - y: 0
+    rows:
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSL"
+      - "Stttt.....S"
+      - "S..tt.....S"
+      - "S.NT......S"
+      - "SP........S"
+      - "S......R..S"
+      - "S.........S"
+      - "LSSSSDSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWL"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "W.........W"
+      - "LWWWWdWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLL"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "LLLLLLLLLLL"

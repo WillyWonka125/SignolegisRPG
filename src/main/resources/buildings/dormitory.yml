@@ -1,0 +1,68 @@
+id: dormitory
+name: Dormitory
+kind: DORMITORY
+sign:
+  - "The {adjective} Lodge"
+  - "{family_name} Hall"
+size: {w: 13, d: 9}
+appears: {village: 0.0, town: 0.01, city: 0.015}
+zone: edge
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "h": hay_block
+  "b": bookshelf
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front}
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+layers:
+  - y: 0
+    rows:
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSSSL"
+      - "Shhh.....hhhS"
+      - "S...........S"
+      - "S.....x.....S"
+      - "S...........S"
+      - "Shhh.....hhhS"
+      - "S...........S"
+      - "SbB........xS"
+      - "LSSSSSDSSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWWWL"
+      - "G...........G"
+      - "W...........W"
+      - "G...........G"
+      - "W...........W"
+      - "G...........G"
+      - "W...........W"
+      - "G...........G"
+      - "LWWWWWdWWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLLLL"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "LLLLLLLLLLLLL"

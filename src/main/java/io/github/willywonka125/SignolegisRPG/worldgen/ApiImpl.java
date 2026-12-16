@@ -585,7 +585,7 @@ final class ApiImpl implements SettlementsAPI, ChunkCtx.LootHook {
         for (var lot : layout.lots) {
             int[] door = lot.doorstep();
             var built = io.github.willywonka125.SignolegisRPG.worldgen.gen.SettlementRenderer.built(lot, docks);
-            PoiKind kind = io.github.willywonka125.SignolegisRPG.worldgen.gen.SettlementRenderer.poiKind(built.prog());
+            PoiKind kind = io.github.willywonka125.SignolegisRPG.worldgen.gen.SettlementRenderer.poiKind(built);
             var feature = io.github.willywonka125.SignolegisRPG.worldgen.plan.BuildingNames.feature(built);
             out.add(new PlannedBuilding(kind, door[0], door[1],
                     io.github.willywonka125.SignolegisRPG.worldgen.plan.BuildingNames.name(built), feature == null ? "" : feature.text()));

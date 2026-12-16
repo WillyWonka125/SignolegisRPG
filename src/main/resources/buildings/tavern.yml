@@ -1,0 +1,67 @@
+id: tavern
+name: Tavern
+kind: TAVERN
+# Name shown on the hanging sign by the door. {words} come from words.yml.
+sign:
+  - "{family_name}'s Tavern"
+  - "The {colour} {animal}"
+  - "The {adjective} Tankard"
+size: {w: 9, d: 8}
+appears: {village: 0.0, town: 0.03, city: 0.03}
+zone: core
+max: 2
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "P": $planks
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "U": furnace[facing=front]
+  "c": {block: chest, facing: front}
+  "N": {block: air, npc: innkeeper}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SBBBUUBBS"
+      - "SNPPPPPPS"
+      - "S.......S"
+      - "S.......S"
+      - "S..c....S"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "W.......W"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

@@ -1,0 +1,80 @@
+id: noble_estate
+name: Noble Estate
+kind: NOBLE_ESTATE
+sign:
+  - "House {family_name}"
+  - "The {colour} Lion"
+  - "{family_name}'s Estate"
+size: {w: 15, d: 11}
+appears: {village: 0.0, town: 0.005, city: 0.01}
+zone: core
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "P": $planks
+  "k": bookshelf
+  "r": red_carpet
+  "l": lectern[facing=back]
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front}
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "N": {block: air, npc: steward}
+layers:
+  - y: 0
+    rows:
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSSSSSL"
+      - "SkkB.......BkkS"
+      - "SlN...........S"
+      - "S.PPP.........S"
+      - "S.............S"
+      - "S....rrr......S"
+      - "S....rrr......S"
+      - "S.............S"
+      - "Skk...........S"
+      - "Sx...........xS"
+      - "LSSSSSSDSSSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWWWWWL"
+      - "G.............G"
+      - "W.............W"
+      - "G.............G"
+      - "W.............W"
+      - "G.............G"
+      - "W.............W"
+      - "G.............G"
+      - "W.............W"
+      - "G.............G"
+      - "LWWWWWWdWWWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLLLLLL"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "LLLLLLLLLLLLLLL"

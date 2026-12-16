@@ -1,0 +1,66 @@
+id: cloth_merchant
+name: Cloth Merchant
+kind: CLOTH_MERCHANT
+sign:
+  - "{family_name}'s Drapery"
+  - "The {adjective} Bolt"
+  - "{given_name} the Draper"
+size: {w: 9, d: 8}
+appears: {village: 0.0, town: 0.03, city: 0.04}
+zone: any
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "Q": white_wool
+  "K": oak_planks
+  "l": loom[facing=back]
+  "x": {block: chest, facing: front, loot: VILLAGE_PLAINS_HOUSE}
+  "N": {block: air, npc: cloth_merchant}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SQQQQQQQS"
+      - "S.......S"
+      - "S.KKKKK.S"
+      - "S...N...S"
+      - "Sl.....xS"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "W.......W"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

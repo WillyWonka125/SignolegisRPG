@@ -1,0 +1,72 @@
+id: laundry
+name: Laundry
+kind: LAUNDRY
+sign:
+  - "{family_name}'s Laundry"
+  - "The {adjective} Tub"
+  - "{given_name}'s Washhouse"
+size: {w: 7, d: 9}
+appears: {village: 0.0, town: 0.02, city: 0.025}
+zone: any
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "V": "water_cauldron[level=3]"
+  "K": cauldron
+  "f": $fence
+  "c": white_carpet
+  "B": "barrel[facing=up]"
+  "R": {block: chest, facing: front}
+  "N": {block: air, npc: launderer}
+layers:
+  - y: 0
+    rows:
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+  - y: 1
+    rows:
+      - "LSSSSSL"
+      - "SVKV..S"
+      - "S.N...S"
+      - "Sf...fS"
+      - "S.ccc.S"
+      - "Sf...fS"
+      - "S....RS"
+      - "SB....S"
+      - "LSSDSSL"
+  - y: 2
+    rows:
+      - "LWWWWWL"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "W.....W"
+      - "W.....W"
+      - "LWWdWWL"
+  - y: 3
+    rows:
+      - "LLLLLLL"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "LLLLLLL"

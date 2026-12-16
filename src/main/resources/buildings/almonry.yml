@@ -1,0 +1,66 @@
+id: almonry
+name: Almonry
+kind: ALMONRY
+sign:
+  - "The Alms House"
+  - "{family_name}'s Almonry"
+  - "The {adjective} Loaf"
+size: {w: 9, d: 8}
+appears: {village: 0.0, town: 0.01, city: 0.012}
+zone: mid
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "c": cauldron
+  "h": hay_block
+  "C": {block: chest, facing: front, loot: VILLAGE_PLAINS_HOUSE}
+  "N": {block: air, npc: priest}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SBB.c.BBS"
+      - "S...N...S"
+      - "Shh.....S"
+      - "S.......S"
+      - "SC......S"
+      - "S.......S"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

@@ -1,0 +1,69 @@
+id: tanner
+name: Tanner
+kind: TANNER
+# Name shown on the hanging sign by the door. {words} come from words.yml.
+sign:
+  - "{family_name}'s Tannery"
+  - "The {adjective} Hide"
+  - "{given_name} the Tanner"
+size: {w: 7, d: 8}
+appears: {village: 0.0, town: 0.03, city: 0.04}
+zone: edge          # smelly: away from the centre
+max: 1
+roof: {type: gable, steep: false}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "C": cauldron
+  "B": barrel[facing=up]
+  "b": hay_block
+  "x": {block: chest, facing: front, loot: VILLAGE_TANNERY}
+  "f": $fence
+  "F": $fence
+  "N": {block: air, npc: tanner}
+layers:
+  - y: 0
+    rows:
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+      - "_______"
+  - y: 1
+    rows:
+      - "LSSSSSL"
+      - "SCBb.xS"
+      - "S.....S"
+      - "S.....S"
+      - "Sf...FS"
+      - "S.....S"
+      - "S.N...S"
+      - "LSSDSSL"
+  - y: 2
+    rows:
+      - "LWWWWWL"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "G.....G"
+      - "W.....W"
+      - "W.....W"
+      - "LWWdWWL"
+  - y: 3
+    rows:
+      - "LLLLLLL"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "L.....L"
+      - "LLLLLLL"

@@ -1,0 +1,60 @@
+id: schoolhouse
+name: Schoolhouse
+kind: SCHOOLHOUSE
+sign:
+  - "The {adjective} Primer"
+  - "{given_name}'s School"
+size: {w: 9, d: 7}
+appears: {village: 0.0, town: 0.01, city: 0.012}
+zone: mid
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "K": black_concrete
+  "p": "oak_slab[type=top]"
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: librarian}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SKKKKKKKS"
+      - "S.......S"
+      - "S.p.p.p.S"
+      - "S.p.p.p.S"
+      - "S..N...xS"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

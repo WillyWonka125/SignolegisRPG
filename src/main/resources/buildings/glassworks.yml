@@ -1,0 +1,82 @@
+id: glassworks
+name: Glassworks
+kind: GLASSWORKS
+sign:
+  - "{family_name}'s Glasshouse"
+  - "The {colour} Pane"
+  - "{given_name} the Glazier"
+size: {w: 11, d: 9}
+appears: {village: 0.0, town: 0.02, city: 0.02}
+zone: edge          # the furnaces are dangerous and loud
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "H": blast_furnace[facing=front]
+  "s": sand
+  "g": glass
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: glassworks}
+layers:
+  - y: 0
+    rows:
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSL"
+      - "SH.s.H.s.BS"
+      - "S.N.......S"
+      - "S....g.g..S"
+      - "S........xS"
+      - "S...B.....S"
+      - "S.........S"
+      - "S.........S"
+      - "LSSSSDSSSSL"
+  - y: 2
+    rows:
+      - "LSSSSSSSSSL"
+      - "S.........S"
+      - "S.........S"
+      - "S.........S"
+      - "S.........S"
+      - "S.........S"
+      - "S.........S"
+      - "S.........S"
+      - "LSSSSdSSSSL"
+  - y: 3
+    rows:
+      - "LWWWWWWWWWL"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "LWWWWWWWWWL"
+  - y: 4
+    rows:
+      - "LLLLLLLLLLL"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "LLLLLLLLLLL"

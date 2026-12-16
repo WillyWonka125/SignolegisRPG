@@ -1,0 +1,78 @@
+id: town_hall
+name: Town Hall
+kind: TOWN_HALL
+# Name on the hanging sign by the door. {words} come from words.yml.
+sign:
+  - "The {adjective} Hall"
+  - "The Common Hall"
+  - "{family_name} Hall"
+size: {w: 15, d: 11}
+appears: {village: 0.0, town: 0.01, city: 0.012}
+zone: core          # civic heart: near the centre
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "R": red_wool
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "K": bookshelf
+  "P": $planks
+  "N": {block: air, npc: steward}
+layers:
+  - y: 0
+    rows:
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSSSSSL"
+      - "SKKKK.....KKKKS"
+      - "S.............S"
+      - "S.............S"
+      - "S.....PPP.....S"
+      - "S.....PPP.....S"
+      - "S.............S"
+      - "S.N...........S"
+      - "S.............S"
+      - "S.............S"
+      - "LSSSSSSDSSSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWWWWWL"
+      - "G.............G"
+      - "W.............W"
+      - "G.............G"
+      - "W.............W"
+      - "W.............W"
+      - "G.............G"
+      - "W.............W"
+      - "W.............W"
+      - "W.............W"
+      - "LWWWWRWdWRWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLLLLLL"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "LLLLLLLLLLLLLLL"

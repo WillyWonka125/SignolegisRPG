@@ -1,0 +1,63 @@
+id: quarry
+name: Quarry
+kind: QUARRY
+sign:
+  - "{family_name}'s Quarry"
+  - "The {adjective} Pit"
+  - "{given_name} the Mason"
+size: {w: 13, d: 7}
+appears: {village: 0.01, town: 0.012, city: 0.008}
+zone: edge
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "Q": $stone_block
+  "C": "stonecutter[facing=front]"
+  "f": $fence
+  "B": "barrel[facing=up]"
+  "R": {block: chest, facing: front, loot: VILLAGE_MASON}
+  "N": {block: air, npc: mason}
+layers:
+  - y: 0
+    rows:
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSSSL"
+      - "SQQQ........S"
+      - "S...........S"
+      - "S.NC........S"
+      - "S........f..S"
+      - "SB.........RS"
+      - "LSSSSSDSSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWWWL"
+      - "W...........W"
+      - "G...........G"
+      - "W...........W"
+      - "G...........G"
+      - "W...........W"
+      - "LWWWWWdWWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLLLL"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "LLLLLLLLLLLLL"

@@ -1,0 +1,67 @@
+id: winery
+name: Winery
+kind: WINERY
+sign:
+  - "{family_name}'s Winery"
+  - "The {adjective} Vine"
+  - "{given_name} the Vintner"
+size: {w: 9, d: 8}
+appears: {village: 0.0, town: 0.03, city: 0.03}
+zone: any
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "C": composter
+  "h": hay_block
+  "E": lectern[facing=front]
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: winery}
+layers:
+  - y: 0
+    rows:
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+      - "_________"
+  - y: 1
+    rows:
+      - "LSSSSSSSL"
+      - "SBB.hhCBS"
+      - "S.E.....S"
+      - "S.N.....S"
+      - "Sx.....xS"
+      - "S.......S"
+      - "SB.....BS"
+      - "LSSSDSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWL"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "G.......G"
+      - "W.......W"
+      - "W.......W"
+      - "LWWWdWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLL"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "L.......L"
+      - "LLLLLLLLL"

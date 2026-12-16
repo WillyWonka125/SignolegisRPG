@@ -24,7 +24,9 @@ public final class SettlementLayout {
         COTTAGE, HALF_TIMBERED, WORKSHOP_HOUSE,
         MANOR, CATHEDRAL, BAKERY, STABLE, GUARDHOUSE, APOTHECARY,
         /** Waterfront fishery with a pier; built as one only where the survey found water nearby. */
-        DOCK;
+        DOCK,
+        /** A building defined by a buildings/*.yml file; the lot's {@code bid} says which. */
+        CUSTOM;
 
         /** Homes: the buildings that get a recognisable house feature (red door, flower boxes...). */
         public boolean isHome() {
@@ -130,7 +132,12 @@ public final class SettlementLayout {
      * @param terraced built wall-to-wall with neighbours: no side eaves
      * @param distFrac distance from the centre as a fraction of the settlement radius
      */
-    public record Lot(long id, Prog prog, int x0, int z0, int x1, int z1, int facing, boolean terraced, double distFrac) {
+    public record Lot(long id, Prog prog, int x0, int z0, int x1, int z1, int facing, boolean terraced, double distFrac,
+                      String bid) {
+        public Lot(long id, Prog prog, int x0, int z0, int x1, int z1, int facing, boolean terraced, double distFrac) {
+            this(id, prog, x0, z0, x1, z1, facing, terraced, distFrac, null);
+        }
+
         public int centerX() {
             return (x0 + x1) / 2;
         }
@@ -325,6 +332,9 @@ public final class SettlementLayout {
         Castle castle;
         Wall wall;
         boolean hasInn;
+        /** Building id for the next committed CUSTOM lot. */
+        String pendingBid;
+        final java.util.Map<String, Integer> customCounts = new java.util.HashMap<>();
         int lotSeq;
         final boolean capitol;
         /** Manors still to place: 2-3 in a capitol, one (rarely two) in a city, usually one in a town. */
@@ -885,7 +895,8 @@ public final class SettlementLayout {
                 }
             }
             Lot l = new Lot(Hash.of(s.id(), 0x107L, lotSeq++), prog, rc[0], rc[1], rc[2], rc[3], facing, terraced,
-                    distFrac((rc[0] + rc[2]) / 2.0, (rc[1] + rc[3]) / 2.0));
+                    distFrac((rc[0] + rc[2]) / 2.0, (rc[1] + rc[3]) / 2.0), pendingBid);
+            pendingBid = null;
             lots.add(l);
             if (!open) reservePath(l);
             return l;
@@ -1020,6 +1031,7 @@ public final class SettlementLayout {
                 case GUARDHOUSE -> new int[]{9, 8};
                 case APOTHECARY -> new int[]{range(5, 7), 7};
                 case DOCK -> new int[]{9, 13};
+                case CUSTOM -> new int[]{7, 7};
             };
         }
 
@@ -1039,8 +1051,15 @@ public final class SettlementLayout {
                     double f = distFrac(a[0], a[1]);
                     Prog prog = needChurch && f < 0.6 ? (capitol ? Prog.CATHEDRAL : Prog.CHURCH)
                             : manorsLeft > 0 && f > 0.2 && f < 0.75 && r.nextDouble() < 0.2 ? Prog.MANOR : pick(f);
+                    io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingDef custom = null;
+                    if (prog == Prog.HOUSE || prog == Prog.COTTAGE || prog == Prog.HALF_TIMBERED || prog == Prog.TOWNHOUSE
+                            || prog == Prog.WORKSHOP_HOUSE) {
+                        custom = io.github.willywonka125.SignolegisRPG.worldgen.custom.BuildingRegistry.choose(style, f,
+                                Hash.unit(Hash.of(s.id(), 0xB1D1L, lotSeq)), customCounts);
+                        if (custom != null) prog = Prog.CUSTOM;
+                    }
                     boolean terraced = prog == Prog.ROW || (style == Style.CITY && prog == Prog.TOWNHOUSE && r.nextBoolean());
-                    int[] wd = dims(prog);
+                    int[] wd = custom != null ? new int[]{custom.w(), custom.d()} : dims(prog);
                     int facing = faceToward(-nx, -nz);
                     double setback = switch (style) {
                         case CITY -> 1.5;
@@ -1049,7 +1068,7 @@ public final class SettlementLayout {
                     };
                     boolean placed = false;
                     for (int attempt = 0; attempt < 2 && !placed; attempt++) {
-                        boolean fixed = prog == Prog.CHURCH || prog == Prog.CATHEDRAL;
+                        boolean fixed = prog == Prog.CHURCH || prog == Prog.CATHEDRAL || prog == Prog.CUSTOM;
                         int w = attempt == 0 || fixed ? wd[0] : Math.max(5, wd[0] - 2);
                         double off = hw + setback + 0.5;
                         double fx = a[0] + nx * off, fz = a[1] + nz * off;
@@ -1058,6 +1077,10 @@ public final class SettlementLayout {
                         if (prog == Prog.INN) hasInn = true;
                         if (prog == Prog.CHURCH || prog == Prog.CATHEDRAL) needChurch = false;
                         if (prog == Prog.MANOR) manorsLeft--;
+                        if (custom != null) {
+                            pendingBid = custom.id();
+                            customCounts.merge(custom.id(), 1, Integer::sum);
+                        }
                         Lot l = commit(prog, rc, facing, terraced);
                         placed = true;
                         boolean homeGarden = (prog == Prog.HOUSE || prog == Prog.TOWNHOUSE || prog == Prog.COTTAGE

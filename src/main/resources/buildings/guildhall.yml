@@ -1,0 +1,69 @@
+id: guildhall
+name: Guildhall
+kind: GUILDHALL
+sign:
+  - "The {adjective} Guild"
+  - "The Guild of {colour}"
+  - "{family_name}'s Guildhall"
+size: {w: 13, d: 9}
+appears: {village: 0.0, town: 0.01, city: 0.015}
+zone: mid
+max: 1
+roof: {type: hip}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "B": barrel[facing=up]
+  "C": {block: chest, facing: front, loot: VILLAGE_TOOLSMITH}
+  "P": $planks
+  "N": {block: air, npc: merchant}
+layers:
+  - y: 0
+    rows:
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+      - "_____________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSSSL"
+      - "SC.........BS"
+      - "S...........S"
+      - "S.PPPPP.....S"
+      - "S...........S"
+      - "S..N........S"
+      - "S...........S"
+      - "S...........S"
+      - "LSSSSSDSSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWWWL"
+      - "G...........G"
+      - "W...........W"
+      - "G...........G"
+      - "W...........W"
+      - "W...........W"
+      - "G...........G"
+      - "W...........W"
+      - "LWWWWWdWWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLLLL"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "L...........L"
+      - "LLLLLLLLLLLLL"

@@ -1,0 +1,71 @@
+id: boarding_house
+name: Boarding House
+kind: BOARDING_HOUSE
+sign:
+  - "{family_name}'s Lodging"
+  - "The {adjective} Pillow"
+  - "{given_name}'s Rooms"
+size: {w: 11, d: 9}
+appears: {village: 0.0, town: 0.02, city: 0.03}
+zone: edge
+max: 2
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "P": $planks
+  "h": hay_block
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "b": bookshelf
+  "B": barrel[facing=up]
+  "x": {block: chest, facing: front}
+  "N": {block: air, npc: innkeeper}
+layers:
+  - y: 0
+    rows:
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+      - "___________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSL"
+      - "SxBN.....BS"
+      - "S.PPP.....S"
+      - "S.........S"
+      - "S.b.......S"
+      - "S.........S"
+      - "SB.......BS"
+      - "S.........S"
+      - "LSSSSDSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWL"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "W.........W"
+      - "G.........G"
+      - "LWWWWdWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLL"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "L.........L"
+      - "LLLLLLLLLLL"

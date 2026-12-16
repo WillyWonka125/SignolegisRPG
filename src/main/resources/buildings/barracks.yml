@@ -1,0 +1,70 @@
+id: barracks
+name: Barracks
+kind: BARRACKS
+sign:
+  - "The {adjective} Shield"
+  - "{family_name}'s Barracks"
+size: {w: 15, d: 9}
+appears: {town: 0.005, city: 0.012}
+zone: edge
+max: 1
+roof: {type: gable}
+legend:
+  "_": $floor
+  "L": $log
+  "S": $stone
+  "W": $wall_upper
+  "G": $window
+  "P": $planks
+  "h": hay_block
+  "B": barrel[facing=up]
+  "a": anvil
+  "x": {block: chest, facing: front, loot: VILLAGE_WEAPONSMITH}
+  "D": {block: "$door[half=lower]", facing: back}
+  "d": {block: "$door[half=upper]", facing: back}
+  "N": {block: air, npc: sergeant}
+layers:
+  - y: 0
+    rows:
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+      - "_______________"
+  - y: 1
+    rows:
+      - "LSSSSSSSSSSSSSL"
+      - "SxBhh.....hhBxS"
+      - "Shh.........hhS"
+      - "S.............S"
+      - "S...N.........S"
+      - "S.............S"
+      - "SxxB.........xS"
+      - "S.............S"
+      - "LSSSSSSDSSSSSSL"
+  - y: 2
+    rows:
+      - "LWWWWWWWWWWWWWL"
+      - "G.............G"
+      - "W.............W"
+      - "G.............G"
+      - "W.............W"
+      - "G.............G"
+      - "W.............W"
+      - "G.............G"
+      - "LWWWWWWdWWWWWWL"
+  - y: 3
+    rows:
+      - "LLLLLLLLLLLLLLL"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "L.............L"
+      - "LLLLLLLLLLLLLLL"
