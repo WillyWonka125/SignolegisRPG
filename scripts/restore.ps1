@@ -25,6 +25,8 @@ if (-not $Yes) {
     Write-Host "Everything that happened after that backup will be gone." -ForegroundColor Yellow
     if ((Read-Host "Type RESTORE to go ahead") -cne 'RESTORE') { Write-Host "Nothing was changed."; exit 1 }
 }
+# The server as it is now is saved first, so choosing the wrong backup can be undone.
+& "$PSScriptRoot\backup.ps1" -Server $Server -Backups $Backups -Prefix 'before-restore' -Keep 3 -KeepDays 0
 # Folder by folder, mirrored, so files added since the backup go away too. Folders the backup doesn't know are left alone.
 foreach ($dir in Get-ChildItem $From -Directory) {
     robocopy $dir.FullName (Join-Path $Server $dir.Name) /MIR /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XF session.lock | Out-Null

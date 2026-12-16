@@ -44,6 +44,8 @@ public class QuestProgressStore {
 	private final Signolegis si;
 	private final File folder;
 	private final Map<UUID, PlayerQuestData> loaded = new HashMap<>();
+	/** Players whose saved data couldn't be read at all. Nothing is written over it until someone has looked. */
+	private final Set<UUID> unreadable = new HashSet<>();
 
 	public QuestProgressStore(Signolegis instance) {
 		si = instance;
@@ -61,23 +63,34 @@ public class QuestProgressStore {
 
 	private PlayerQuestData load(UUID uuid) {
 		PlayerQuestData data = new PlayerQuestData();
-		YamlConfiguration yml;
+		YamlConfiguration yml = new YamlConfiguration();
 		PlayerStore db = si.getPlayerStore();
 		String saved = db == null ? null : db.get(PlayerStore.QUESTS, uuid);
+		boolean read = false;
 		if (saved != null) {
-			yml = new YamlConfiguration();
 			try {
 				yml.loadFromString(saved);
+				read = true;
 			} catch (InvalidConfigurationException ex) {
-				si.getLogger().log(Level.SEVERE, "Could not read quest progress for " + uuid, ex);
-				return data;
+				si.getLogger().log(Level.SEVERE, "Could not read quest progress for " + uuid + " from the database. Trying the YAML copy.", ex);
+				yml = new YamlConfiguration();
 			}
-		} else {
+		}
+		if (!read) {
 			File file = file(uuid);
 			if (!file.exists()) {
+				if (saved != null) {
+					unreadable.add(uuid);
+				}
 				return data;
 			}
-			yml = YamlConfiguration.loadConfiguration(file);
+			try {
+				yml.load(file);
+			} catch (IOException | InvalidConfigurationException ex) {
+				si.getLogger().log(Level.SEVERE, "Could not read quest progress for " + uuid + ". It won't be overwritten; check " + file, ex);
+				unreadable.add(uuid);
+				return data;
+			}
 		}
 
 		ConfigurationSection active = yml.getConfigurationSection("active");
@@ -195,6 +208,9 @@ public class QuestProgressStore {
 		for (Map.Entry<String, PlayerQuestData.Completion> c : data.getTemplateCompletions().entrySet()) {
 			yml.set("templates." + c.getKey() + ".count", c.getValue().count());
 			yml.set("templates." + c.getKey() + ".last", c.getValue().last());
+		}
+		if (unreadable.contains(uuid)) {
+			return;
 		}
 		PlayerStore db = si.getPlayerStore();
 		if (db != null) {

@@ -91,15 +91,21 @@ public class PlayerStats {
 			}
 		}
 		sets.forEach((set, n) -> out.add(set.bonus(n), 1));
+		// Collections, accessories and skill perks together, with a ceiling so they can't outgrow levels and gear.
+		StatBlock extra = new StatBlock();
 		if (si.getCollections() != null) {
-			si.getCollections().addBonus(p, out);
+			si.getCollections().addBonus(p, extra);
 		}
 		if (si.getAccessories() != null) {
-			si.getAccessories().addBonus(p, out);
+			si.getAccessories().addBonus(p, extra);
 		}
 		if (si.getPerks() != null) {
-			si.getPerks().addBonus(p, ranged, out);
+			si.getPerks().addBonus(p, ranged, extra);
 		}
+		extra.set(Stat.ATTACK, Math.min(config().getDouble("combat.player.max_bonus_attack", 12), extra.get(Stat.ATTACK)));
+		extra.set(Stat.DEFENSE, Math.min(config().getDouble("combat.player.max_bonus_defense", 120), extra.get(Stat.DEFENSE)));
+		extra.set(Stat.SPEED, Math.min(config().getDouble("combat.player.max_bonus_speed", 0.2), extra.get(Stat.SPEED)));
+		out.add(extra, 1);
 		// The level part is already capped (max_health); gear Health adds on top, up to a safety limit.
 		double limit = config().getDouble("combat.player.max_total_health", 200);
 		out.set(Stat.HEALTH, Math.min(limit, out.get(Stat.HEALTH)));

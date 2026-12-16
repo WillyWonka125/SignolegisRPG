@@ -388,6 +388,19 @@ public class Gear {
 		return set;
 	}
 
+	/** @return A random weapon or armour piece that can actually reach this level, with rarity and enchants rolled. */
+	public ItemStack loot(int level, double luck, Random random) {
+		String tier = level <= cap(Material.IRON_SWORD) ? "IRON" : level <= cap(Material.DIAMOND_SWORD) ? "DIAMOND" : "NETHERITE";
+		String[] kinds = { "SWORD", "HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS" };
+		int pick = random.nextInt(kinds.length + (tier.equals("IRON") ? 1 : 0));
+		ItemStack item = new ItemStack(pick == kinds.length ? Material.BOW : Material.valueOf(tier + "_" + kinds[pick]));
+		rollRarity(item, luck); // before the level: rarity changes how high the level can go
+		setLevel(item, level);
+		addRandomEnchants(item, level, random);
+		updateLore(item);
+		return item;
+	}
+
 	/** Gives gear that was never set up level 1 and its rolls (crafting, pickup). @return true if it changed. */
 	public boolean setUp(ItemStack item) {
 		if (!isGear(item) || isSetUp(item)) {

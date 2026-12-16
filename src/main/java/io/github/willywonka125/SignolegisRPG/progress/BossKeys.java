@@ -1,5 +1,7 @@
 package io.github.willywonka125.SignolegisRPG.progress;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -12,6 +14,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.Sound;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -23,6 +26,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -35,7 +39,6 @@ import io.github.willywonka125.SignolegisRPG.core.Rewards;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceKind;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
 import io.github.willywonka125.SignolegisRPG.integration.places.Places;
-import io.github.willywonka125.SignolegisRPG.progression.Gear;
 import io.github.willywonka125.SignolegisRPG.quests.rewards.MoneyReward;
 import io.github.willywonka125.SignolegisRPG.util.Chat;
 
@@ -78,12 +81,18 @@ public final class BossKeys implements Listener {
 				if (boss != null && boss.isValid() && now < entry.getValue().endsAt()) {
 					return false;
 				}
+				Fight fight = entry.getValue();
 				if (boss != null) {
 					boss.remove();
 				}
-				Player owner = Bukkit.getPlayer(entry.getValue().owner());
-				if (owner != null) {
-					Chat.send(owner, ChatColor.GRAY + entry.getValue().key().bossName() + " is gone.");
+				Player owner = Bukkit.getPlayer(fight.owner());
+				if (now < fight.endsAt()) {
+					giveBack(fight); // it vanished without being beaten, and there was still time
+				} else {
+					clearOwed(fight.owner());
+					if (owner != null) {
+						Chat.send(owner, ChatColor.GRAY + "Time ran out, and " + fight.key().bossName() + " is gone.");
+					}
 				}
 				return true;
 			});
@@ -98,6 +107,54 @@ public final class BossKeys implements Listener {
 			}
 		}
 		fights.clear();
+	}
+
+	// A fight in progress is written down, so the key comes back if the server stops or the boss vanishes.
+
+	private File owedFile() {
+		return new File(si.getDataFolder(), "boss_keys_owed.yml");
+	}
+
+	private void setOwed(UUID player, String keyId) {
+		YamlConfiguration yml = YamlConfiguration.loadConfiguration(owedFile());
+		yml.set(player.toString(), keyId);
+		try {
+			yml.save(owedFile());
+		} catch (IOException ex) {
+			si.getLogger().warning("Could not save boss_keys_owed.yml: " + ex);
+		}
+	}
+
+	private void clearOwed(UUID player) {
+		setOwed(player, null);
+	}
+
+	private void giveBack(Fight fight) {
+		Player owner = Bukkit.getPlayer(fight.owner());
+		if (owner == null || owner.isDead()) {
+			return; // still written down: they get it when they next join
+		}
+		clearOwed(fight.owner());
+		Rewards.giveItem(owner, item(fight.key()));
+		Chat.ok(owner, fight.key().bossName() + " got away before the fight was over, so you have your key back.");
+	}
+
+	@EventHandler
+	public void onJoin(PlayerJoinEvent e) {
+		Player p = e.getPlayer();
+		Bukkit.getScheduler().runTaskLater(si, () -> {
+			if (!p.isOnline() || fights.values().stream().anyMatch(f -> f.owner().equals(p.getUniqueId()))) {
+				return;
+			}
+			String id = YamlConfiguration.loadConfiguration(owedFile()).getString(p.getUniqueId().toString());
+			for (Key key : ALL) {
+				if (key.id().equals(id)) {
+					clearOwed(p.getUniqueId());
+					Rewards.giveItem(p, item(key));
+					Chat.ok(p, "Your boss fight was cut short, so you have your " + key.name() + " back.");
+				}
+			}
+		}, 40L);
 	}
 
 	private ItemStack item(Key key) {
@@ -130,7 +187,8 @@ public final class BossKeys implements Listener {
 			return false;
 		}
 		for (PlaceRef place : places.placesAt(p.getLocation())) {
-			if (place.kind() == PlaceKind.DUNGEON || (place.kind() == PlaceKind.SETTLEMENT && place.ruined())) {
+			if (place.kind() == PlaceKind.DUNGEON || (place.kind() == PlaceKind.SETTLEMENT && place.ruined())
+					|| (place.kind() == PlaceKind.SITE && place.type().equalsIgnoreCase("ruin"))) {
 				return true;
 			}
 		}
@@ -181,6 +239,7 @@ public final class BossKeys implements Listener {
 			mob.setTarget(p);
 		}
 		fights.put(le.getUniqueId(), new Fight(p.getUniqueId(), key, System.currentTimeMillis() + 10 * 60_000L));
+		setOwed(p.getUniqueId(), key.id());
 		p.playSound(at, Sound.ENTITY_WITHER_SPAWN, 0.6f, 1.2f);
 		Chat.ok(p, key.bossName() + " is here. You have ten minutes.");
 	}
@@ -192,19 +251,17 @@ public final class BossKeys implements Listener {
 			return;
 		}
 		e.getDrops().clear();
+		if (e.getEntity().getKiller() == null) {
+			giveBack(fight); // lava, a fall: nobody beat it
+			return;
+		}
+		clearOwed(fight.owner());
 		Player owner = Bukkit.getPlayer(fight.owner());
 		if (owner == null) {
 			return;
 		}
 		for (Player p : si.getParties().sharers(owner, e.getEntity().getLocation())) {
-			Material[] loot = { Material.IRON_SWORD, Material.BOW, Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS };
-			ItemStack gearItem = new ItemStack(loot[random.nextInt(loot.length)]);
-			Gear gear = si.getGear();
-			gear.setLevel(gearItem, fight.key().level());
-			gear.rollRarity(gearItem, fight.key().luck());
-			gear.addRandomEnchants(gearItem, fight.key().level(), random);
-			gear.updateLore(gearItem);
-			Rewards.giveItem(p, gearItem);
+			Rewards.giveItem(p, si.getGear().loot(fight.key().level(), fight.key().luck(), random));
 			Chat.ok(p, fight.key().bossName() + " is down. Your gear is in your inventory.");
 		}
 	}
@@ -234,15 +291,26 @@ public final class BossKeys implements Listener {
 			lore.add(ChatColor.GRAY + "Price: " + ChatColor.GOLD + price + " coins");
 			lore.add("");
 			lore.add(ChatColor.YELLOW + "Click to buy");
-			panel.button(slots[i], Material.TRIAL_KEY, ChatColor.GOLD + key.name(), lore, () -> {
-				if (MoneyReward.economy() == null || !Rewards.takeCoins(player, price, "Boss key")) {
-					Chat.error(player, "You need " + price + " coins for that key.");
-					return;
-				}
-				Rewards.giveItem(player, item(key));
-				Chat.ok(player, "You bought the " + key.name() + ".");
-			});
+			panel.button(slots[i], Material.TRIAL_KEY, ChatColor.GOLD + key.name(), lore, () -> confirm(player, key, price));
 		}
+		panel.open();
+	}
+
+	private void confirm(Player player, Key key, int price) {
+		Panel panel = new Panel(si, player, "Buy a boss key?");
+		panel.show(13, Material.TRIAL_KEY, ChatColor.GOLD + key.name(), List.of(
+				ChatColor.GRAY + "Calls up " + key.bossName(),
+				ChatColor.GRAY + "Price: " + ChatColor.GOLD + price + " coins"));
+		panel.button(29, Material.LIME_CONCRETE, ChatColor.GREEN + "Buy for " + price + " coins", List.of(), () -> {
+			player.closeInventory();
+			if (MoneyReward.economy() == null || !Rewards.takeCoins(player, price, "Boss key")) {
+				Chat.error(player, "You need " + price + " coins for that key.");
+				return;
+			}
+			Rewards.giveItem(player, item(key));
+			Chat.ok(player, "You bought the " + key.name() + ".");
+		});
+		panel.button(33, Material.RED_CONCRETE, ChatColor.RED + "Cancel", List.of(), () -> open(player));
 		panel.open();
 	}
 }

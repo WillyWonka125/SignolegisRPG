@@ -42,10 +42,13 @@ chapters:
     title: "I.1 Be Boring"
     level: 5
     coins: 250
+    gear: 10
+    rarity: UNCOMMON
     steps:
       - type: TALK
         text: "Find work. Ask Maud at a tavern or inn."
         in: [tavern, inn, alehouse, roadside_inn]
+        name: Maud
         say: ["Maud: \"Sit down and eat. Try not to be interesting.\"", "Maud: \"Then take this crate to the bakers. It's flour. You won't open it, because it's flour.\""]
       - type: DELIVER
         text: "Carry Maud's crate to a bakery, mill or granary. Do not open it."
@@ -71,6 +74,8 @@ chapters:
     title: "I.2 The Night Cart"
     level: 12
     coins: 750
+    gear: 20
+    rarity: RARE
     steps:
       - type: LEVEL
         text: "Maud won't tell you more until you can look after yourself. Reach level 12."
@@ -98,4 +103,9 @@ chapters:
       - type: TALK
         text: "Go back to Maud at a tavern or inn."
         in: [tavern, inn, alehouse, roadside_inn]
-        say: ["Maud: \"Then he's already there.\"", "Someone is sitting at her table. They wave.", "Wren: \"Hello again. You were terrible at being boring.\""]
+        name: Maud
+        say: ["Maud: \"Then he's already there.\"", "Someone was sitting at her table. They're getting up to come over."]
+      - type: TALK
+        text: "Someone from Maud's table wants a word. Right-click them."
+        in: [wren]
+        say: ["Wren: \"Hello again. You were terrible at being boring.\""]

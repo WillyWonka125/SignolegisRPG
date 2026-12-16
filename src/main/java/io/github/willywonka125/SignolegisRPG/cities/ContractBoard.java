@@ -34,6 +34,17 @@ public final class ContractBoard {
 
 	private ContractBoard() { }
 
+	/** @return Each item a delivery contract can ask for, with how many a daily wants. */
+	public static java.util.Map<String, Integer> deliveries() {
+		java.util.Map<String, Integer> out = new java.util.TreeMap<>();
+		for (Option o : OPTIONS) {
+			if (!o.kill()) {
+				out.put(o.target(), o.amount());
+			}
+		}
+		return out;
+	}
+
 	/** @return Everything on offer: the dailies of today and the banked days, oldest last, then this week's. */
 	public static List<Contract> offered(String place, long epochDay) {
 		List<Contract> out = new ArrayList<>();

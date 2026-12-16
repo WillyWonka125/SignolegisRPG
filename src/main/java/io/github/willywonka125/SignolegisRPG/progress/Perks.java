@@ -213,6 +213,7 @@ public final class Perks implements Listener {
 
 	private void open(Player player, Skill skill) {
 		Panel panel = new Panel(si, player, skill.label() + " perks");
+		panel.back(() -> open(player));
 		UUID id = player.getUniqueId();
 		Map<String, Integer> mine = choices(id);
 		int level = si.getSkills().getLevel(player, skill);
@@ -238,12 +239,14 @@ public final class Perks implements Listener {
 				} else {
 					int pick = choice;
 					lore.add(ChatColor.YELLOW + "Click to pick this");
-					panel.button(slot, Material.WRITABLE_BOOK, name, lore, () -> {
+					panel.button(slot, Material.WRITABLE_BOOK, name, lore, () -> Panel.confirm(si, player, "Pick this perk?",
+							List.of(name, ChatColor.GRAY + "Changing your mind later costs "
+									+ si.getConfig().getInt("skill_perks.reset_cost", 500) + " coins."), "Pick it", () -> {
 						choices(id).putIfAbsent(path, pick);
 						save(id);
 						si.getPlayerStats().apply(player);
 						open(player, skill);
-					});
+					}, () -> open(player, skill)));
 				}
 			}
 		}
@@ -252,7 +255,9 @@ public final class Perks implements Listener {
 			int cost = si.getConfig().getInt("skill_perks.reset_cost", 500);
 			panel.button(53, Material.WATER_BUCKET, ChatColor.RED + "Pick again", List.of(
 					ChatColor.GRAY + "Clears your " + skill.label() + " perks so you can choose again.",
-					ChatColor.GRAY + "Costs " + ChatColor.GOLD + cost + " coins"), () -> {
+					ChatColor.GRAY + "Costs " + ChatColor.GOLD + cost + " coins"), () -> Panel.confirm(si, player, "Pick again?",
+					List.of(ChatColor.GRAY + "This clears every " + skill.label() + " perk you've picked.",
+							ChatColor.GRAY + "Price: " + ChatColor.GOLD + cost + " coins"), "Pay " + cost + " coins", () -> {
 				if (MoneyReward.economy() != null && !Rewards.takeCoins(player, cost, "Skill perk reset")) {
 					Chat.error(player, "You need " + cost + " coins to pick again.");
 					return;
@@ -261,7 +266,7 @@ public final class Perks implements Listener {
 				save(id);
 				si.getPlayerStats().apply(player);
 				open(player, skill);
-			});
+			}, () -> open(player, skill)));
 		}
 		panel.open();
 	}

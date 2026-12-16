@@ -69,7 +69,7 @@ public final class Forge {
 		reforge.add(ChatColor.GRAY + "Price: " + ChatColor.GOLD + upgrades.priceText(item, true));
 		reforge.add("");
 		reforge.add(ChatColor.GRAY + "Now: " + gear.getRarity(item).display());
-		reforge.add(ChatColor.GRAY + "Rolls new bonus stats. The rarity never goes down,");
+		reforge.add(ChatColor.GRAY + "Gives it new random bonus stats. The rarity never goes down,");
 		reforge.add(ChatColor.GRAY + (chance > 0 ? "and there's a " + Math.round(chance * 1000) / 10.0 + "% chance it goes up." : "and it's already the best there is."));
 		reforge.add("");
 		reforge.add(ChatColor.YELLOW + "Click to reforge");

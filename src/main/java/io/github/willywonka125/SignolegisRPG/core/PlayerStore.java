@@ -35,7 +35,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 /**
  * Player data (levels, quest progress, skills) in a SQLite database: plugins/SignolegisRPG/signolegis.db.
  * <p>
- * Every row is read into memory when the store opens, so reads never touch the disk. Writes go to one
+ * A player's row is read the first time it's asked for and kept in memory after that. Writes go to one
  * background thread, which updates the database and then the old YAML file as a readable copy. That copy is
  * what makes going back to an older jar safe; if the older jar changes it, the newer file is imported again
  * the next time this opens.
@@ -68,6 +68,12 @@ public final class PlayerStore {
 	private final Connection db;
 	private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "SignolegisRPG-database"));
 	private final Map<String, Map<UUID, String>> sections = new ConcurrentHashMap<>();
+	/** Section + player pairs already looked up and found empty. */
+	private final Set<String> absent = ConcurrentHashMap.newKeySet();
+	/** A second connection for reads, so they don't wait behind the writer. */
+	private Connection reads;
+	/** Rows whose last write failed. Tried again before the next write and at shutdown. Worker thread only. */
+	private final Map<List<String>, String> failed = new java.util.LinkedHashMap<>();
 
 	private PlayerStore(File folder, Logger log, Connection db) {
 		this.folder = folder;
@@ -114,15 +120,10 @@ public final class PlayerStore {
 					+ " PRIMARY KEY (uuid, section))");
 			s.execute("CREATE TABLE IF NOT EXISTS coin_log (at INTEGER NOT NULL, uuid TEXT NOT NULL, name TEXT NOT NULL,"
 					+ " amount REAL NOT NULL, reason TEXT NOT NULL)");
-			try (ResultSet rs = s.executeQuery("SELECT uuid, section, data FROM player_data")) {
-				while (rs.next()) {
-					Map<UUID, String> rows = sections.get(rs.getString(2));
-					if (rows != null) {
-						rows.put(UUID.fromString(rs.getString(1)), rs.getString(3));
-					}
-				}
-			}
+			// The coin report never looks further back than this.
+			s.execute("DELETE FROM coin_log WHERE at < " + (System.currentTimeMillis() - 90L * 86_400_000));
 		}
+		reads = DriverManager.getConnection("jdbc:sqlite:" + new File(folder, "signolegis.db").getAbsolutePath());
 		String last = meta("last_write");
 		if (last == null) {
 			backupYaml();
@@ -261,22 +262,86 @@ public final class PlayerStore {
 
 	/** @return The saved YAML text, or null if this player has none. */
 	public String get(String section, UUID id) {
-		return sections.get(section).get(id);
+		Map<UUID, String> rows = sections.get(section);
+		String text = rows.get(id);
+		if (text != null || absent.contains(section + id)) {
+			return text;
+		}
+		synchronized (reads) {
+			try (PreparedStatement p = reads.prepareStatement("SELECT data FROM player_data WHERE uuid = ? AND section = ?")) {
+				p.setString(1, id.toString());
+				p.setString(2, section);
+				try (ResultSet rs = p.executeQuery()) {
+					if (rs.next()) {
+						rows.putIfAbsent(id, rs.getString(1));
+					} else {
+						absent.add(section + id);
+					}
+				}
+			} catch (SQLException ex) {
+				throw new IllegalStateException("Could not read " + section + " data for " + id, ex);
+			}
+		}
+		return rows.get(id);
 	}
 
 	/** @return Every player with data in this section. */
 	public Set<UUID> players(String section) {
-		return Set.copyOf(sections.get(section).keySet());
+		Set<UUID> out = new java.util.HashSet<>(sections.get(section).keySet());
+		synchronized (reads) {
+			try (PreparedStatement p = reads.prepareStatement("SELECT uuid FROM player_data WHERE section = ?")) {
+				p.setString(1, section);
+				try (ResultSet rs = p.executeQuery()) {
+					while (rs.next()) {
+						out.add(UUID.fromString(rs.getString(1)));
+					}
+				}
+			} catch (SQLException ex) {
+				throw new IllegalStateException("Could not list " + section + " data", ex);
+			}
+		}
+		return out;
+	}
+
+	/** Writes one row, or remembers it for another try. Worker thread only. @return false if it failed. */
+	private boolean put(UUID id, String section, String text) {
+		retryFailed();
+		List<String> row = List.of(id.toString(), section);
+		try {
+			upsert(id, section, text);
+			failed.remove(row);
+			return true;
+		} catch (SQLException ex) {
+			failed.put(row, text);
+			log.log(Level.SEVERE, "Could not save " + section + " data for " + id + ". It will be tried again.", ex);
+			return false;
+		}
+	}
+
+	private void retryFailed() {
+		if (failed.isEmpty()) {
+			return;
+		}
+		failed.entrySet().removeIf(e -> {
+			try {
+				upsert(UUID.fromString(e.getKey().get(0)), e.getKey().get(1), e.getValue());
+				return true;
+			} catch (SQLException ex) {
+				return false;
+			}
+		});
 	}
 
 	/** Saves one player's quest/level data, and its YAML copy. */
 	public void saveQuests(UUID id, String text) {
 		sections.get(QUESTS).put(id, text);
 		worker.execute(() -> {
+			boolean saved = put(id, QUESTS, text);
 			try {
-				upsert(id, QUESTS, text);
 				writeFile(new File(new File(folder, "playerdata"), id + ".yml"), text);
-				touch();
+				if (saved && failed.isEmpty()) {
+					touch(); // left alone after a failure, so the newer YAML copy is imported on the next start
+				}
 			} catch (SQLException | IOException ex) {
 				log.log(Level.SEVERE, "Could not save quest progress for " + id, ex);
 			}
@@ -292,21 +357,15 @@ public final class PlayerStore {
 		Map<UUID, String> copy = Map.copyOf(changed);
 		sections.get(SKILLS).putAll(copy);
 		worker.execute(() -> {
+			boolean saved = true;
+			for (Map.Entry<UUID, String> e : copy.entrySet()) {
+				saved &= put(e.getKey(), SKILLS, e.getValue());
+			}
 			try {
-				db.setAutoCommit(false);
-				try {
-					for (Map.Entry<UUID, String> e : copy.entrySet()) {
-						upsert(e.getKey(), SKILLS, e.getValue());
-					}
-					db.commit();
-				} catch (SQLException ex) {
-					db.rollback();
-					throw ex;
-				} finally {
-					db.setAutoCommit(true);
-				}
 				writeFile(new File(folder, "skills.yml"), wholeFile);
-				touch();
+				if (saved && failed.isEmpty()) {
+					touch();
+				}
 			} catch (SQLException | IOException ex) {
 				log.log(Level.SEVERE, "Could not save skills", ex);
 			}
@@ -316,13 +375,7 @@ public final class PlayerStore {
 	/** Saves one player's data in a section that has no YAML copy. */
 	public void save(String section, UUID id, String text) {
 		sections.get(section).put(id, text);
-		worker.execute(() -> {
-			try {
-				upsert(id, section, text);
-			} catch (SQLException ex) {
-				log.log(Level.SEVERE, "Could not save " + section + " data for " + id, ex);
-			}
-		});
+		worker.execute(() -> put(id, section, text));
 	}
 
 	private static void writeFile(File file, String text) throws IOException {
@@ -378,8 +431,9 @@ public final class PlayerStore {
 	public boolean healthy() {
 		try {
 			return worker.submit(() -> {
-				try (Statement s = db.createStatement(); ResultSet rs = s.executeQuery("PRAGMA quick_check")) {
-					return rs.next() && "ok".equalsIgnoreCase(rs.getString(1));
+				// A plain read: a full integrity check gets slower as the database grows.
+				try (Statement s = db.createStatement(); ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM meta")) {
+					return rs.next() && failed.isEmpty();
 				}
 			}).get(5, TimeUnit.SECONDS);
 		} catch (Exception ex) {
@@ -389,6 +443,7 @@ public final class PlayerStore {
 
 	/** Finishes the queued writes and closes the database. */
 	public void close() {
+		worker.execute(this::retryFailed);
 		worker.shutdown();
 		try {
 			if (!worker.awaitTermination(30, TimeUnit.SECONDS)) {
@@ -398,6 +453,7 @@ public final class PlayerStore {
 			Thread.currentThread().interrupt();
 		}
 		try {
+			reads.close();
 			db.close();
 		} catch (SQLException ex) {
 			log.log(Level.WARNING, "Could not close the database", ex);

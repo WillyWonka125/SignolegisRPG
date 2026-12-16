@@ -14,7 +14,8 @@ Assert-ServerStopped $Server
 & "$PSScriptRoot\backup.ps1" -Server $Server -Backups $Backups
 
 $installed = Join-Path $Server 'plugins\SignolegisRPG-0.5.jar'
-if (Test-Path $installed) {
+# Running this twice must not replace the saved previous version with the new one.
+if ((Test-Path $installed) -and (Get-FileHash $installed).Hash -ne (Get-FileHash $Jar).Hash) {
     Copy-Item $installed (Join-Path $Backups 'previous-SignolegisRPG.jar') -Force
 }
 Copy-Item $Jar $installed -Force

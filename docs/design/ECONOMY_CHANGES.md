@@ -57,10 +57,22 @@ Every change made to the CrownEconomy plugin's settings, newest first: what chan
 
 ## 2026-12-16: new ways to earn and spend coins (Phase 5)
 
-These are in SignolegisRPG, on the new branch, so they only take effect once that version is installed. Nothing in CrownEconomy's files was changed: its auction house (5% tax) and trading already do what the plan asked for.
+These are in SignolegisRPG, on the new branch, so they only take effect once that version is installed. Nothing in CrownEconomy's files was changed. CrownEconomy's own config has a 5% auction tax. The plan's other fees (a 2% trade tax, a 5% `/pay` tax and a 1% listing fee) have not been set up or confirmed to exist.
 
 | Change | Amount | Why | How to change it |
 |---|---|---|---|
-| World events pay each player who did at least 5% of the fighting | 500 coins, about once every 90 minutes | A reason to show up together. The 5% floor stops people being paid for standing nearby. | `events.coins` and `events.every_minutes` in the plugin's `config.yml` |
+| World events pay the players who each did at least 5% of the fighting | They split 1,500 coins, up to 500 each. An event is planned 90 minutes after the last one ended, so usually one every 100 to 125 minutes. | A reason to show up together. The floor and the shared pot stop idle alt accounts from multiplying the payout. | `events.coins`, `events.pot` and `events.every_minutes` in the plugin's `config.yml` |
 | Bounties pay when the wanted monster dies | 200 coins + 8 per monster level, 3 a day | A steady earner for solo players. The daily cap limits how much it can add. | `bounties.per_day` in `config.yml` |
 | Boss keys are sold for coins | 750, 2,500 or 6,000 coins | A place for rich players' coins to go. Bosses drop gear and no coins. | `boss_keys.prices` in `config.yml` |
+
+## 2026-12-16: fixes from the review
+
+| Change | Before | After | Why | How to change it |
+|---|---|---|---|---|
+| Weekly contracts | Any number, one per town | 4 a week | Collecting weeklies from 20 towns paid about 12,000 coins a week in starter zones and 62,000 far out. | `cities.contracts.weekly_limit` |
+| Contract kills | One kill counted for every open contract | One kill counts for one contract | Same reason. | Not configurable |
+| Contract pay | Based on the town's zone | Based on the town's zone, but no more than your level + 10 | A new player shouldn't earn endgame pay by walking far out. | Not configurable |
+| Open contracts | No limit | 12 at a time | Keeps the list, and the work done on every kill, small. | `cities.contracts.open_limit` |
+| Dungeon XP | A third of a level at your level, every clear | A third of a level at the dungeon tier's level at most, and a quarter of that after 5 clears in a day | Tier I was an endless level farm, and levels pay coins. | `dungeons.full_pay_clears_per_day` |
+| Dungeon rewards in a party | Paid to every member | Paid to members who did at least 5% of the damage | Idle alt accounts were paid in full. | Not configurable |
+| Auction house for new players | Open to everyone | Opens at level 5, like `/pay` and `/trade` | New alt accounts could funnel coins through it. | `exploit_guards.transfer_min_level` |

@@ -7,6 +7,9 @@ softdepend: [Vault, ProtocolLib]
 loadbefore: [Multiverse-Core]
 api-version: '1.21'
 commands:
+  story:
+    description: Open the story page
+    usage: /story
   bounty:
     description: See your bounty and any world event
     usage: /bounty

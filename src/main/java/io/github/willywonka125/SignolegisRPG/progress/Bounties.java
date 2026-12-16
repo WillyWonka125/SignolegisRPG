@@ -60,6 +60,8 @@ public final class Bounties implements Listener, CommandExecutor {
 	private final Random random = new Random();
 	/** Each player's bounty monster, while it's in the world. */
 	private final Map<UUID, UUID> targets = new HashMap<>();
+	/** When each player's bounty monster last appeared, so one that keeps dying by itself isn't a farm. */
+	private final Map<UUID, Long> lastSpawn = new HashMap<>();
 
 	public Bounties(Signolegis instance) {
 		si = instance;
@@ -141,7 +143,7 @@ public final class Bounties implements Listener, CommandExecutor {
 		int z = p.getLocation().getBlockZ();
 		List<PlaceRef> spots = new ArrayList<>();
 		for (PlaceRef place : places.near(p.getWorld(), PlaceKind.SETTLEMENT, x, z, 2500)) {
-			if (place.ruined()) {
+			if (place.ruined() && places.isSurveyed(place)) {
 				spots.add(place);
 			}
 		}
@@ -180,6 +182,11 @@ public final class Bounties implements Listener, CommandExecutor {
 		if (Math.hypot(p.getLocation().getX() - x, p.getLocation().getZ() - z) > 40) {
 			return;
 		}
+		long now = System.currentTimeMillis();
+		if (now - lastSpawn.getOrDefault(p.getUniqueId(), 0L) < 120_000) {
+			return;
+		}
+		lastSpawn.put(p.getUniqueId(), now);
 		World w = p.getWorld();
 		Location at = new Location(w, x + 0.5, w.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1, z + 0.5);
 		Entity spawned = w.spawnEntity(at, EntityType.valueOf(d.getString("target.kind", "ZOMBIE")));
@@ -210,6 +217,10 @@ public final class Bounties implements Listener, CommandExecutor {
 		targets.remove(id);
 		Player p = Bukkit.getPlayer(id);
 		Player killer = e.getEntity().getKiller();
+		if (killer == null) {
+			e.getDrops().clear();
+			e.setDroppedExp(0);
+		}
 		if (p == null || killer == null || !si.getParties().group(p).contains(killer)) {
 			return;
 		}

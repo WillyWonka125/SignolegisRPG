@@ -18,6 +18,9 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.GameMode;
 import org.bukkit.Sound;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -50,6 +53,7 @@ import io.github.willywonka125.SignolegisRPG.core.Rewards;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceKind;
 import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
 import io.github.willywonka125.SignolegisRPG.integration.places.Places;
+import io.github.willywonka125.SignolegisRPG.progression.Rarity;
 import io.github.willywonka125.SignolegisRPG.quests.rewards.MoneyReward;
 import io.github.willywonka125.SignolegisRPG.util.Chat;
 
@@ -57,7 +61,7 @@ import io.github.willywonka125.SignolegisRPG.util.Chat;
  * The main questline. Chapters and their steps are in story.yml (a copy in the plugin's folder wins over the
  * one in the jar); the writing comes from docs/design/STORY.md. Each player has their own place in the story.
  */
-public final class Story implements Listener {
+public final class Story implements Listener, org.bukkit.command.CommandExecutor {
 
 	enum Type { ARRIVE, TALK, DELIVER, FIND, ENTER, KILL, BOSS, PAY, WAIT, LEVEL }
 
@@ -70,7 +74,7 @@ public final class Story implements Listener {
 	 */
 	record Step(Type type, String text, List<String> in, List<String> targets, int amount, String name, List<String> say) { }
 
-	record Chapter(String id, String title, int level, int coins, List<Step> steps) { }
+	record Chapter(String id, String title, int level, int coins, int gear, String rarity, List<Step> steps) { }
 
 	private static final List<String> WREN = List.of("wren");
 
@@ -78,6 +82,11 @@ public final class Story implements Listener {
 	private final NamespacedKey bossKey;
 	private final NamespacedKey wrenKey;
 	private final NamespacedKey strokeKey;
+	private final NamespacedKey maudKey;
+	/** The innkeeper each player is being asked to talk to, while they're inside. Only that player can see them. */
+	private final Map<UUID, UUID> mauds = new HashMap<>();
+	/** The "show me the way" bar, for players who turned it on. */
+	private final Map<UUID, BossBar> guides = new HashMap<>();
 	/** Each player's Wren, while they're around. Only that player can see them. */
 	private final Map<UUID, UUID> wrens = new HashMap<>();
 	/** Seconds each player has been online towards Wren's arrival; written to the database now and then. */
@@ -91,6 +100,21 @@ public final class Story implements Listener {
 		bossKey = new NamespacedKey(instance, "story_boss");
 		wrenKey = new NamespacedKey(instance, "story_wren");
 		strokeKey = new NamespacedKey(instance, "story_stroke");
+		maudKey = new NamespacedKey(instance, "story_maud");
+	}
+
+	@Override
+	public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command cmd, String label, String[] args) {
+		if (!(sender instanceof Player p)) {
+			Chat.error(sender, "Only players can use this command.");
+		} else if (!on()) {
+			Chat.error(p, "The story is turned off on this server.");
+		} else if (!revealed(p)) {
+			Chat.send(p, ChatColor.GRAY + "Nothing yet. Go and live your life.");
+		} else {
+			open(p);
+		}
+		return true;
 	}
 
 	public boolean on() {
@@ -137,6 +161,11 @@ public final class Story implements Listener {
 		for (UUID id : List.copyOf(wrens.keySet())) {
 			removeWren(id);
 		}
+		for (UUID id : List.copyOf(mauds.keySet())) {
+			removeMaud(id);
+		}
+		guides.values().forEach(BossBar::removeAll);
+		guides.clear();
 		for (Player p : Bukkit.getOnlinePlayers()) {
 			saveOnline(p);
 		}
@@ -181,8 +210,17 @@ public final class Story implements Listener {
 		if (s == null || !s.in().equals(WREN)) {
 			removeWren(id);
 		}
+		if (s == null || !isMaudStep(s) || !inBuilding(p, s.in())) {
+			removeMaud(id);
+		} else if (maud(p) == null) {
+			spawnMaud(p);
+		}
 		if (s == null) {
+			stopGuide(id);
 			return;
+		}
+		if (guides.containsKey(id)) {
+			updateGuide(p, s);
 		}
 		if (s.type() == Type.ARRIVE) {
 			int seconds = online.getOrDefault(id, d.getInt("count")) + 2;
@@ -198,9 +236,172 @@ public final class Story implements Listener {
 			}
 		} else if (s.type() == Type.ENTER && inPlace(p, s.in())) {
 			advance(p, d);
-		} else if (s.in().equals(WREN) && wren(p) == null) {
+		} else if (s.in().equals(WREN) && wren(p) == null && !p.isGliding() && !p.isFlying() && !p.isInsideVehicle()) {
 			spawnWren(p);
 		}
+	}
+
+	// -- Maud ---------------------------------------
+
+	private static boolean isMaudStep(Step s) {
+		return s.type() == Type.TALK && s.name().equals("Maud");
+	}
+
+	private Entity maud(Player p) {
+		UUID id = mauds.get(p.getUniqueId());
+		Entity e = id == null ? null : Bukkit.getEntity(id);
+		return e != null && e.isValid() && e.getWorld().equals(p.getWorld()) && e.getLocation().distanceSquared(p.getLocation()) < 400 ? e : null;
+	}
+
+	private void removeMaud(UUID player) {
+		UUID id = mauds.remove(player);
+		Entity e = id == null ? null : Bukkit.getEntity(id);
+		if (e != null) {
+			e.remove();
+		}
+	}
+
+	private void spawnMaud(Player p) {
+		removeMaud(p.getUniqueId());
+		Villager m = p.getWorld().spawn(p.getLocation(), Villager.class, v -> {
+			v.setVisibleByDefault(false);
+			v.setCustomName(ChatColor.GOLD + "Maud");
+			v.setCustomNameVisible(true);
+			v.setAI(false);
+			v.setInvulnerable(true);
+			v.setSilent(true);
+			v.setCollidable(false);
+			v.setPersistent(false);
+			v.getPersistentDataContainer().set(maudKey, PersistentDataType.STRING, p.getUniqueId().toString());
+		});
+		if (m.isValid()) {
+			p.showEntity(si, m);
+			mauds.put(p.getUniqueId(), m.getUniqueId());
+			Chat.send(p, ChatColor.GRAY + "Maud is here. Right-click her to talk.");
+		}
+	}
+
+	@EventHandler(priority = EventPriority.LOW)
+	public void onTalkToMaud(PlayerInteractEntityEvent e) {
+		if (!e.getRightClicked().getPersistentDataContainer().has(maudKey, PersistentDataType.STRING)) {
+			return;
+		}
+		e.setCancelled(true);
+		Player p = e.getPlayer();
+		if (e.getHand() != EquipmentSlot.HAND || !e.getRightClicked().getUniqueId().equals(mauds.get(p.getUniqueId())) || !on()) {
+			return;
+		}
+		Step s = step(data(p));
+		if (s != null && isMaudStep(s)) {
+			act(p);
+		}
+	}
+
+	// -- Show me the way ----------------------------
+
+	private void stopGuide(UUID id) {
+		BossBar bar = guides.remove(id);
+		if (bar != null) {
+			bar.removeAll();
+		}
+	}
+
+	private void updateGuide(Player p, Step s) {
+		BossBar bar = guides.get(p.getUniqueId());
+		bar.setTitle(directions(p, s));
+	}
+
+	private void toggleGuide(Player p, Step s) {
+		UUID id = p.getUniqueId();
+		if (guides.containsKey(id)) {
+			stopGuide(id);
+			return;
+		}
+		BossBar bar = Bukkit.createBossBar(directions(p, s), BarColor.YELLOW, BarStyle.SOLID);
+		bar.addPlayer(p);
+		guides.put(id, bar);
+	}
+
+	/** Words in a step's "in" list that name a whole place, not a building. */
+	private record Target(String name, int x, int z) { }
+
+	private final Map<UUID, Target> targets = new HashMap<>();
+	private final Map<UUID, Long> targetAt = new HashMap<>();
+
+	private String directions(Player p, Step s) {
+		if (s.in().isEmpty()) {
+			return "You can do this anywhere.";
+		}
+		if (s.in().equals(WREN)) {
+			return "Wren will come to you.";
+		}
+		if (inPlace(p, s.in())) {
+			return "You're in the right place.";
+		}
+		UUID id = p.getUniqueId();
+		long now = System.currentTimeMillis();
+		if (now - targetAt.getOrDefault(id, 0L) > 15_000) {
+			targetAt.put(id, now);
+			targets.put(id, nearest(p, s.in()));
+		}
+		Target t = targets.get(id);
+		if (t == null) {
+			return "Nothing like that nearby yet. Keep exploring, then check again.";
+		}
+		double dx = t.x() - p.getLocation().getX();
+		double dz = t.z() - p.getLocation().getZ();
+		return t.name() + ": " + Math.round(Math.hypot(dx, dz) / 10) * 10 + " blocks " + compass(dx, dz) + " (x " + t.x() + ", z " + t.z() + ")";
+	}
+
+	/** @return The compass direction of an offset, where north is -z and east is +x. */
+	static String compass(double dx, double dz) {
+		String[] points = { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" };
+		int i = (int) Math.round(Math.toDegrees(Math.atan2(dx, -dz)) / 45);
+		return points[Math.floorMod(i, 8)];
+	}
+
+	private Target nearest(Player p, List<String> wanted) {
+		Places places = si.getPlaces();
+		if (!places.isActive(p.getWorld())) {
+			return null;
+		}
+		int px = p.getLocation().getBlockX();
+		int pz = p.getLocation().getBlockZ();
+		List<Target> found = new ArrayList<>();
+		for (PlaceRef place : places.near(p.getWorld(), PlaceKind.SETTLEMENT, px, pz, 3000)) {
+			String type = place.type().toLowerCase(Locale.ROOT);
+			if (!places.isSurveyed(place)) {
+				continue;
+			}
+			if (wanted.contains("settlement") && !place.ruined() || wanted.contains("ruins") && place.ruined() || wanted.contains(type)) {
+				found.add(new Target(place.name(), place.x(), place.z()));
+			} else if (!place.ruined()) {
+				for (var b : places.buildingsOf(p.getWorld(), place.id())) {
+					if (wanted.contains(b.kind())) {
+						String what = b.name() == null || b.name().isEmpty() ? b.kind().replace('_', ' ') : b.name();
+						found.add(new Target(what + " in " + place.name(), b.x(), b.z()));
+					}
+				}
+			}
+		}
+		for (PlaceRef place : places.near(p.getWorld(), PlaceKind.SITE, px, pz, 3000)) {
+			String type = place.type().toLowerCase(Locale.ROOT);
+			if (wanted.contains(type) || wanted.contains("ruins") && type.equals("ruin")) {
+				found.add(new Target(place.name() == null || place.name().isBlank() ? type.replace('_', ' ') : place.name(), place.x(), place.z()));
+			}
+		}
+		if (wanted.contains("dungeon")) {
+			for (PlaceRef place : places.near(p.getWorld(), PlaceKind.DUNGEON, px, pz, 3000)) {
+				found.add(new Target(place.name(), place.x(), place.z()));
+			}
+		}
+		Target best = null;
+		for (Target t : found) {
+			if (best == null || Math.hypot(t.x() - px, t.z() - pz) < Math.hypot(best.x() - px, best.z() - pz)) {
+				best = t;
+			}
+		}
+		return best;
 	}
 
 	// -- Wren ---------------------------------------
@@ -385,7 +586,9 @@ public final class Story implements Listener {
 				throw new IllegalArgumentException(c.get("id") + " has no steps");
 			}
 			out.add(new Chapter(String.valueOf(c.get("id")), String.valueOf(c.get("title")),
-					c.get("level") instanceof Number n ? n.intValue() : 1, c.get("coins") instanceof Number n ? n.intValue() : 0, steps));
+					c.get("level") instanceof Number n ? n.intValue() : 1, c.get("coins") instanceof Number n ? n.intValue() : 0,
+					c.get("gear") instanceof Number n ? n.intValue() : 0,
+					c.get("rarity") == null ? "UNCOMMON" : c.get("rarity").toString(), steps));
 		}
 		return out;
 	}
@@ -434,6 +637,9 @@ public final class Story implements Listener {
 		if (wanted.isEmpty()) {
 			return true;
 		}
+		if (wanted.contains("dungeon") && si.getDungeons() != null && si.getDungeons().inRun(p)) {
+			return true; // a private run of a dungeon is still a dungeon
+		}
 		Places places = si.getPlaces();
 		if (!places.isActive(p.getWorld())) {
 			return false;
@@ -443,6 +649,7 @@ public final class Story implements Listener {
 			for (String w : wanted) {
 				if (w.equals("settlement") && place.kind() == PlaceKind.SETTLEMENT && !place.ruined()
 						|| w.equals("ruins") && place.kind() == PlaceKind.SETTLEMENT && place.ruined()
+						|| w.equals("ruins") && place.kind() == PlaceKind.SITE && type.equals("ruin")
 						|| w.equals("dungeon") && place.kind() == PlaceKind.DUNGEON
 						|| w.equals(type)) {
 					return true;
@@ -472,6 +679,7 @@ public final class Story implements Listener {
 			Chat.send(p, ChatColor.GRAY + "" + ChatColor.ITALIC + line);
 		}
 		int next = d.getInt("step") + 1;
+		targetAt.remove(p.getUniqueId());
 		d.set("count", null);
 		d.set("since", System.currentTimeMillis());
 		if (next < c.steps().size()) {
@@ -491,6 +699,22 @@ public final class Story implements Listener {
 			Rewards.giveCoins(p, c.coins(), "Story");
 		}
 		Rewards.giveXp(p, Math.max(1, si.getProgression().xpToNext(si.getLevels().getLevel(p)) / 2));
+		if (c.gear() > 0) {
+			ItemStack gift = si.getGear().loot(c.gear(), 0.3, new java.util.Random());
+			si.getGear().setRarity(gift, Rarity.parse(c.rarity()) == null ? Rarity.UNCOMMON : Rarity.parse(c.rarity()));
+			si.getGear().setLevel(gift, c.gear());
+			Rewards.giveItem(p, gift);
+			si.getReputation().add(p, Reputation.Faction.MARGINALIA, 150);
+		}
+		stopGuide(p.getUniqueId());
+		Chapter following = chapter(d);
+		if (following == null) {
+			Chat.send(p, ChatColor.GRAY + "That's all of the story that's been written so far.");
+		} else if (si.getLevels().getLevel(p) < following.level()) {
+			Chat.ok(p, "Next: " + following.title() + ". It opens at level " + following.level() + ".");
+		} else {
+			Chat.ok(p, "Next: " + following.title() + ". Open your Dicta, or type /story, when you want to begin.");
+		}
 	}
 
 	/** The player pressed the button on the Story page. */
@@ -615,6 +839,7 @@ public final class Story implements Listener {
 		if (boss instanceof Mob mob) {
 			mob.setTarget(p);
 		}
+		si.getElites().give(boss);
 		bosses.put(p.getUniqueId(), boss.getUniqueId());
 		p.playSound(at, Sound.ENTITY_WITHER_SPAWN, 0.4f, 1.4f);
 	}
@@ -674,7 +899,8 @@ public final class Story implements Listener {
 	public void onLoad(EntitiesLoadEvent e) {
 		for (Entity entity : e.getEntities()) {
 			if (entity.getPersistentDataContainer().has(bossKey, PersistentDataType.STRING) && !bosses.containsValue(entity.getUniqueId())
-					|| isWren(entity) && !wrens.containsValue(entity.getUniqueId())) {
+					|| isWren(entity) && !wrens.containsValue(entity.getUniqueId())
+					|| entity.getPersistentDataContainer().has(maudKey, PersistentDataType.STRING) && !mauds.containsValue(entity.getUniqueId())) {
 				entity.remove();
 			}
 		}
@@ -685,6 +911,10 @@ public final class Story implements Listener {
 		saveOnline(e.getPlayer());
 		online.remove(e.getPlayer().getUniqueId());
 		removeWren(e.getPlayer().getUniqueId());
+		removeMaud(e.getPlayer().getUniqueId());
+		stopGuide(e.getPlayer().getUniqueId());
+		targets.remove(e.getPlayer().getUniqueId());
+		targetAt.remove(e.getPlayer().getUniqueId());
 		UUID id = bosses.remove(e.getPlayer().getUniqueId());
 		Entity boss = id == null ? null : Bukkit.getEntity(id);
 		if (boss != null) {
@@ -745,6 +975,19 @@ public final class Story implements Listener {
 				p.closeInventory();
 				act(p);
 			});
+			if (!s.in().isEmpty() && !s.in().equals(WREN)) {
+				boolean showing = guides.containsKey(p.getUniqueId());
+				List<String> where = new ArrayList<>();
+				for (String line : wrap(directions(p, s), 42)) {
+					where.add(ChatColor.GRAY + line);
+				}
+				where.add("");
+				where.add(ChatColor.YELLOW + (showing ? "Click to hide the directions" : "Click to keep this at the top of your screen"));
+				panel.button(40, Material.SPYGLASS, ChatColor.AQUA + (showing ? "Hide directions" : "Show me the way"), where, () -> {
+					p.closeInventory();
+					toggleGuide(p, s);
+				});
+			}
 		}
 		panel.open();
 	}

@@ -483,7 +483,8 @@ public class AnchorGivers implements Listener {
 	}
 
 	private String randomName() {
-		List<String> names = config().getStringList("names");
+		List<String> names = new java.util.ArrayList<>(config().getStringList("names"));
+		names.removeIf(n -> n.equalsIgnoreCase("Wren") || n.equalsIgnoreCase("Maud")); // story characters
 		return names.isEmpty() ? "Someone" : names.get(random.nextInt(names.size()));
 	}
 

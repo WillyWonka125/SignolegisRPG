@@ -113,8 +113,13 @@ public final class Events implements Listener, CommandExecutor {
 	}
 
 	/** @return What each helper is paid: nothing for a token hit, otherwise the full amount. */
-	static int payout(double share, int full) {
-		return share < 0.05 ? 0 : full;
+	static int payout(int helpers, int full, int pot) {
+		return helpers <= 0 ? 0 : Math.min(full, pot / helpers);
+	}
+
+	/** A player counts as having helped if they did at least a twentieth of the fighting. */
+	static boolean helped(double damage, double total) {
+		return damage > 0 && damage >= total * 0.05;
 	}
 
 	/** Sets up an event at a generated place near this player. @return false if there is nowhere suitable. */
@@ -128,7 +133,11 @@ public final class Events implements Listener, CommandExecutor {
 		int radius = si.getConfig().getInt("events.radius", 1500);
 		List<Running> options = new ArrayList<>();
 		for (PlaceRef p : places.near(near.getWorld(), PlaceKind.SETTLEMENT, px, pz, radius)) {
-			options.add(at(p.ruined() ? Kind.WARLORD : Kind.SIEGE, p, near.getWorld()));
+			if (places.isSurveyed(p)) { // a planned town may never have been built
+				options.add(at(p.ruined() ? Kind.WARLORD : Kind.SIEGE, p, near.getWorld()));
+			} else {
+				places.survey(p);
+			}
 		}
 		for (PlaceRef p : places.near(near.getWorld(), PlaceKind.VOLCANO, px, pz, radius)) {
 			options.add(at(Kind.ERUPTION, p, near.getWorld()));
@@ -251,15 +260,16 @@ public final class Events implements Listener, CommandExecutor {
 
 	private void finish(Running e) {
 		double total = e.damage.values().stream().mapToDouble(Double::doubleValue).sum();
-		int coins = si.getConfig().getInt("events.coins", 500);
-		int helpers = 0;
+		List<Player> winners = new ArrayList<>();
 		for (Map.Entry<UUID, Double> entry : e.damage.entrySet()) {
 			Player p = Bukkit.getPlayer(entry.getKey());
-			int pay = payout(entry.getValue() / Math.max(1, total), coins);
-			if (p == null || pay <= 0) {
-				continue;
+			if (p != null && helped(entry.getValue(), total)) {
+				winners.add(p);
 			}
-			helpers++;
+		}
+		int helpers = winners.size();
+		int pay = payout(helpers, si.getConfig().getInt("events.coins", 500), si.getConfig().getInt("events.pot", 1500));
+		for (Player p : winners) {
 			if (MoneyReward.economy() != null) {
 				Rewards.giveCoins(p, pay, "World event");
 			}

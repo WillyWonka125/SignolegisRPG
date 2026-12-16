@@ -39,6 +39,21 @@ final class Panel implements Menu {
 		player.openInventory(inv);
 	}
 
+	/** Makes Back go somewhere other than the Dicta's front page. */
+	void back(Runnable to) {
+		button(45, icon(Material.ARROW, ChatColor.WHITE + "Back", List.of()), to);
+	}
+
+	/** Opens a yes/no page. */
+	static void confirm(Signolegis si, Player player, String title, List<String> lines, String yes, Runnable onYes, Runnable onNo) {
+		Panel panel = new Panel(si, player, title);
+		panel.show(13, Material.PAPER, ChatColor.YELLOW + title, lines);
+		panel.button(29, Material.LIME_CONCRETE, ChatColor.GREEN + yes, List.of(), onYes);
+		panel.button(33, Material.RED_CONCRETE, ChatColor.RED + "Cancel", List.of(), onNo);
+		panel.back(onNo);
+		panel.open();
+	}
+
 	void show(int slot, Material material, String name, List<String> lore) {
 		inv.setItem(slot, icon(material, name, lore));
 	}

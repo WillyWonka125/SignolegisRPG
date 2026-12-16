@@ -255,6 +255,7 @@ public void onEnable() {
 		reputation = new io.github.willywonka125.SignolegisRPG.progress.Reputation(this);
 		story = new io.github.willywonka125.SignolegisRPG.progress.Story(this);
 		getServer().getPluginManager().registerEvents(story, this);
+		getCommand("story").setExecutor(story);
 		story.start();
 		parties = new io.github.willywonka125.SignolegisRPG.progress.Parties(this);
 		getServer().getPluginManager().registerEvents(parties, this);

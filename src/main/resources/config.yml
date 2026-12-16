@@ -50,8 +50,9 @@ events:
   every_minutes: 90
   min_players: 1
   radius: 1500
-  # Coins for each player who did at least 5% of the fighting.
+  # Players who did at least 5% of the fighting split the pot, up to "coins" each.
   coins: 500
+  pot: 1500
 
 bounties:
   per_day: 3
@@ -253,7 +254,7 @@ swg:
       stablehand: leatherworker
       fisherman: fisherman
     # First names for givers ("Mara the Innkeeper").
-    names: [Aldric, Mara, Edwin, Isolde, Garrick, Wren, Tobias, Elspeth, Bram, Rowena, Osric, Maud,
+    names: [Aldric, Mara, Edwin, Isolde, Garrick, Tobias, Elspeth, Bram, Rowena, Osric,
       Cedric, Hilda, Fenwick, Agnes, Leofric, Brenna, Godwin, Ysolde, Corin, Ethel, Hamund, Tamsin,
       Alaric, Sybil, Dunstan, Merry, Oswin, Gwen, Rolf, Edith, Percival, Nell, Thorne, Avice]
 

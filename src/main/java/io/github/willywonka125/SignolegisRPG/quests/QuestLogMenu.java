@@ -36,8 +36,10 @@ public class QuestLogMenu implements Menu {
 	private static final int HEAD_SLOT = 4;
 	private static final int FIRST_QUEST_SLOT = 9;
 	private static final int PER_PAGE = 36; // slots 9-44
-	private static final int PREV_SLOT = 45;
-	private static final int NEXT_SLOT = 53;
+	private static final int BACK_SLOT = 45;
+	private static final int PREV_SLOT = 47;
+	private static final int CLOSE_SLOT = 49;
+	private static final int NEXT_SLOT = 51;
 	private static final long ABANDON_CONFIRM_MS = 5000;
 
 	private final Signolegis si;
@@ -76,6 +78,8 @@ public class QuestLogMenu implements Menu {
 			head.setItemMeta(skull);
 		}
 		inv.setItem(HEAD_SLOT, head);
+		inv.setItem(BACK_SLOT, QuestMenuItems.item(Material.ARROW, ChatColor.WHITE + "Back", new ArrayList<>()));
+		inv.setItem(CLOSE_SLOT, QuestMenuItems.item(Material.BARRIER, ChatColor.RED + "Close", new ArrayList<>()));
 
 		// Every quest icon in order (active first), then this page's slice goes into the menu.
 		List<ItemStack> icons = new ArrayList<>();
@@ -143,6 +147,15 @@ public class QuestLogMenu implements Menu {
 	@Override
 	public void handleClick(HumanEntity who, int slot, ClickType click) {
 		if (!who.equals(player)) {
+			return;
+		}
+		if (slot == BACK_SLOT || slot == CLOSE_SLOT) {
+			org.bukkit.Bukkit.getScheduler().runTask(si, () -> {
+				player.closeInventory();
+				if (slot == BACK_SLOT) {
+					player.performCommand("menu");
+				}
+			});
 			return;
 		}
 		if (slot == PREV_SLOT && page > 0) {

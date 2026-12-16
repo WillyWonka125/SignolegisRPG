@@ -40,6 +40,11 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.entity.Projectile;
+
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
@@ -136,6 +141,12 @@ public final class Dungeons implements Listener, CommandExecutor {
 		int room = 1;
 		boolean spawned = false;
 		int deaths = 0;
+		/** Times in a row a room failed to spawn anything. */
+		int emptySpawns = 0;
+		/** Still being built; nobody is inside yet. */
+		boolean building = false;
+		/** Damage each member has done to the run's monsters. */
+		final Map<UUID, Double> damage = new HashMap<>();
 		long started;
 		/** Set when the boss is down: the time everyone is sent home. */
 		long closesAt = 0;
@@ -152,6 +163,20 @@ public final class Dungeons implements Listener, CommandExecutor {
 
 	private record Visit(long dungeon, Location entrance) { }
 
+	/** A leader waiting for party members to say whether they're coming. */
+	private static final class Ready {
+		UUID leader;
+		long dungeon;
+		String name;
+		Tier tier;
+		final List<UUID> waiting = new ArrayList<>();
+		final List<UUID> accepted = new ArrayList<>();
+	}
+
+	private final List<Ready> readyChecks = new ArrayList<>();
+	/** Different every time the server starts, to tell a restart mid-run from a player walking out. */
+	private final String boot = UUID.randomUUID().toString();
+
 	public Dungeons(Signolegis instance) {
 		si = instance;
 		returnKey = new NamespacedKey(instance, "dungeon_return");
@@ -163,6 +188,15 @@ public final class Dungeons implements Listener, CommandExecutor {
 
 	public void start() {
 		Bukkit.getScheduler().runTaskTimer(si, this::tick, 20L, 20L);
+		if (on()) {
+			// Now, so the first run after a restart doesn't pay for creating the world.
+			Bukkit.getScheduler().runTask(si, () -> world());
+		}
+	}
+
+	/** @return Whether the player is inside a dungeon run. */
+	public boolean inRun(Player p) {
+		return inWorld(p.getWorld()) && runOf(p.getUniqueId()) != null;
 	}
 
 	/** Sends everyone home (plugin shutdown). */
@@ -224,7 +258,10 @@ public final class Dungeons implements Listener, CommandExecutor {
 		run.rooms.add(List.of(new Spawn(run.boss.type(), 1), run.boss.helpers()));
 	}
 
-	private void build(World w, int slot, Theme theme) {
+	private record Placement(int x, int y, int z, Material material) { }
+
+	private List<Placement> plan(int slot, Theme theme) {
+		List<Placement> out = new ArrayList<>();
 		int x0 = originX(slot);
 		List<Integer> interiors = new ArrayList<>();
 		for (int i = 0; i < INTERIORS; i++) {
@@ -250,16 +287,47 @@ public final class Dungeons implements Listener, CommandExecutor {
 						} else {
 							m = furniture(interior, x - start, z, y - FLOOR, theme);
 						}
-						w.getBlockAt(x, y, z).setType(m, false);
+						out.add(new Placement(x, y, z, m));
 					}
 				}
 			}
 		}
+		return out;
+	}
+
+	private static void shutDoors(World w, int slot) {
 		for (int room = 1; room < ROOM_LENGTH.length; room++) {
 			door(w, slot, room, Material.IRON_BLOCK);
 		}
 		// The first door is open: nothing has to be cleared to leave the entrance.
 		door(w, slot, 1, Material.AIR);
+	}
+
+	/** Builds in one go (the self-test). */
+	private void build(World w, int slot, Theme theme) {
+		for (Placement b : plan(slot, theme)) {
+			w.getBlockAt(b.x(), b.y(), b.z()).setType(b.material(), false);
+		}
+		shutDoors(w, slot);
+	}
+
+	/** Builds a little at a time, so nobody feels it, then runs `then`. */
+	private void buildSlowly(World w, int slot, Theme theme, Runnable then) {
+		List<Placement> blocks = plan(slot, theme);
+		int perTick = 1500;
+		int[] next = { 0 };
+		Bukkit.getScheduler().runTaskTimer(si, task -> {
+			int stop = Math.min(blocks.size(), next[0] + perTick);
+			for (; next[0] < stop; next[0]++) {
+				Placement b = blocks.get(next[0]);
+				w.getBlockAt(b.x(), b.y(), b.z()).setType(b.material(), false);
+			}
+			if (next[0] >= blocks.size()) {
+				task.cancel();
+				shutDoors(w, slot);
+				then.run();
+			}
+		}, 1L, 1L);
 	}
 
 	/**
@@ -342,9 +410,26 @@ public final class Dungeons implements Listener, CommandExecutor {
 		Bukkit.getScheduler().runTask(si, () -> {
 			if (p.isOnline() && !p.isDead() && p.getOpenInventory().getTopInventory().getType() == InventoryType.CRAFTING) {
 				open(p, place);
-				Chat.ok(p, "You can start a private run of this dungeon. Close the menu to explore it instead, and type /dungeon if you change your mind.");
+				Chat.ok(p, "You can do a dungeon run here, or close this and explore. Type /dungeon to see this again.");
 			}
 		});
+	}
+
+	/** @return Why this player can't join a run of this tier right now, or null. */
+	private String problem(Player p, Player leader, Tier tier) {
+		double range = si.getConfig().getDouble("parties.share_range", 48);
+		if (runOf(p.getUniqueId()) != null) {
+			return " is already in a dungeon.";
+		} else if (p.isDead()) {
+			return " needs to respawn first.";
+		} else if (!p.getWorld().equals(leader.getWorld()) || p.getLocation().distanceSquared(leader.getLocation()) > range * range) {
+			return " needs to come to the dungeon first.";
+		} else if (si.getLevels().getLevel(p) < tier.level()) {
+			return " needs to be level " + tier.level() + ".";
+		} else if (MoneyReward.economy() != null && !canPay(p, tier.fee())) {
+			return " doesn't have the " + tier.fee() + " coins to get in.";
+		}
+		return null;
 	}
 
 	private void enter(Player leader, long dungeonId) {
@@ -361,28 +446,115 @@ public final class Dungeons implements Listener, CommandExecutor {
 			Chat.error(leader, "Your party leader has to start the run.");
 			return;
 		}
+		if (readyChecks.stream().anyMatch(r -> r.leader.equals(leader.getUniqueId()))) {
+			Chat.error(leader, "You're already waiting for your party to answer.");
+			return;
+		}
 		Tier tier = tierFor(dungeon.tier());
-		List<Player> group = si.getParties().group(leader);
-		double range = si.getConfig().getDouble("parties.share_range", 48);
-		boolean economy = MoneyReward.economy() != null;
-		for (Player p : group) {
-			String problem = null;
-			if (runOf(p.getUniqueId()) != null) {
-				problem = " is already in a dungeon.";
-			} else if (p.isDead()) {
-				problem = " needs to respawn first.";
-			} else if (!p.getWorld().equals(leader.getWorld()) || p.getLocation().distanceSquared(leader.getLocation()) > range * range) {
-				problem = " needs to come to the dungeon first.";
-			} else if (si.getLevels().getLevel(p) < tier.level()) {
-				problem = " needs to be level " + tier.level() + ".";
-			} else if (economy && !canPay(p, tier.fee())) {
-				problem = " doesn't have the " + tier.fee() + " coins to get in.";
+		String own = problem(leader, leader, tier);
+		if (own != null) {
+			Chat.error(leader, leader.getName() + own);
+			return;
+		}
+		Ready ready = new Ready();
+		ready.leader = leader.getUniqueId();
+		ready.dungeon = dungeon.id();
+		ready.name = dungeon.name();
+		ready.tier = tier;
+		for (Player p : si.getParties().group(leader)) {
+			if (p.equals(leader)) {
+				continue;
 			}
+			String problem = problem(p, leader, tier);
 			if (problem != null) {
-				Chat.error(leader, p.getName() + problem);
+				Chat.error(leader, p.getName() + problem + " They won't be asked.");
+			} else {
+				ready.waiting.add(p.getUniqueId());
+			}
+		}
+		if (ready.waiting.isEmpty()) {
+			launch(leader, List.of(leader), dungeon);
+			return;
+		}
+		readyChecks.add(ready);
+		Chat.ok(leader, "Asking your party. The run starts when they've answered, or in 30 seconds.");
+		for (UUID id : ready.waiting) {
+			Player p = Bukkit.getPlayer(id);
+			if (p == null) {
+				continue;
+			}
+			TextComponent line = new TextComponent(TextComponent.fromLegacyText(ChatColor.GOLD + leader.getName() + " wants to run "
+					+ dungeon.name() + " (" + tier.label() + "). Entry is " + tier.fee() + " coins.  "));
+			TextComponent yes = new TextComponent("[Join]");
+			yes.setColor(net.md_5.bungee.api.ChatColor.GREEN);
+			yes.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/dungeon accept"));
+			TextComponent no = new TextComponent("  [Not now]");
+			no.setColor(net.md_5.bungee.api.ChatColor.RED);
+			no.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/dungeon decline"));
+			line.addExtra(yes);
+			line.addExtra(no);
+			p.spigot().sendMessage(line);
+			p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1f);
+		}
+		Bukkit.getScheduler().runTaskLater(si, () -> finishReady(ready), 600L);
+	}
+
+	private void answer(Player player, boolean yes) {
+		for (Ready ready : readyChecks) {
+			if (ready.waiting.remove(player.getUniqueId())) {
+				if (yes) {
+					ready.accepted.add(player.getUniqueId());
+				}
+				Chat.ok(player, yes ? "You're in. Stay close." : "Okay, they'll go without you.");
+				Player leader = Bukkit.getPlayer(ready.leader);
+				if (leader != null) {
+					Chat.send(leader, ChatColor.GRAY + player.getName() + (yes ? " is coming." : " is sitting this one out."));
+				}
+				if (ready.waiting.isEmpty()) {
+					finishReady(ready);
+				}
 				return;
 			}
 		}
+		Chat.error(player, "Nobody is waiting for you to answer.");
+	}
+
+	private void finishReady(Ready ready) {
+		if (!readyChecks.remove(ready)) {
+			return;
+		}
+		Player leader = Bukkit.getPlayer(ready.leader);
+		if (leader == null) {
+			return;
+		}
+		PlaceRef dungeon = dungeonAt(leader);
+		if (dungeon == null || dungeon.id() != ready.dungeon) {
+			Chat.error(leader, "You left the dungeon, so the run didn't start.");
+			return;
+		}
+		String own = problem(leader, leader, ready.tier);
+		if (own != null) {
+			Chat.error(leader, leader.getName() + own);
+			return;
+		}
+		List<Player> group = new ArrayList<>();
+		group.add(leader);
+		for (UUID id : ready.accepted) {
+			Player p = Bukkit.getPlayer(id);
+			if (p == null) {
+				continue;
+			}
+			String problem = problem(p, leader, ready.tier);
+			if (problem != null) {
+				Chat.error(leader, p.getName() + problem);
+			} else {
+				group.add(p);
+			}
+		}
+		launch(leader, group, dungeon);
+	}
+
+	private void launch(Player leader, List<Player> group, PlaceRef dungeon) {
 		int slot = Arrays.asList(runs).indexOf(null);
 		if (slot < 0) {
 			Chat.error(leader, "Every dungeon run is taken right now. Try again in a few minutes.");
@@ -393,44 +565,88 @@ public final class Dungeons implements Listener, CommandExecutor {
 			Chat.error(leader, "The dungeon couldn't be opened. Tell an admin to check the server log.");
 			return;
 		}
+		Tier tier = tierFor(dungeon.tier());
 		Theme theme = THEMES.getOrDefault(dungeon.type().toUpperCase(Locale.ROOT), THEMES.get("CRYPT"));
-		tickets(w, slot, true);
-		build(w, slot, theme);
-		clearEntities(w, slot);
 		Run run = new Run();
 		run.slot = slot;
 		run.tier = tier;
 		run.name = dungeon.name();
+		run.building = true;
 		shuffle(run, theme);
 		run.started = System.currentTimeMillis();
 		runs[slot] = run;
-		for (Player p : group) {
-			if (economy && !Rewards.takeCoins(p, tier.fee(), "Dungeon entry")) {
-				continue;
+		tickets(w, slot, true);
+		clearEntities(w, slot);
+		group.forEach(p -> Chat.send(p, ChatColor.GRAY + "Opening " + run.name + "..."));
+		long id = dungeon.id();
+		buildSlowly(w, slot, theme, () -> {
+			if (runs[slot] != run) {
+				return;
 			}
-			p.closeInventory();
-			p.leaveVehicle();
-			// Back out where they walked in, if we saw them do it.
-			Visit visit = visits.get(p.getUniqueId());
-			Location from = visit != null && visit.dungeon() == dungeon.id() && visit.entrance().getWorld().equals(p.getWorld())
-					? visit.entrance() : p.getLocation();
-			p.getPersistentDataContainer().set(returnKey, PersistentDataType.STRING, String.join(";", from.getWorld().getName(),
-					String.valueOf(from.getX()), String.valueOf(from.getY()), String.valueOf(from.getZ())));
-			run.members.add(p.getUniqueId());
-			if (!p.teleport(entrance(w, slot))) {
-				run.members.remove(p.getUniqueId());
-				p.getPersistentDataContainer().remove(returnKey);
-				if (economy) {
-					Rewards.giveCoins(p, tier.fee(), "Dungeon entry refund");
+			run.building = false;
+			run.started = System.currentTimeMillis();
+			for (Player p : group) {
+				if (p.isOnline()) {
+					admit(w, run, id, p);
 				}
-				Chat.error(p, "Something stopped you from being moved into the dungeon. You weren't charged.");
-				continue;
 			}
-			p.sendTitle(ChatColor.DARK_RED + run.name, ChatColor.GRAY + tier.label(), 10, 60, 20);
-			Chat.ok(p, "Clear each room to open the next door. Your party has " + lives() + " deaths to spare. /dungeon leave gets you out.");
+			if (run.members.isEmpty()) {
+				end(run);
+			}
+		});
+	}
+
+	private void admit(World w, Run run, long dungeonId, Player p) {
+		Tier tier = run.tier;
+		boolean economy = MoneyReward.economy() != null;
+		if (p.isDead() || runOf(p.getUniqueId()) != null) {
+			return;
 		}
-		if (run.members.isEmpty()) {
-			end(run);
+		if (economy && !Rewards.takeCoins(p, tier.fee(), "Dungeon entry")) {
+			Chat.error(p, "You need " + tier.fee() + " coins to get in.");
+			return;
+		}
+		p.closeInventory();
+		p.leaveVehicle();
+		// Back out where they walked in, if we saw them do it.
+		Visit visit = visits.get(p.getUniqueId());
+		Location from = visit != null && visit.dungeon() == dungeonId && visit.entrance().getWorld().equals(p.getWorld())
+				? visit.entrance() : p.getLocation();
+		p.getPersistentDataContainer().set(returnKey, PersistentDataType.STRING, String.join(";", from.getWorld().getName(),
+				String.valueOf(from.getX()), String.valueOf(from.getY()), String.valueOf(from.getZ())));
+		run.members.add(p.getUniqueId());
+		if (!p.teleport(entrance(w, run.slot))) {
+			run.members.remove(p.getUniqueId());
+			p.getPersistentDataContainer().remove(returnKey);
+			if (economy) {
+				Rewards.giveCoins(p, tier.fee(), "Dungeon entry refund");
+			}
+			Chat.error(p, "Something stopped you from being moved into the dungeon. You weren't charged.");
+			return;
+		}
+		if (economy) {
+			YamlConfiguration d = data(p);
+			d.set("fee.coins", tier.fee());
+			d.set("fee.boot", boot);
+			save(p, d);
+		}
+		p.sendTitle(ChatColor.DARK_RED + run.name, ChatColor.GRAY + tier.label(), 10, 60, 20);
+		Chat.ok(p, "Clear each room to open the next door. Your party has " + lives() + " deaths to spare. /dungeon leave gets you out.");
+	}
+
+	private void save(Player p, YamlConfiguration d) {
+		si.getPlayerStore().save(PlayerStore.DUNGEONS, p.getUniqueId(), d.saveToString());
+	}
+
+	/** The run is over for this player in the ordinary way, so there's nothing to refund later. */
+	private void settle(UUID id) {
+		Player p = Bukkit.getPlayer(id);
+		if (p != null) {
+			YamlConfiguration d = data(p);
+			if (d.contains("fee")) {
+				d.set("fee", null);
+				save(p, d);
+			}
 		}
 	}
 
@@ -449,7 +665,7 @@ public final class Dungeons implements Listener, CommandExecutor {
 	private void tick() {
 		long now = System.currentTimeMillis();
 		for (Run run : runs) {
-			if (run == null) {
+			if (run == null || run.building) {
 				continue;
 			}
 			World w = Bukkit.getWorld(WORLD);
@@ -465,6 +681,7 @@ public final class Dungeons implements Listener, CommandExecutor {
 			}
 			if (now - run.started > si.getConfig().getInt("dungeons.time_limit_minutes", 30) * 60_000L) {
 				tell(run, ChatColor.RED + "Time ran out, and the run is over.");
+				run.members.forEach(this::settle);
 				end(run);
 				continue;
 			}
@@ -535,6 +752,32 @@ public final class Dungeons implements Listener, CommandExecutor {
 			}
 			first = false;
 		}
+		if (run.mobs.isEmpty()) {
+			// Nothing appeared: that must not count as a cleared room. Try again on the next tick.
+			run.spawned = false;
+			if (++run.emptySpawns == 15) {
+				si.getLogger().warning("A dungeon room in slot " + run.slot + " can't spawn its monsters. Is mob spawning blocked there?");
+				tell(run, ChatColor.RED + "The monsters here won't appear. /dungeon leave gets you out, and an admin should check the server log.");
+				refund(run);
+			}
+		} else {
+			run.emptySpawns = 0;
+		}
+	}
+
+	private void refund(Run run) {
+		for (UUID id : run.members) {
+			Player p = Bukkit.getPlayer(id);
+			if (p != null && MoneyReward.economy() != null) {
+				YamlConfiguration d = data(p);
+				int fee = d.getInt("fee.coins");
+				if (fee > 0) {
+					d.set("fee", null);
+					save(p, d);
+					Rewards.giveCoins(p, fee, "Dungeon entry refund");
+				}
+			}
+		}
 	}
 
 	private void complete(Run run) {
@@ -543,12 +786,38 @@ public final class Dungeons implements Listener, CommandExecutor {
 		String time = String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
 		for (UUID id : run.members) {
 			Player p = Bukkit.getPlayer(id);
-			if (p != null) {
+			settle(id);
+			if (p != null && run.members.size() > 1 && !tookPart(run, id)) {
+				Chat.send(p, ChatColor.YELLOW + "You didn't do enough of the fighting to earn a reward this time.");
+			} else if (p != null) {
 				reward(p, run.tier, seconds);
 				si.getAccessories().roll(p, Accessories.Source.DUNGEON, Integer.parseInt(run.tier.key()));
 				p.sendTitle(ChatColor.GOLD + "Dungeon clear", ChatColor.GRAY + time + ", " + run.deaths + (run.deaths == 1 ? " death" : " deaths"), 10, 80, 20);
 				p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
 				Chat.ok(p, "You'll be sent back in 20 seconds.");
+			}
+		}
+	}
+
+	/** A member counts as having helped if they did at least a twentieth of the damage. */
+	private static boolean tookPart(Run run, UUID id) {
+		double total = run.damage.values().stream().mapToDouble(Double::doubleValue).sum();
+		return total <= 0 || run.damage.getOrDefault(id, 0.0) >= total * 0.05;
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onFight(EntityDamageByEntityEvent e) {
+		if (!inWorld(e.getEntity().getWorld()) || !(e.getEntity() instanceof LivingEntity victim)) {
+			return;
+		}
+		Entity source = e.getDamager();
+		if (source instanceof Projectile shot && shot.getShooter() instanceof Entity shooter) {
+			source = shooter;
+		}
+		if (source instanceof Player p) {
+			Run run = runOf(p.getUniqueId());
+			if (run != null && run.mobs.contains(victim.getUniqueId())) {
+				run.damage.merge(p.getUniqueId(), Math.min(e.getFinalDamage(), victim.getHealth()), Double::sum);
 			}
 		}
 	}
@@ -574,6 +843,12 @@ public final class Dungeons implements Listener, CommandExecutor {
 		return clearsToday < fullPayPerDay ? base : base / 4;
 	}
 
+	/** @return The XP for a clear: a third of a level at the tier's level at most, and less after the day's full-pay runs. */
+	static long xpFor(long xpToNextAtTier, int clearsToday, int fullPayPerDay) {
+		long full = Math.max(1, xpToNextAtTier / 3);
+		return clearsToday < fullPayPerDay ? full : Math.max(1, full / 4);
+	}
+
 	private void reward(Player p, Tier tier, long seconds) {
 		YamlConfiguration d = data(p);
 		LocalDate today = LocalDate.now();
@@ -585,30 +860,56 @@ public final class Dungeons implements Listener, CommandExecutor {
 			d.set("clears_today", 0);
 		}
 		int clears = d.getInt("clears_today");
-		int coins = payout(tier.coins(), first, clears, si.getConfig().getInt("dungeons.full_pay_clears_per_day", 5));
+		int fullPay = si.getConfig().getInt("dungeons.full_pay_clears_per_day", 5);
+		int coins = payout(tier.coins(), first, clears, fullPay);
 		d.set("clears_today", clears + 1);
 		d.set(path + ".week", week);
 		long best = d.getLong(path + ".best");
 		if (best == 0 || seconds < best) {
 			d.set(path + ".best", seconds);
 		}
-		si.getPlayerStore().save(PlayerStore.DUNGEONS, p.getUniqueId(), d.saveToString());
+		// The gear waits until they're outside: the dungeon deletes anything left on its floor.
+		List<ItemStack> waiting = pending(d);
+		waiting.add(si.getGear().loot(tier.level(), tier.luck() + (first ? 0.3 : 0), random));
+		d.set("pending", waiting);
+		save(p, d);
 		if (MoneyReward.economy() != null) {
 			Rewards.giveCoins(p, coins, "Dungeon");
 		}
-		Rewards.giveXp(p, Math.max(1, si.getProgression().xpToNext(si.getLevels().getLevel(p)) / 3));
-		Material[] loot = { Material.IRON_SWORD, Material.BOW, Material.IRON_HELMET, Material.IRON_CHESTPLATE,
-				Material.IRON_LEGGINGS, Material.IRON_BOOTS, Material.DIAMOND_SWORD, Material.DIAMOND_PICKAXE };
-		ItemStack item = new ItemStack(loot[random.nextInt(loot.length)]);
-		Gear gear = si.getGear();
-		gear.setLevel(item, tier.level());
-		gear.rollRarity(item, tier.luck() + (first ? 0.3 : 0));
-		gear.addRandomEnchants(item, tier.level(), random);
-		gear.updateLore(item);
-		Rewards.giveItem(p, item);
+		int level = Math.min(si.getLevels().getLevel(p), tier.level());
+		Rewards.giveXp(p, xpFor(si.getProgression().xpToNext(level), clears, fullPay));
 		if (first) {
 			Chat.ok(p, "First " + tier.label() + " clear this week: double coins and better odds on your gear.");
 		}
+	}
+
+	private static List<ItemStack> pending(YamlConfiguration d) {
+		List<ItemStack> out = new ArrayList<>();
+		List<?> saved = d.getList("pending");
+		if (saved != null) {
+			for (Object o : saved) {
+				if (o instanceof ItemStack item) {
+					out.add(item);
+				}
+			}
+		}
+		return out;
+	}
+
+	/** Hands over anything that was being held for the player, once they're out of the dungeon world. */
+	private void deliver(Player p) {
+		if (!p.isOnline() || p.isDead() || inWorld(p.getWorld()) || si.getPlayerStore() == null) {
+			return;
+		}
+		YamlConfiguration d = data(p);
+		List<ItemStack> waiting = pending(d);
+		if (waiting.isEmpty()) {
+			return;
+		}
+		d.set("pending", null);
+		save(p, d);
+		waiting.forEach(item -> Rewards.giveItem(p, item));
+		Chat.ok(p, waiting.size() == 1 ? "Your item from the dungeon is in your inventory." : "Your items from the dungeon are in your inventory.");
 	}
 
 	private void tell(Run run, String message) {
@@ -636,14 +937,44 @@ public final class Dungeons implements Listener, CommandExecutor {
 		}
 	}
 
-	private static void clearEntities(World w, int slot) {
+	private void clearEntities(World w, int slot) {
 		int from = originX(slot) - 16;
 		int to = originX(slot) + SLOT_SPACING - 32;
 		for (Entity e : w.getEntities()) {
 			double x = e.getLocation().getX();
 			if (x >= from && x < to && !(e instanceof Player) && (e instanceof LivingEntity || e instanceof Item)) {
+				if (e instanceof Item drop) {
+					keep(drop);
+				}
 				e.remove();
 			}
+		}
+	}
+
+	/** An item a player dropped, or a reward that didn't fit, goes back to that player. */
+	private void keep(Item drop) {
+		UUID who = drop.getOwner() != null ? drop.getOwner() : drop.getThrower();
+		PlayerStore store = si.getPlayerStore();
+		if (who == null || store == null || (Bukkit.getPlayer(who) == null && store.get(PlayerStore.DUNGEONS, who) == null)) {
+			return;
+		}
+		YamlConfiguration d = new YamlConfiguration();
+		String saved = store.get(PlayerStore.DUNGEONS, who);
+		if (saved != null) {
+			try {
+				d.loadFromString(saved);
+			} catch (InvalidConfigurationException ex) {
+				si.getLogger().severe("Could not read dungeon records for " + who + ": " + ex.getMessage());
+				return;
+			}
+		}
+		List<ItemStack> waiting = pending(d);
+		waiting.add(drop.getItemStack());
+		d.set("pending", waiting);
+		store.save(PlayerStore.DUNGEONS, who, d.saveToString());
+		Player p = Bukkit.getPlayer(who);
+		if (p != null) {
+			Bukkit.getScheduler().runTaskLater(si, () -> deliver(p), 10L);
 		}
 	}
 
@@ -664,6 +995,7 @@ public final class Dungeons implements Listener, CommandExecutor {
 		if (p.teleport(to)) {
 			p.getPersistentDataContainer().remove(returnKey);
 			p.setFallDistance(0);
+			deliver(p);
 		}
 	}
 
@@ -686,6 +1018,7 @@ public final class Dungeons implements Listener, CommandExecutor {
 		e.setDroppedExp(0);
 		if (run.closesAt == 0 && ++run.deaths > lives()) {
 			tell(run, ChatColor.RED + "Your party fell too many times, and the run is over.");
+			run.members.forEach(this::settle);
 			Bukkit.getScheduler().runTask(si, () -> {
 				if (runs[run.slot] == run) {
 					end(run);
@@ -710,12 +1043,27 @@ public final class Dungeons implements Listener, CommandExecutor {
 			}
 			e.setRespawnLocation(home(p));
 			p.getPersistentDataContainer().remove(returnKey);
+			Bukkit.getScheduler().runTaskLater(si, () -> deliver(p), 20L);
 		}
 	}
 
 	@EventHandler
 	public void onJoin(PlayerJoinEvent e) {
 		Player p = e.getPlayer();
+		if (on() && runOf(p.getUniqueId()) == null) {
+			YamlConfiguration d = data(p);
+			if (d.contains("fee")) {
+				int fee = d.getInt("fee.coins");
+				boolean restarted = !boot.equals(d.getString("fee.boot"));
+				d.set("fee", null);
+				save(p, d);
+				if (restarted && fee > 0 && MoneyReward.economy() != null) {
+					Rewards.giveCoins(p, fee, "Dungeon entry refund");
+					Chat.ok(p, "The server restarted during your dungeon run, so you got your " + fee + " coins back.");
+				}
+			}
+			Bukkit.getScheduler().runTaskLater(si, () -> deliver(p), 20L);
+		}
 		if (p.getPersistentDataContainer().has(returnKey, PersistentDataType.STRING) && runOf(p.getUniqueId()) == null) {
 			Bukkit.getScheduler().runTaskLater(si, () -> {
 				if (p.isOnline() && !p.isDead()) {
@@ -727,17 +1075,35 @@ public final class Dungeons implements Listener, CommandExecutor {
 
 	@EventHandler
 	public void onQuit(PlayerQuitEvent e) {
-		Run run = runOf(e.getPlayer().getUniqueId());
+		UUID id = e.getPlayer().getUniqueId();
+		Run run = runOf(id);
 		if (run != null) {
-			run.members.remove(e.getPlayer().getUniqueId());
+			run.members.remove(id);
+		}
+		visits.remove(id);
+		offered.keySet().removeIf(key -> key.startsWith(id + "|"));
+		for (Ready ready : List.copyOf(readyChecks)) {
+			if (ready.waiting.remove(id) && ready.waiting.isEmpty()) {
+				Bukkit.getScheduler().runTask(si, () -> finishReady(ready));
+			}
 		}
 	}
 
 	@EventHandler
 	public void onWorldChange(PlayerChangedWorldEvent e) {
-		Run run = runOf(e.getPlayer().getUniqueId());
-		if (run != null && !inWorld(e.getPlayer().getWorld())) {
-			run.members.remove(e.getPlayer().getUniqueId());
+		Player p = e.getPlayer();
+		if (inWorld(p.getWorld())) {
+			return;
+		}
+		Run run = runOf(p.getUniqueId());
+		if (run != null) {
+			run.members.remove(p.getUniqueId());
+			settle(p.getUniqueId());
+		}
+		if (inWorld(e.getFrom())) {
+			// However they got out (/home, /spawn, an admin), the saved way back is finished with.
+			p.getPersistentDataContainer().remove(returnKey);
+			Bukkit.getScheduler().runTaskLater(si, () -> deliver(p), 5L);
 		}
 	}
 
@@ -813,12 +1179,15 @@ public final class Dungeons implements Listener, CommandExecutor {
 			Chat.error(sender, "Only players can use this command.");
 		} else if (!on()) {
 			Chat.error(player, "Dungeons are turned off on this server.");
+		} else if (sub.equals("accept") || sub.equals("decline")) {
+			answer(player, sub.equals("accept"));
 		} else if (sub.equals("leave")) {
 			Run run = runOf(player.getUniqueId());
 			if (run == null) {
 				Chat.error(player, "You're not in a dungeon run.");
 			} else {
 				run.members.remove(player.getUniqueId());
+				settle(player.getUniqueId());
 				sendHome(player);
 				Chat.ok(player, "You left the dungeon.");
 			}
@@ -908,7 +1277,8 @@ public final class Dungeons implements Listener, CommandExecutor {
 		lore.add("");
 		lore.add(ChatColor.YELLOW + "Click to start");
 		panel.show(4, Material.DEEPSLATE_BRICKS, ChatColor.DARK_RED + dungeon.name(), List.of(
-				ChatColor.GRAY + "Three rooms of monsters and a boss, in your own copy.",
+				ChatColor.GRAY + "Three rooms of monsters, then a boss.",
+				ChatColor.GRAY + "Only you and your party will be inside.",
 				ChatColor.GRAY + "Alone or with a party. Everyone gets their own rewards.",
 				ChatColor.GRAY + "You keep your items if you die in there."));
 		panel.button(22, Material.IRON_SWORD, ChatColor.RED + "Start the run", lore, () -> {

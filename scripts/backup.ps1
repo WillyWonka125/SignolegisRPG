@@ -3,13 +3,15 @@
 param(
     [string]$Server = "$env:USERPROFILE\Desktop\spigot server 26.3",
     [string]$Backups = "$env:USERPROFILE\Desktop\signolegis-backups",
-    [int]$Keep = 5
+    [int]$Keep = 5,
+    [int]$KeepDays = 7,
+    [string]$Prefix = 'backup'
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\common.ps1"
 Assert-ServerStopped $Server
 
-$dest = Join-Path $Backups ("backup-" + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss'))
+$dest = Join-Path $Backups ($Prefix + "-" + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss'))
 New-Item -ItemType Directory -Force $dest | Out-Null
 Write-Host "Backing up $Server"
 Write-Host "        to $dest"
@@ -19,9 +21,13 @@ if ($LASTEXITCODE -ge 8) { throw "The copy failed (robocopy code $LASTEXITCODE).
 Set-Content -Path (Join-Path $dest 'backup-complete.txt') -Value (Get-Date) -Encoding utf8
 
 # Only finished backups count towards the ones we keep.
-$old = Get-ChildItem $Backups -Directory -Filter 'backup-*' |
+$finished = @(Get-ChildItem $Backups -Directory -Filter "$Prefix-*" |
     Where-Object { Test-Path (Join-Path $_.FullName 'backup-complete.txt') } |
-    Sort-Object Name -Descending | Select-Object -Skip $Keep
+    Sort-Object Name -Descending)
+# Kept: the newest few, plus the last one from each recent day, so several releases in a row can't push out every good backup.
+$daily = @($finished | Group-Object { $_.Name.Substring($Prefix.Length + 1, 10) } |
+    Sort-Object Name -Descending | Select-Object -First $KeepDays | ForEach-Object { ($_.Group | Sort-Object Name -Descending)[0].Name })
+$old = $finished | Select-Object -Skip $Keep | Where-Object { $daily -notcontains $_.Name }
 foreach ($b in $old) { Remove-Item -Recurse -Force $b.FullName -Confirm:$false }
 Write-Host "Backup finished." -ForegroundColor Green
 exit 0

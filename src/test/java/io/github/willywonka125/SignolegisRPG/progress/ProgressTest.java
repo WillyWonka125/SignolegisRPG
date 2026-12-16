@@ -1,6 +1,8 @@
 package io.github.willywonka125.SignolegisRPG.progress;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 
@@ -60,14 +62,29 @@ class ProgressTest {
 
 	@Test
 	void eventPayNeedsARealShare() {
-		assertEquals(0, Events.payout(0.04, 500));
-		assertEquals(500, Events.payout(0.05, 500));
+		assertFalse(Events.helped(4, 100));
+		assertTrue(Events.helped(5, 100));
+		assertEquals(500, Events.payout(3, 500, 1500));
+		assertEquals(150, Events.payout(10, 500, 1500));
 	}
 
 	@Test
 	void bountyPayGrowsWithLevel() {
 		assertEquals(280, Bounties.reward(10));
 		assertEquals(1000, Bounties.reward(100));
+	}
+
+	@Test
+	void compassDirections() {
+		assertEquals("north", Story.compass(0, -10));
+		assertEquals("east", Story.compass(10, 0));
+		assertEquals("southwest", Story.compass(-10, 10));
+	}
+
+	@Test
+	void dungeonXpDropsAfterTheDaysFullRuns() {
+		assertEquals(300, Dungeons.xpFor(900, 0, 5));
+		assertEquals(75, Dungeons.xpFor(900, 5, 5));
 	}
 
 	@Test

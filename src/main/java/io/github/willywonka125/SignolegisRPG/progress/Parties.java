@@ -294,13 +294,26 @@ public final class Parties implements Listener, CommandExecutor {
 		Party party = byMember.get(player.getUniqueId());
 		panel.show(4, Material.BOOK, ChatColor.GOLD + "How parties work", List.of(
 				ChatColor.GRAY + "Up to " + MAX_SIZE + " players. You can't hurt each other.",
-				ChatColor.GRAY + "Kills near each other count for everyone's contracts and story.",
+				ChatColor.GRAY + "If a friend kills a monster near you,",
+				ChatColor.GRAY + "it counts for your contracts and story too.",
 				ChatColor.GRAY + "Party members nearby also get half the XP."));
 		int slot = 10;
 		if (party != null) {
 			for (Player member : group(player)) {
-				panel.show(slot++, Material.PLAYER_HEAD, ChatColor.GREEN + member.getName(),
-						List.of(ChatColor.GRAY + (member.getUniqueId().equals(party.leader) ? "Party leader" : "Member")));
+				if (party.leader.equals(player.getUniqueId()) && !member.equals(player)) {
+					panel.button(slot++, Material.PLAYER_HEAD, ChatColor.GREEN + member.getName(),
+							List.of(ChatColor.GRAY + "Member", ChatColor.RED + "Click to remove"), () -> Panel.confirm(si, player, "Remove " + member.getName() + "?",
+									List.of(ChatColor.GRAY + "They'll leave your party."), "Remove them", () -> {
+								if (byMember.get(member.getUniqueId()) == party && party.leader.equals(player.getUniqueId())) {
+									leave(member.getUniqueId());
+									Chat.error(member, "You were removed from the party.");
+								}
+								open(player);
+							}, () -> open(player)));
+				} else {
+					panel.show(slot++, Material.PLAYER_HEAD, ChatColor.GREEN + member.getName(),
+							List.of(ChatColor.GRAY + (member.getUniqueId().equals(party.leader) ? "Party leader" : "Member")));
+				}
 			}
 			panel.button(16, Material.OAK_DOOR, ChatColor.RED + "Leave the party", List.of(), () -> {
 				leave(player.getUniqueId());

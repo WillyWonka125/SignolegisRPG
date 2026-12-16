@@ -31,7 +31,9 @@ public final class Market {
 				ChatColor.GRAY + "Buy what other players are selling.",
 				ChatColor.GRAY + "To sell something, hold it and type /ah sell <price>.", "", ChatColor.YELLOW + "Click to open"), () -> {
 			player.closeInventory();
-			player.performCommand("ah");
+			if (!si.getExploitGuards().blocks(player)) {
+				player.performCommand("ah");
+			}
 		});
 		panel.button(15, Material.EMERALD, ChatColor.GREEN + "Server shop", List.of(
 				ChatColor.GRAY + "Buy and sell everyday items.", "", ChatColor.YELLOW + "Click to open"), () -> {
@@ -53,7 +55,9 @@ public final class Market {
 			String name = other.getName();
 			panel.button(slot++, Material.PLAYER_HEAD, ChatColor.AQUA + name, List.of(ChatColor.YELLOW + "Click to ask them to trade"), () -> {
 				player.closeInventory();
-				player.performCommand("trade " + name);
+				if (!si.getExploitGuards().blocks(player)) {
+					player.performCommand("trade " + name);
+				}
 			});
 		}
 		if (slot == 29) {

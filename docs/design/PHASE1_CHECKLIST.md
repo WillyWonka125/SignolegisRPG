@@ -12,15 +12,29 @@ All commands are run from the `SignolegisRPG` folder, with the server stopped.
 4. Optional: copy `plugins-to-install\spark-1.10.202-bukkit.jar` into the server's `plugins` folder. That's spark, the lag profiler. `/spark tps` shows how the server is doing.
 5. Start the server with `run.bat`.
 
+## Before you start
+
+Some tests need a level, coins or a time of day. Run these as op, with your name in place of `Will`:
+
+| You want | Type |
+|---|---|
+| Level 15 (or any level) | `/sg level set Will 15` |
+| 10,000 coins | `/ce eco give Will 10000` |
+| Night, for monsters | `/time set night` |
+| A skill at level 25 | `/skills set Will swords 25` |
+| An elite monster right away | set `elites: chance: 1` in the plugin's `config.yml`, run `/sg reload`, be at least a few hundred blocks from spawn at night so monsters are level 15+ |
+| An accessory | discover 10 waystones, or clear dungeons until one drops |
+| To see what a normal player sees (level locks, the trading lock) | `/deop Will` from the server window, then `/op Will` afterward |
+
 ## Phase 1: menu and foundation (about 10 minutes)
 
 - [ ] `/sg selftest` says "Everything passed."
 - [ ] Your level, skills and active quests are the same as before.
-- [ ] A compass called **Main menu** is in your hotbar. Right-click it.
+- [ ] A book called **Your Dicta** is in your hotbar. Right-click it. That's the menu.
 - [ ] Open each page: your stats, Quests, Skills, Codex (and its three sub-pages), Settings. Back and Close work.
-- [ ] In Settings, turn the quest display off and on. Turn the compass off, then get the menu back with `/menu`.
-- [ ] Try to drop the compass or put it in a chest. You shouldn't be able to.
-- [ ] Die once. You still have the compass and none dropped.
+- [ ] In Settings, turn the quest display off and on. Turn the menu book off, then get the menu back with `/menu`.
+- [ ] Try to drop the book or put it in a chest. You shouldn't be able to.
+- [ ] Die once. You still have the book and none dropped.
 - [ ] Gain a level or reforge something, then run `/sg coins`. The coins show up with a reason.
 - [ ] Restart the server. Your progress is still there.
 
@@ -84,7 +98,7 @@ Story: Act I
 - [ ] I.1 opens at level 5 from the candle icon. Each building step tells you where to go if you click it in the wrong place.
 - [ ] The Misspelled (a husk) only appears when you click that step in a graveyard or ruin.
 - [ ] I.2 opens at level 12. The Carter (an iron golem) appears in a dungeon and attacks you.
-- [ ] Finishing with Maud at a tavern ends Act I, and the story page says "To be continued".
+- [ ] After you talk to Maud the second time, Wren comes over. Right-click them to end Act I, and the story page says "To be continued".
 - [ ] Tell me if any step asks for a building you can't find in your world. Those are easy to change in `story.yml`.
 
 ## Phase 4: parties and dungeons (about 25 minutes)
@@ -133,7 +147,7 @@ Skill perks
 - [ ] Run `/skills set <your name> swords 25`. The bottle icon in `/menu` shows Swords with 1 perk to pick.
 - [ ] Pick +2 Attack. Your Attack in Stats is 2 higher while you hold a sword, and not while you hold a pickaxe.
 - [ ] The other option at level 25 can't be clicked anymore.
-- [ ] "Pick again" takes 500 coins and lets you choose again.
+- [ ] Picking a perk asks you to confirm first. "Pick again" asks too, then takes 500 coins and lets you choose again. Cancel on either changes nothing.
 - [ ] Set Mining to 25 and pick the XP perk: mining XP comes in a little faster.
 
 The Forge
@@ -169,6 +183,54 @@ Boss keys
 - [ ] Right-click with it in the open: it says it only works in a ruin or a dungeon, and you keep the key.
 - [ ] Right-click with it inside a ruin or a dungeon: the key is used up and The Bailiff appears.
 - [ ] Beat The Bailiff: you get a piece of gear.
+
+## Fixes from the 12-16 review (about 30 minutes)
+
+Dungeons
+- [ ] Fill your inventory completely, then clear a run. The gear is waiting for you once you're outside (it drops at your feet out there, not in the dungeon).
+- [ ] Drop an item on the floor during a run and finish the run. You get the item back outside.
+- [ ] Clear Tier I six times in one day at a high level. Each clear gives much less than a third of your level, and the sixth gives less again.
+- [ ] With a second player in your party, start a run. They see the tier and the fee with [Join] and [Not now]. If they click Not now, or don't answer for 30 seconds, you go in alone and they pay nothing.
+- [ ] Same, but take their coins away first. You're told they can't pay, they aren't asked, and nobody pulls them in.
+- [ ] In a party run, have one player stand still and do nothing. They get no reward and are told why.
+- [ ] Start a run while a second account watches `/spark tps` or just walks around. No freeze when the run opens.
+- [ ] Start a run, then stop and restart the server. When you log in, the entry fee comes back.
+- [ ] Start a run, get out with `/spawn` or `/home`, then die somewhere else. You respawn at your bed, not at the dungeon.
+
+Boss keys
+- [ ] Clicking a key in the shop asks you to confirm. Cancel costs nothing.
+- [ ] Try to buy one without enough coins: it says so and nothing happens.
+- [ ] A Gold key's boss drops diamond gear around level 50. A Black key's boss drops netherite gear around level 85.
+- [ ] Call a boss, then log out and back in. You get the key back.
+- [ ] A key also works in a small ruin out in the countryside.
+
+Contracts, events, bounties
+- [ ] Take kill contracts for zombies from two towns, then kill one zombie. Only one of the two counts it.
+- [ ] Hand in four weekly contracts. The fifth that week is refused.
+- [ ] With three or more players fighting an event, the coins are split (up to 500 each).
+- [ ] After a bounty monster appears, `/kill` it from the server window. It doesn't come straight back (about two minutes), and it drops nothing.
+
+Story
+- [ ] On a story step that needs a place, open the story page and click **Show me the way**. A bar at the top names the nearest one, with a distance and direction.
+- [ ] A countryside ruin counts for "a graveyard or a ruin".
+- [ ] Do a dungeon step from inside a dungeon run. It counts.
+- [ ] Inside a tavern on a Maud step, Maud appears. Right-click her.
+- [ ] Finishing I.1 gives uncommon gear, I.2 gives rare gear, and both give standing with the Marginalia.
+- [ ] After each chapter, chat tells you what's next and what level it opens at.
+- [ ] `/story` opens the story page.
+- [ ] Ride a horse during a step with Wren. Wren doesn't pop in and out.
+
+Menus and safety
+- [ ] The Quest Log has Back and Close. Back on a skill's perk page goes to the list of skills.
+- [ ] As a party leader, click a member's head in the Party page: it offers to remove them.
+- [ ] On a non-op account under level 5, the auction house and trading are refused, both typed and from the Market page.
+- [ ] Place a log, push it one block with a piston, then break it. Timber doesn't go up.
+- [ ] `/sg shopcheck` now also lists delivery contracts that pay more than the items cost from the shop. Tell me what it says.
+
+A few paths the earlier sections skipped
+- [ ] Reforge something in the Forge and check the coins taken match the price on the button.
+- [ ] `/party kick <name>` removes them.
+- [ ] Stand next to a party member while they kill a monster. You get about half the XP.
 
 ## If something is wrong
 

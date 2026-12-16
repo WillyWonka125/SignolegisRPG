@@ -166,6 +166,13 @@ public final class Cities implements Listener, CommandExecutor {
 	}
 
 	private void greet(Player player) {
+		// Looking up a building can read saved data from disk, so first make sure there could be one here.
+		Places places = si.getPlaces();
+		if (!places.isActive(player.getWorld()) || places.placesAt(player.getLocation()).stream()
+				.noneMatch(p -> p.kind() == PlaceKind.SETTLEMENT || p.kind() == PlaceKind.SITE)) {
+			inBuilding.remove(player.getUniqueId());
+			return;
+		}
 		PlaceRef building = serviceBuildingAt(player);
 		if (building == null) {
 			inBuilding.remove(player.getUniqueId());
@@ -333,7 +340,7 @@ public final class Cities implements Listener, CommandExecutor {
 		si.getReputation().add(player, Faction.ORDINANCE, 50);
 		player.sendTitle(ChatColor.GOLD + place.name(), ChatColor.GRAY + "Waystone discovered", 10, 50, 15);
 		player.playSound(at, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1f);
-		Chat.ok(player, "You can now fast travel to " + place.name() + " from the main menu.");
+		Chat.ok(player, "You can now fast travel to " + place.name() + " from your Dicta.");
 	}
 
 	/** @return The settlements the player can travel to: this world first, nearest first. */
@@ -451,7 +458,9 @@ public final class Cities implements Listener, CommandExecutor {
 	}
 
 	int coinsFor(Player player, PlaceRef settlement, Contract c) {
-		int base = ContractBoard.coins(c, si.getProgression().zoneAt(settlement.x(), settlement.z()).questLevel(),
+		// A far-off town doesn't pay a new player endgame money.
+		int zone = Math.min(si.getProgression().zoneAt(settlement.x(), settlement.z()).questLevel(), si.getLevels().getLevel(player) + 10);
+		int base = ContractBoard.coins(c, zone,
 				si.getConfig().getDouble("cities.contracts.coins_base", 60), si.getConfig().getDouble("cities.contracts.coins_per_level", 3));
 		int ranks = si.getReputation().townRank(player, placeKey(settlement)) + (c.kill() ? si.getReputation().rank(player, Faction.DELVERS) : 0);
 		return (int) Math.round(base * (1 + 0.05 * ranks));
@@ -467,6 +476,20 @@ public final class Cities implements Listener, CommandExecutor {
 		if (done != null) {
 			for (Map.Entry<String, Object> e : done.getValues(false).entrySet()) {
 				if (e.getKey().contains("|d") && e.getValue() instanceof Number day && day.longValue() == today()) {
+					n++;
+				}
+			}
+		}
+		return n;
+	}
+
+	int weekliesDone(Player player) {
+		ConfigurationSection done = contractData(player).getConfigurationSection("done");
+		String week = "|w" + Math.floorDiv(today() + 3, 7) + "|";
+		int n = 0;
+		if (done != null) {
+			for (String id : done.getKeys(false)) {
+				if (id.contains(week)) {
 					n++;
 				}
 			}
@@ -493,10 +516,22 @@ public final class Cities implements Listener, CommandExecutor {
 			Chat.error(player, "You've done " + dailyLimit() + " daily contracts today. Come back tomorrow.");
 			return;
 		}
+		int weeklyLimit = si.getConfig().getInt("cities.contracts.weekly_limit", 4);
+		if (c.weekly() && weekliesDone(player) >= weeklyLimit) {
+			Chat.error(player, "You've done " + weeklyLimit + " weekly contracts this week. More open up on Monday.");
+			return;
+		}
 		YamlConfiguration d = contractData(player);
 		if (c.kill()) {
 			int kills = progress(player, c);
 			if (kills < 0) {
+				prune(d);
+				ConfigurationSection open = d.getConfigurationSection("taken");
+				int max = si.getConfig().getInt("cities.contracts.open_limit", 12);
+				if (open != null && open.getKeys(false).size() >= max) {
+					Chat.error(player, "You already have " + max + " contracts on the go. Hand some in first.");
+					return;
+				}
 				d.set("taken." + c.id() + ".kills", 0);
 				d.set("taken." + c.id() + ".day", today());
 				save(player);
@@ -557,7 +592,7 @@ public final class Cities implements Listener, CommandExecutor {
 		return true;
 	}
 
-	/** Forgets contracts that can't come back: dailies expire after 3 days, weeklies after 7. */
+	/** Forgets contracts that can't be handed in any more. */
 	private static void prune(YamlConfiguration d) {
 		long oldest = today() - 8;
 		ConfigurationSection done = d.getConfigurationSection("done");
@@ -571,7 +606,9 @@ public final class Cities implements Listener, CommandExecutor {
 		ConfigurationSection taken = d.getConfigurationSection("taken");
 		if (taken != null) {
 			for (String id : taken.getKeys(false)) {
-				if (taken.getLong(id + ".day") < oldest) {
+				int bar = id.indexOf('|');
+				if (taken.getLong(id + ".day") < oldest
+						|| bar < 0 || ContractBoard.offered(id.substring(0, bar), today()).stream().noneMatch(o -> o.id().equals(id))) {
 					taken.set(id, null);
 				}
 			}
@@ -627,7 +664,11 @@ public final class Cities implements Listener, CommandExecutor {
 					if (kills + 1 == c.amount()) {
 						Chat.ok(killer, "Contract ready to hand in. Head back to the town that gave it to you.");
 					}
+					break;
 				}
+			}
+			if (changed) {
+				break; // one kill counts for one contract
 			}
 		}
 		if (changed) {

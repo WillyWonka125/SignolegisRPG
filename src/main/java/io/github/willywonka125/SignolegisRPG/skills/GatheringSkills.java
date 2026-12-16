@@ -189,6 +189,23 @@ public class GatheringSkills implements Listener {
 		}
 	}
 
+	// A placed block stays placed when a piston moves it.
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onPistonExtend(org.bukkit.event.block.BlockPistonExtendEvent e) {
+		moved(e.getBlocks(), e.getDirection());
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onPistonRetract(org.bukkit.event.block.BlockPistonRetractEvent e) {
+		moved(e.getBlocks(), e.getDirection());
+	}
+
+	private void moved(java.util.List<Block> blocks, org.bukkit.block.BlockFace direction) {
+		java.util.List<Block> mine = blocks.stream().filter(this::isPlaced).toList();
+		mine.forEach(b -> placed.remove(key(b)));
+		mine.forEach(b -> placed.add(key(b.getRelative(direction))));
+	}
+
 	/**
 	 * Planting a crop gives a little Herbalism XP. The same spot pays again only after a cooldown, so planting,
 	 * breaking and planting again earns nothing.

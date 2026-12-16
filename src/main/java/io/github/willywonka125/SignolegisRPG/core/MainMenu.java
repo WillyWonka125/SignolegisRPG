@@ -67,7 +67,7 @@ public final class MainMenu implements Listener, CommandExecutor {
 	private static final int CLOSE = 49;
 
 	enum Page {
-		MAIN("Main menu"), STATS("Your stats"), SKILLS("Your skills"), CODEX("Codex"),
+		MAIN("Your Dicta"), STATS("Your stats"), SKILLS("Your skills"), CODEX("Codex"),
 		ZONES("Codex: Zones"), RARITIES("Codex: Rarities"), SETS("Codex: Armor sets"), SETTINGS("Settings");
 
 		final String title;
@@ -102,7 +102,7 @@ public final class MainMenu implements Listener, CommandExecutor {
 		if (!(sender instanceof Player player)) {
 			Chat.error(sender, "Only players can use this command.");
 		} else if (!on()) {
-			Chat.error(player, "The main menu is turned off on this server.");
+			Chat.error(player, "Your Dicta is turned off on this server.");
 		} else {
 			open(player, Page.MAIN);
 		}
@@ -511,11 +511,12 @@ public final class MainMenu implements Listener, CommandExecutor {
 					ChatColor.GRAY + "Talk to townspeople with a ! above them.", ChatColor.GRAY + "Your quest log shows what to do next.",
 					ChatColor.GRAY + "The bar above your hotbar points the way."));
 			inv.setItem(30, icon(Material.SMITHING_TABLE, ChatColor.GOLD + "How upgrading works",
-					ChatColor.GRAY + "Right-click a smithing table holding gear", ChatColor.GRAY + "to raise its level (sneak to see the price).",
+					ChatColor.GRAY + "Hold your gear and right-click a smithing table.", ChatColor.GRAY + "The Forge opens and shows the price before you pay.",
+					ChatColor.GRAY + "Sneak to use the normal block.",
 					ChatColor.GRAY + "Upgrade Stones from mobs give a free level:", ChatColor.GRAY + "click one onto the gear."));
 			inv.setItem(32, icon(Material.BLAST_FURNACE, ChatColor.GOLD + "How reforging works",
-					ChatColor.GRAY + "Right-click a blast furnace holding gear", ChatColor.GRAY + "to reroll its bonus stats.",
-					ChatColor.GRAY + "Sneak to see the price first."));
+					ChatColor.GRAY + "Hold your gear and right-click a blast furnace.", ChatColor.GRAY + "The Forge opens and shows the price before you pay.",
+					ChatColor.GRAY + "Sneak to use the normal block."));
 			inv.setItem(34, icon(Material.ENCHANTING_TABLE, ChatColor.DARK_PURPLE + "How enchanting works",
 					ChatColor.GRAY + "Use an enchanting table with lapis", ChatColor.GRAY + "and Arcane Essence.",
 					ChatColor.GRAY + "An enchant can fail, and a failure", ChatColor.GRAY + "can curse the item."));
