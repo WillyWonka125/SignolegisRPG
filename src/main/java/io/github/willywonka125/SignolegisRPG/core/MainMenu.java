@@ -182,6 +182,25 @@ public final class MainMenu implements Listener, CommandExecutor {
 		}
 	}
 
+	/**
+	 * For a player who just asked for the Dicta back: it goes in the far-right slot even if their inventory is
+	 * full, and whatever was there lands at their feet, where only they can pick it up.
+	 */
+	private void makeRoom(Player player) {
+		PlayerInventory inv = player.getInventory();
+		ItemStack last = inv.getItem(8);
+		if (isCompass(last) || !on() || player.isDead()) {
+			return;
+		}
+		inv.setItem(8, compass());
+		if (last != null && last.getType() != Material.AIR) {
+			for (ItemStack left : inv.addItem(last).values()) {
+				player.getWorld().dropItem(player.getLocation(), left).setOwner(player.getUniqueId());
+				Chat.send(player, ChatColor.YELLOW + "Your inventory is full, so the item from your last hotbar slot is on the ground next to you.");
+			}
+		}
+	}
+
 	@EventHandler
 	public void onJoin(PlayerJoinEvent e) {
 		Player player = e.getPlayer();
@@ -599,6 +618,9 @@ public final class MainMenu implements Listener, CommandExecutor {
 					player.getPersistentDataContainer().remove(hiddenKey);
 				}
 				sync(player);
+				if (shown == false) {
+					makeRoom(player);
+				}
 				open(player, Page.SETTINGS);
 			});
 		}
