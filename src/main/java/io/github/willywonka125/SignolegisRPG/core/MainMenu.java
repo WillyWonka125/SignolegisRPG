@@ -67,7 +67,7 @@ public final class MainMenu implements Listener, CommandExecutor {
 	private static final int CLOSE = 49;
 
 	enum Page {
-		MAIN("Your Dicta"), STATS("Your stats"), SKILLS("Your skills"), CODEX("Codex"),
+		MAIN("Dicta"), STATS("Your stats"), SKILLS("Your skills"), CODEX("Codex"),
 		ZONES("Codex: Zones"), RARITIES("Codex: Rarities"), SETS("Codex: Armor sets"), SETTINGS("Settings");
 
 		final String title;
@@ -119,7 +119,7 @@ public final class MainMenu implements Listener, CommandExecutor {
 	}
 
 	private ItemStack compass() {
-		ItemStack item = icon(Material.BOOK, ChatColor.GOLD + "" + ChatColor.BOLD + "Your Dicta",
+		ItemStack item = icon(Material.BOOK, ChatColor.GOLD + "" + ChatColor.BOLD + "Dicta",
 				ChatColor.GRAY + "Quests, stats, skills, the Codex and settings.", "", ChatColor.YELLOW + "Click to open");
 		ItemMeta meta = item.getItemMeta();
 		meta.getPersistentDataContainer().set(itemKey, PersistentDataType.BYTE, (byte) 1);
@@ -138,6 +138,11 @@ public final class MainMenu implements Listener, CommandExecutor {
 		ItemStack[] contents = inv.getContents();
 		for (int i = 0; i < contents.length; i++) {
 			if (isCompass(contents[i])) {
+				if (contents[i].getType() == Material.BOOK) {
+					ItemMeta named = compass().getItemMeta(); // picks up a changed name on books handed out earlier
+					contents[i].setItemMeta(named);
+					inv.setItem(i, contents[i]);
+				}
 				// A compass is the old version of this item: it goes, and the Dicta takes its place.
 				if (want && !has && contents[i].getType() == Material.BOOK) {
 					has = true;

@@ -151,9 +151,11 @@ public class QuestLogMenu implements Menu {
 		}
 		if (slot == BACK_SLOT || slot == CLOSE_SLOT) {
 			org.bukkit.Bukkit.getScheduler().runTask(si, () -> {
-				player.closeInventory();
+				// Back swaps straight to the Dicta: closing first would throw the cursor back to the middle of the screen.
 				if (slot == BACK_SLOT) {
 					player.performCommand("menu");
+				} else {
+					player.closeInventory();
 				}
 			});
 			return;

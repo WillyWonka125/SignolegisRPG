@@ -30,7 +30,7 @@ Some tests need a level, coins or a time of day. Run these as op, with your name
 
 - [ ] `/sg selftest` says "Everything passed."
 - [ ] Your level, skills and active quests are the same as before.
-- [ ] A book called **Your Dicta** is in your hotbar. Right-click it. That's the menu.
+- [ ] A book called **Dicta** is in the far-right slot of your hotbar. Right-click it. That's the menu.
 - [ ] Open each page: your stats, Quests, Skills, Codex (and its three sub-pages), Settings. Back and Close work.
 - [ ] In Settings, turn the quest display off and on. Turn the menu book off, then get the menu back with `/menu`.
 - [ ] Try to drop the book or put it in a chest. You shouldn't be able to.
@@ -85,7 +85,7 @@ Factions
 
 Story: Prologue
 To skip the 17 minute wait, set `story: wren_after_seconds: 30` in `plugins/SignolegisRPG/config.yml` and run `/sg reload`.
-- [ ] Your hotbar has a book called Your Dicta, and right-clicking it opens the menu (no more compass).
+- [ ] Your hotbar has a book called Dicta, and right-clicking it opens the menu (no more compass).
 - [ ] Before Wren arrives, the menu shows blank "Obligations" paper where the story will be, and nothing prompts you.
 - [ ] After the wait, Wren walks up to you. Right-click them and they talk.
 - [ ] With a second player online: they can't see your Wren.
