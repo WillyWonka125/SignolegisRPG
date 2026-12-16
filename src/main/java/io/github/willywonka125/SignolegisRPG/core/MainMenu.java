@@ -146,10 +146,28 @@ public final class MainMenu implements Listener, CommandExecutor {
 				}
 			}
 		}
-		if (!want || has) {
+		if (!want) {
 			return;
 		}
-		// The last hotbar slot if it's free, else any free hotbar slot. A full hotbar is left alone: /menu still works.
+		// The Dicta lives in the far-right hotbar slot. Whatever is in the way trades places with it.
+		ItemStack last = inv.getItem(8);
+		if (has) {
+			for (int i = 0; i < contents.length && !isCompass(last); i++) {
+				if (isCompass(inv.getItem(i))) {
+					ItemStack book = inv.getItem(i);
+					inv.setItem(i, last);
+					inv.setItem(8, book);
+					break;
+				}
+			}
+			return;
+		}
+		if (last != null && last.getType() != Material.AIR && inv.firstEmpty() >= 0) {
+			inv.setItem(inv.firstEmpty(), last);
+			inv.setItem(8, compass());
+			return;
+		}
+		// Slot 9 is free, or the inventory is full: take any free hotbar slot. With none, /menu still works.
 		for (int slot = 8; slot >= 0; slot--) {
 			ItemStack there = inv.getItem(slot);
 			if (there == null || there.getType() == Material.AIR) {
