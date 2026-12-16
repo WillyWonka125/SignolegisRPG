@@ -7,6 +7,9 @@ softdepend: [Vault, ProtocolLib]
 loadbefore: [Multiverse-Core]
 api-version: '1.21'
 commands:
+  menu:
+    description: Open the main menu
+    usage: /menu
   signo:
     description: Signolegis administrative command
     usage: /signo help

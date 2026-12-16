@@ -20,6 +20,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.core.PlayerStore;
 import io.github.willywonka125.SignolegisRPG.util.Chat;
 
 /**
@@ -46,6 +47,8 @@ public class Skills implements Listener {
 	private final File file;
 	private YamlConfiguration yaml;
 	private boolean fileDirty = false;
+	/** Players written into the YAML since the last save, for the database. */
+	private final java.util.Set<UUID> changed = new java.util.HashSet<>();
 
 	public Skills(Signolegis instance) {
 		si = instance;
@@ -54,6 +57,23 @@ public class Skills implements Listener {
 
 	public void start() {
 		yaml = YamlConfiguration.loadConfiguration(file);
+		PlayerStore db = si.getPlayerStore();
+		if (db != null) { // the database's rows win over the YAML copy
+			for (UUID id : db.players(PlayerStore.SKILLS)) {
+				YamlConfiguration row = new YamlConfiguration();
+				try {
+					row.loadFromString(db.get(PlayerStore.SKILLS, id));
+				} catch (org.bukkit.configuration.InvalidConfigurationException ex) {
+					si.getLogger().severe("Could not read skills for " + id + ": " + ex.getMessage());
+					continue;
+				}
+				row.getValues(true).forEach((k, v) -> {
+					if (!(v instanceof ConfigurationSection)) {
+						yaml.set("players." + id + "." + k, v);
+					}
+				});
+			}
+		}
 		Bukkit.getScheduler().runTaskTimer(si, this::saveAll, 1200L, 1200L);
 	}
 
@@ -219,6 +239,23 @@ public class Skills implements Listener {
 			return;
 		}
 		fileDirty = false;
+		PlayerStore db = si.getPlayerStore();
+		if (db != null) {
+			Map<UUID, String> rows = new HashMap<>();
+			for (UUID id : changed) {
+				YamlConfiguration row = new YamlConfiguration();
+				for (Skill skill : Skill.values()) {
+					String path = "players." + id + "." + skill.key();
+					row.set(skill.key() + ".level", yaml.getInt(path + ".level", 1));
+					row.set(skill.key() + ".xp", yaml.getLong(path + ".xp", 0));
+				}
+				rows.put(id, row.saveToString());
+			}
+			changed.clear();
+			db.saveSkills(rows, yaml.saveToString());
+			return;
+		}
+		changed.clear();
 		try {
 			si.getDataFolder().mkdirs();
 			yaml.save(file);
@@ -230,6 +267,7 @@ public class Skills implements Listener {
 	private void write(UUID id, PlayerSkills d) {
 		d.dirty = false;
 		fileDirty = true;
+		changed.add(id);
 		for (Skill s : Skill.values()) {
 			yaml.set("players." + id + "." + s.key() + ".level", d.level[s.ordinal()]);
 			yaml.set("players." + id + "." + s.key() + ".xp", d.xp[s.ordinal()]);

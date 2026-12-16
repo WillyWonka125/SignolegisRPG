@@ -90,17 +90,10 @@ public class MoneyReward implements Reward {
 
 	@Override
 	public void give(Player player) {
-		try {
-			Object economy = economy();
-			if (economy == null) {
-				logger.warning("MONEY reward for " + player.getName() + " not given: no economy plugin is registered with Vault.");
-				return;
-			}
-			if (!deposit(economy, player, amount)) {
-				logger.warning("MONEY reward for " + player.getName() + " not given: the economy refused it.");
-			}
-		} catch (ReflectiveOperationException ex) {
-			logger.warning("MONEY reward for " + player.getName() + " not given: " + ex);
+		if (economy() == null) {
+			logger.warning("MONEY reward for " + player.getName() + " not given: no economy plugin is registered with Vault.");
+		} else if (!io.github.willywonka125.SignolegisRPG.core.Rewards.giveCoins(player, amount, "Quest reward")) {
+			logger.warning("MONEY reward for " + player.getName() + " not given: the economy refused it.");
 		}
 	}
 

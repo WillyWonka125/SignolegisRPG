@@ -25,10 +25,7 @@ public class ItemsReward implements Reward {
 	public void give(Player player) {
 		for (ItemSpec item : items) {
 			for (ItemStack stack : item.createStacks()) {
-				// addItem returns whatever didn't fit.
-				for (ItemStack left : player.getInventory().addItem(stack).values()) {
-					player.getWorld().dropItemNaturally(player.getLocation(), left);
-				}
+				io.github.willywonka125.SignolegisRPG.core.Rewards.giveItem(player, stack);
 			}
 		}
 	}

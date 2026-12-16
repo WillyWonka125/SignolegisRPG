@@ -124,6 +124,9 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private final io.github.willywonka125.SignolegisRPG.combat.GearListener gearListener = new io.github.willywonka125.SignolegisRPG.combat.GearListener(this);
 	private LevelCommand levelCommand = null;
 	private WorldGen worldGen = null;
+	/** Player data in SQLite; null when features.database is off or the database couldn't open. */
+	private io.github.willywonka125.SignolegisRPG.core.PlayerStore playerStore = null;
+	private io.github.willywonka125.SignolegisRPG.core.AdminTools adminTools = null;
 
 	// Theme!
 	ChatColor notYetColor = ChatColor.DARK_RED;
@@ -178,6 +181,16 @@ public void onEnable() {
 		if (!getConfig().isConfigurationSection("menus")) { getConfig().createSection("menus"); };
 		if (!getConfig().isConfigurationSection("test")) { getConfig().createSection("test"); };
 	
+		// Before anything that loads player data.
+		if (getConfig().getBoolean("features.database", true)) {
+			try {
+				playerStore = io.github.willywonka125.SignolegisRPG.core.PlayerStore.open(getDataFolder(), getLogger());
+			} catch (Exception ex) {
+				getLogger().log(Level.SEVERE, "The player database couldn't be opened. Player data will be saved to the YAML files as before.", ex);
+			}
+		}
+		adminTools = new io.github.willywonka125.SignolegisRPG.core.AdminTools(this);
+
 		// Costructors
 		cr = new ChestRegister(this, df);
 		r = new LoreRegister(this, df);
@@ -238,6 +251,9 @@ public void onEnable() {
 		getCommand("skills").setTabCompleter(skillsCommand);
 		getCommand("stats").setExecutor(new io.github.willywonka125.SignolegisRPG.combat.StatsCommand(this, playerStats));
 		getCommand("signo").setTabCompleter(this);
+		var mainMenu = new io.github.willywonka125.SignolegisRPG.core.MainMenu(this);
+		getCommand("menu").setExecutor(mainMenu);
+		getServer().getPluginManager().registerEvents(mainMenu, this);
 		getLogger().info("SignolegisRPG is starting");
 		getServer().getPluginManager().registerEvents(ch, this);
 		getServer().getPluginManager().registerEvents(gu, this);
@@ -356,6 +372,7 @@ public void onEnable() {
 	   if (qm != null) qm.shutdown();
 	   if (questMarkers != null) questMarkers.removeAll();
 	   if (questEditor != null) questEditor.saveDrafts(); // unsaved editor drafts survive the restart
+	   if (playerStore != null) playerStore.close(); // waits for the last saves
 	   getLogger().info("Config changes made while the server is running will not be accepted.");
 	   getLogger().info("However, you may do /sg reload to load them while it runs.");
    }
@@ -405,6 +422,9 @@ public void onEnable() {
    
    @Override
    public boolean onCommand(CommandSender sender, Command cmd, String commandlabel, String[] args) {
+       if (adminTools != null && adminTools.handle(sender, args)) {
+           return true;
+       }
        if (!(sender instanceof Player player)) {
            // The console confirms things too (e.g. removing a world).
            if (args.length > 0 && args[0].equalsIgnoreCase("confirm")) {
@@ -663,7 +683,7 @@ public void onEnable() {
 
    private static final List<String> SUBCOMMANDS = List.of("help", "listlores", "registerlore", "getlore", "deletelore",
 		   "registerchest", "deletechest", "listchests", "chesteditor", "resetrefills", "quest", "npcquest", "gen",
-		   "givers", "level", "gear", "feedback", "reload", "confirm");
+		   "givers", "level", "gear", "feedback", "selftest", "coins", "reload", "confirm");
 
    @Override
    public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
@@ -746,6 +766,7 @@ public void onEnable() {
    public io.github.willywonka125.SignolegisRPG.combat.MobLevels getMobLevels() { return mobLevels; }
    public io.github.willywonka125.SignolegisRPG.combat.PlayerStats getPlayerStats() { return playerStats; }
    public WorldGen getWorldGen() { return worldGen; }
+   public io.github.willywonka125.SignolegisRPG.core.PlayerStore getPlayerStore() { return playerStore; }
    public QuestEditor getQuestEditor() { return questEditor; }
    public GenCommand getGenCommand() { return genCommand; }
    public DataFile getDataFile() { return df; }

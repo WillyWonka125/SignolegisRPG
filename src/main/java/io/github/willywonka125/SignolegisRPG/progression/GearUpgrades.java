@@ -246,7 +246,7 @@ public class GearUpgrades implements Listener {
 			Chat.error(player, missing);
 			return;
 		}
-		if (econ != null && !withdraw(econ, player, coins)) {
+		if (econ != null && !withdraw(player, coins, reforge ? "Reforge" : "Gear upgrade")) {
 			Chat.error(player, "The payment didn't go through.");
 			return;
 		}
@@ -313,18 +313,8 @@ public class GearUpgrades implements Listener {
 		}
 	}
 
-	/** Takes coins through Vault if the player has them. */
-	public static boolean withdraw(Object econ, Player player, double amount) {
-		try {
-			Class<?> c = Class.forName("net.milkbowl.vault.economy.Economy");
-			Method has = c.getMethod("has", org.bukkit.OfflinePlayer.class, double.class);
-			if (!(boolean) has.invoke(econ, player, amount)) {
-				return false;
-			}
-			Object r = c.getMethod("withdrawPlayer", org.bukkit.OfflinePlayer.class, double.class).invoke(econ, player, amount);
-			return r == null || (boolean) r.getClass().getMethod("transactionSuccess").invoke(r);
-		} catch (ReflectiveOperationException ex) {
-			return false;
-		}
+	/** Takes coins through Vault if the player has them, logged under this reason. */
+	public static boolean withdraw(Player player, double amount, String reason) {
+		return io.github.willywonka125.SignolegisRPG.core.Rewards.takeCoins(player, amount, reason);
 	}
 }

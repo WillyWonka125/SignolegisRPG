@@ -75,13 +75,8 @@ public class LevelRewards implements Listener {
 		if (total <= 0) {
 			return;
 		}
-		try {
-			if (!MoneyReward.deposit(economy, player, total)) {
-				si.getLogger().warning("Level reward for " + player.getName() + " not given: the economy refused it.");
-				return;
-			}
-		} catch (ReflectiveOperationException ex) {
-			si.getLogger().warning("Level reward for " + player.getName() + " not given: " + ex);
+		if (!io.github.willywonka125.SignolegisRPG.core.Rewards.giveCoins(player, total, "Level up")) {
+			si.getLogger().warning("Level reward for " + player.getName() + " not given: the economy refused it.");
 			return;
 		}
 		String line = regular > 0 ? ChatColor.GOLD + "+" + MoneyReward.format(economy, regular) : "";

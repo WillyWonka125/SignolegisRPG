@@ -73,7 +73,7 @@ public class XpReward implements Reward {
 
 	@Override
 	public void give(Player player) {
-		si.getLevels().giveXp(player, xpFor(si.getLevels().getLevel(player)));
+		io.github.willywonka125.SignolegisRPG.core.Rewards.giveXp(player, xpFor(si.getLevels().getLevel(player)));
 	}
 
 	@Override

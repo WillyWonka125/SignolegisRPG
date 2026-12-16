@@ -173,15 +173,8 @@ public class PayScreen implements Listener {
 			return;
 		}
 		Object economy = MoneyReward.economy();
-		try {
-			if (economy == null || MoneyReward.balance(economy, player) < p.getAmount()
-					|| !MoneyReward.withdraw(economy, player, p.getAmount())) {
-				Chat.send(player, ChatColor.RED + "The payment didn't go through; nothing was taken.");
-				return;
-			}
-		} catch (ReflectiveOperationException ex) {
-			si.getLogger().warning("PAY for " + player.getName() + " failed: " + ex);
-			Chat.send(player, ChatColor.RED + "The payment didn't go through.");
+		if (economy == null || !io.github.willywonka125.SignolegisRPG.core.Rewards.takeCoins(player, p.getAmount(), "Quest payment")) {
+			Chat.send(player, ChatColor.RED + "The payment didn't go through; nothing was taken.");
 			return;
 		}
 		// Saved at once, before anything else can go wrong, so it's never charged again.

@@ -1,6 +1,16 @@
 # SignolegisRPG settings.
 # Settings missing from an existing config.yml are added with their default values on startup.
 
+# Switches for the big parts of the plugin, so one can be turned off if it misbehaves.
+features:
+  # The compass in the hotbar and /menu.
+  main_menu: true
+  # Levels, quest progress and skills are stored in signolegis.db (the old YAML files are kept up to date as a copy).
+  # Changing this needs a server restart.
+  database: true
+  # Record every coin the plugin gives or takes, for /sg coins. Needs the database.
+  coin_log: true
+
 quests:
   hud:
     # Boss bar with the tracked quest's next objective; the bar fills with the stage's progress.

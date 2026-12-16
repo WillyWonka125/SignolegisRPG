@@ -506,7 +506,7 @@ public class EnchantMenu implements Listener {
 			Chat.error(p, miss);
 			return;
 		}
-		if (econ != null && !GearUpgrades.withdraw(econ, p, c.coins)) {
+		if (econ != null && !GearUpgrades.withdraw(p, c.coins, "Curse removal")) {
 			Chat.error(p, "The payment didn't go through.");
 			return;
 		}
@@ -544,7 +544,7 @@ public class EnchantMenu implements Listener {
 			return;
 		}
 		Object econ = MoneyReward.economy();
-		if (econ != null && c.coins > 0 && !GearUpgrades.withdraw(econ, p, c.coins)) {
+		if (econ != null && c.coins > 0 && !GearUpgrades.withdraw(p, c.coins, "Enchanting")) {
 			Chat.error(p, "The payment didn't go through.");
 			return;
 		}

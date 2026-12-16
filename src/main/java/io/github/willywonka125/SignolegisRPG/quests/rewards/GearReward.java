@@ -196,10 +196,7 @@ public class GearReward implements Reward {
 		}
 		// The quest's level or the player's, whichever is lower: no level-85 hoes for level-20 players.
 		ItemStack item = create(good, Math.max(1, Math.min(questLevel, si.getLevels().getLevel(player))));
-		for (ItemStack left : player.getInventory().addItem(item).values()) {
-			Item dropped = player.getWorld().dropItem(player.getLocation(), left);
-			dropped.setOwner(player.getUniqueId());
-		}
+		io.github.willywonka125.SignolegisRPG.core.Rewards.giveItem(player, item);
 		si.getGearListener().refreshWarnings(player);
 		Chat.send(player, ChatColor.GOLD + "You received " + item.getItemMeta().getDisplayName() + ChatColor.GOLD + "."
 				+ (good && !boss ? ChatColor.YELLOW + " Huh. That's actually nice." : ""));

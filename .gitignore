@@ -9,6 +9,7 @@
 !/pom.xml
 !/src/
 !/docs/
+!/scripts/
 
 # Standard repo files
 !/LICENSE

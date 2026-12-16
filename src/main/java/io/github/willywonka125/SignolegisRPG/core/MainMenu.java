@@ -1,0 +1,498 @@
+package io.github.willywonka125.SignolegisRPG.core;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Allay;
+import org.bukkit.entity.HumanEntity;
+import org.bukkit.entity.ItemFrame;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.combat.Stat;
+import io.github.willywonka125.SignolegisRPG.combat.StatBlock;
+import io.github.willywonka125.SignolegisRPG.progression.GearSet;
+import io.github.willywonka125.SignolegisRPG.progression.Levels;
+import io.github.willywonka125.SignolegisRPG.progression.Progression;
+import io.github.willywonka125.SignolegisRPG.progression.Rarity;
+import io.github.willywonka125.SignolegisRPG.quests.QuestLogMenu;
+import io.github.willywonka125.SignolegisRPG.quests.progress.PlayerQuestData;
+import io.github.willywonka125.SignolegisRPG.skills.Skill;
+import io.github.willywonka125.SignolegisRPG.skills.Skills;
+import io.github.willywonka125.SignolegisRPG.util.Chat;
+import io.github.willywonka125.SignolegisRPG.util.Menu;
+
+/**
+ * The main menu: a compass locked in the hotbar (or /menu) that opens every player-facing system.
+ * All pages share one layout: back bottom-left, close bottom-center.
+ */
+public final class MainMenu implements Listener, CommandExecutor {
+
+	private static final int SIZE = 54;
+	private static final int BACK = 45;
+	private static final int CLOSE = 49;
+
+	enum Page {
+		MAIN("Main menu"), STATS("Your stats"), SKILLS("Your skills"), CODEX("Codex"),
+		ZONES("Codex: Zones"), RARITIES("Codex: Rarities"), SETS("Codex: Armor sets"), SETTINGS("Settings");
+
+		final String title;
+
+		Page(String title) {
+			this.title = title;
+		}
+	}
+
+	private final Signolegis si;
+	/** Marks the compass item. */
+	private final NamespacedKey itemKey;
+	/** Set on a player who turned the compass off in Settings. */
+	private final NamespacedKey hiddenKey;
+
+	public MainMenu(Signolegis instance) {
+		si = instance;
+		itemKey = new NamespacedKey(instance, "main_menu");
+		hiddenKey = new NamespacedKey(instance, "main_menu_hidden");
+	}
+
+	private boolean on() {
+		return si.getConfig().getBoolean("features.main_menu", true);
+	}
+
+	public void open(Player player, Page page) {
+		player.openInventory(new View(player, page).getInventory());
+	}
+
+	@Override
+	public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
+		if (!(sender instanceof Player player)) {
+			Chat.error(sender, "Only players can use this command.");
+		} else if (!on()) {
+			Chat.error(player, "The main menu is turned off on this server.");
+		} else {
+			open(player, Page.MAIN);
+		}
+		return true;
+	}
+
+	// -- The compass --------------------------------
+
+	private boolean isCompass(ItemStack item) {
+		if (item == null || item.getType() != Material.COMPASS || !item.hasItemMeta()) {
+			return false;
+		}
+		return item.getItemMeta().getPersistentDataContainer().has(itemKey, PersistentDataType.BYTE);
+	}
+
+	private ItemStack compass() {
+		ItemStack item = icon(Material.COMPASS, ChatColor.GOLD + "" + ChatColor.BOLD + "Main menu",
+				ChatColor.GRAY + "Quests, stats, skills, the Codex and settings.", "", ChatColor.YELLOW + "Click to open");
+		ItemMeta meta = item.getItemMeta();
+		meta.getPersistentDataContainer().set(itemKey, PersistentDataType.BYTE, (byte) 1);
+		item.setItemMeta(meta);
+		return item;
+	}
+
+	/** Gives the compass if the player should have it and doesn't, or takes it if they shouldn't. */
+	private void sync(Player player) {
+		if (!player.isOnline() || player.isDead()) {
+			return;
+		}
+		PlayerInventory inv = player.getInventory();
+		boolean want = on() && !player.getPersistentDataContainer().has(hiddenKey, PersistentDataType.BYTE);
+		boolean has = false;
+		ItemStack[] contents = inv.getContents();
+		for (int i = 0; i < contents.length; i++) {
+			if (isCompass(contents[i])) {
+				if (want && !has) {
+					has = true;
+				} else {
+					inv.setItem(i, null);
+				}
+			}
+		}
+		if (!want || has) {
+			return;
+		}
+		// The last hotbar slot if it's free, else any free hotbar slot. A full hotbar is left alone: /menu still works.
+		for (int slot = 8; slot >= 0; slot--) {
+			ItemStack there = inv.getItem(slot);
+			if (there == null || there.getType() == Material.AIR) {
+				inv.setItem(slot, compass());
+				return;
+			}
+		}
+	}
+
+	@EventHandler
+	public void onJoin(PlayerJoinEvent e) {
+		Player player = e.getPlayer();
+		Bukkit.getScheduler().runTaskLater(si, () -> sync(player), 10L);
+	}
+
+	@EventHandler
+	public void onRespawn(PlayerRespawnEvent e) {
+		Player player = e.getPlayer();
+		Bukkit.getScheduler().runTaskLater(si, () -> sync(player), 2L);
+	}
+
+	@EventHandler(priority = EventPriority.LOW)
+	public void onUse(PlayerInteractEvent e) {
+		if (e.getAction() == Action.PHYSICAL || !isCompass(e.getItem())) {
+			return;
+		}
+		e.setCancelled(true);
+		boolean right = e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK;
+		if (right && on()) {
+			open(e.getPlayer(), Page.MAIN);
+		}
+	}
+
+	@EventHandler(priority = EventPriority.LOW)
+	public void onUseOnEntity(PlayerInteractEntityEvent e) {
+		if ((e.getRightClicked() instanceof ItemFrame || e.getRightClicked() instanceof Allay)
+				&& isCompass(e.getPlayer().getInventory().getItem(e.getHand()))) {
+			e.setCancelled(true);
+		}
+	}
+
+	@EventHandler(priority = EventPriority.LOW)
+	public void onArmorStand(PlayerArmorStandManipulateEvent e) {
+		if (isCompass(e.getPlayerItem())) {
+			e.setCancelled(true);
+		}
+	}
+
+	@EventHandler(priority = EventPriority.LOW)
+	public void onDrop(PlayerDropItemEvent e) {
+		if (isCompass(e.getItemDrop().getItemStack())) {
+			e.setCancelled(true);
+		}
+	}
+
+	@EventHandler(priority = EventPriority.LOW)
+	public void onSwap(PlayerSwapHandItemsEvent e) {
+		if (isCompass(e.getMainHandItem()) || isCompass(e.getOffHandItem())) {
+			e.setCancelled(true);
+		}
+	}
+
+	@EventHandler
+	public void onDeath(PlayerDeathEvent e) {
+		e.getDrops().removeIf(this::isCompass);
+	}
+
+	@EventHandler(priority = EventPriority.LOW)
+	public void onClick(InventoryClickEvent e) {
+		if (!(e.getWhoClicked() instanceof Player player)) {
+			return;
+		}
+		PlayerInventory inv = player.getInventory();
+		boolean swapped = (e.getClick() == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0 && isCompass(inv.getItem(e.getHotbarButton())))
+				|| (e.getClick() == ClickType.SWAP_OFFHAND && isCompass(inv.getItemInOffHand()));
+		boolean clicked = isCompass(e.getCurrentItem());
+		if (!clicked && !swapped && !isCompass(e.getCursor())) {
+			return;
+		}
+		e.setCancelled(true);
+		if (clicked && !swapped && on() && !(e.getView().getTopInventory().getHolder() instanceof Menu)) {
+			Bukkit.getScheduler().runTask(si, () -> open(player, Page.MAIN));
+		}
+	}
+
+	@EventHandler(priority = EventPriority.LOW)
+	public void onDrag(InventoryDragEvent e) {
+		if (isCompass(e.getOldCursor())) {
+			e.setCancelled(true);
+		}
+	}
+
+	// -- The pages ----------------------------------
+
+	private static ItemStack icon(Material material, String name, String... lore) {
+		return icon(material, name, List.of(lore));
+	}
+
+	private static ItemStack icon(Material material, String name, List<String> lore) {
+		ItemStack item = new ItemStack(material);
+		ItemMeta meta = item.getItemMeta();
+		meta.setDisplayName(name);
+		meta.setLore(lore);
+		meta.addItemFlags(ItemFlag.values());
+		item.setItemMeta(meta);
+		return item;
+	}
+
+	private static Material skillIcon(Skill skill) {
+		return switch (skill) {
+			case MINING -> Material.IRON_PICKAXE;
+			case WOODCUTTING -> Material.OAK_LOG;
+			case HERBALISM -> Material.WHEAT;
+			case EXCAVATION -> Material.IRON_SHOVEL;
+			case FISHING -> Material.FISHING_ROD;
+			case SWORDS -> Material.IRON_SWORD;
+			case AXES -> Material.IRON_AXE;
+			case ARCHERY -> Material.BOW;
+			case UNARMED -> Material.RABBIT_FOOT;
+			case ACROBATICS -> Material.FEATHER;
+			case SMITHING -> Material.ANVIL;
+			case WOODWORKING -> Material.CRAFTING_TABLE;
+			case TAILORING -> Material.LEATHER_CHESTPLATE;
+			case ENCHANTING -> Material.ENCHANTING_TABLE;
+		};
+	}
+
+	/** One open page of the menu. */
+	private final class View implements Menu {
+
+		private final Player player;
+		private final Page page;
+		private final Inventory inv;
+		private final Map<Integer, Runnable> actions = new HashMap<>();
+
+		View(Player player, Page page) {
+			this.player = player;
+			this.page = page;
+			inv = Bukkit.createInventory(this, SIZE, page.title);
+			build();
+		}
+
+		@Override
+		public Inventory getInventory() {
+			return inv;
+		}
+
+		@Override
+		public void handleClick(HumanEntity who, int slot, ClickType click) {
+			Runnable action = actions.get(slot);
+			if (action == null) {
+				return;
+			}
+			player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.4f, 1f);
+			// Next tick: changing the open inventory from inside its own click event isn't safe.
+			Bukkit.getScheduler().runTask(si, () -> {
+				if (player.isOnline() && player.getOpenInventory().getTopInventory().equals(inv)) {
+					action.run();
+				}
+			});
+		}
+
+		private void button(int slot, ItemStack item, Runnable action) {
+			inv.setItem(slot, item);
+			actions.put(slot, action);
+		}
+
+		private void link(int slot, ItemStack item, Page to) {
+			button(slot, item, () -> open(player, to));
+		}
+
+		private void build() {
+			switch (page) {
+				case MAIN -> main();
+				case STATS -> stats();
+				case SKILLS -> skills();
+				case CODEX -> codex();
+				case ZONES -> zones();
+				case RARITIES -> rarities();
+				case SETS -> sets();
+				case SETTINGS -> settings();
+			}
+			if (page != Page.MAIN) {
+				boolean inCodex = page == Page.ZONES || page == Page.RARITIES || page == Page.SETS;
+				link(BACK, icon(Material.ARROW, ChatColor.WHITE + "Back"), inCodex ? Page.CODEX : Page.MAIN);
+			}
+			button(CLOSE, icon(Material.BARRIER, ChatColor.RED + "Close"), player::closeInventory);
+		}
+
+		private void main() {
+			Levels levels = si.getLevels();
+			int level = levels.getLevel(player);
+			link(13, icon(Material.EXPERIENCE_BOTTLE, ChatColor.GOLD + player.getName() + ChatColor.GRAY + "  Level " + level,
+					ChatColor.GRAY + "To level " + (level + 1) + ": " + ChatColor.AQUA + Levels.format(levels.xpToNextLevel(player)) + " XP",
+					ChatColor.GRAY + "You are in " + si.getProgression().zoneAt(player.getLocation()).label(),
+					"", ChatColor.YELLOW + "Click for your stats"), Page.STATS);
+			int active = si.getQuestManager().getData(player).getActive().size();
+			button(20, icon(Material.WRITABLE_BOOK, ChatColor.YELLOW + "Quests",
+					ChatColor.GRAY + (active == 0 ? "No active quests. Look for a ! above a townsperson." : active + " active"),
+					"", ChatColor.YELLOW + "Click to open your quest log"),
+					() -> player.openInventory(new QuestLogMenu(si, player).getInventory()));
+			link(22, icon(Material.IRON_SWORD, ChatColor.GREEN + "Skills",
+					ChatColor.GRAY + "Your 14 skills and their abilities.", "", ChatColor.YELLOW + "Click to open"), Page.SKILLS);
+			link(24, icon(Material.BOOK, ChatColor.AQUA + "Codex",
+					ChatColor.GRAY + "Zones, rarities, armor sets and how things work.", "", ChatColor.YELLOW + "Click to open"), Page.CODEX);
+			inv.setItem(29, locked(Material.ENDER_PEARL, "Fast travel", "Arrives with waystones, in Phase 2."));
+			inv.setItem(31, locked(Material.CHEST, "Collections", "Arrives with the bestiary, in Phase 3."));
+			inv.setItem(33, locked(Material.PLAYER_HEAD, "Party", "Arrives with dungeons, in Phase 4."));
+			link(40, icon(Material.COMPARATOR, ChatColor.WHITE + "Settings",
+					ChatColor.GRAY + "Quest display, waypoints, messages, this compass.", "", ChatColor.YELLOW + "Click to open"), Page.SETTINGS);
+		}
+
+		private ItemStack locked(Material material, String name, String how) {
+			return icon(material, ChatColor.DARK_GRAY + name, ChatColor.RED + "Not available yet", ChatColor.GRAY + how);
+		}
+
+		private void stats() {
+			StatBlock melee = si.getPlayerStats().total(player, false);
+			StatBlock ranged = si.getPlayerStats().total(player, true);
+			Material[] icons = { Material.APPLE, Material.IRON_SWORD, Material.SHIELD, Material.GOLD_NUGGET,
+					Material.GOLD_INGOT, Material.SUGAR, Material.REDSTONE, Material.FEATHER };
+			int[] slots = { 10, 12, 14, 16, 28, 30, 32, 34 };
+			for (Stat stat : Stat.values()) {
+				List<String> lore = new ArrayList<>();
+				if (stat == Stat.ATTACK) {
+					lore.add(ChatColor.GRAY + "With a bow: " + ChatColor.WHITE + stat.format(ranged.get(stat)));
+				} else if (stat == Stat.DEFENSE) {
+					double taken = 100 / (100 + Math.max(0, melee.get(stat)));
+					lore.add(ChatColor.GRAY + "You take " + Math.round(taken * 100) + "% damage");
+				}
+				inv.setItem(slots[stat.ordinal()], icon(icons[stat.ordinal()],
+						stat.color() + stat.label() + ": " + ChatColor.WHITE + stat.format(melee.get(stat)), lore));
+			}
+		}
+
+		private void skills() {
+			Skills skills = si.getSkills();
+			int[] slots = { 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 28, 29, 30, 31 };
+			for (Skill skill : Skill.values()) {
+				int level = skills.getLevel(player, skill);
+				List<String> lore = new ArrayList<>();
+				lore.add(level >= skills.maxLevel() ? ChatColor.GOLD + "Maxed"
+						: ChatColor.GRAY + "XP: " + ChatColor.WHITE + Levels.format(skills.getXp(player, skill))
+								+ ChatColor.GRAY + " / " + Levels.format(skills.xpToNext(level)));
+				if (!skill.crafting()) {
+					lore.add(ChatColor.GRAY + "Ability: " + ChatColor.WHITE + skill.abilityName()
+							+ (skills.activeUnlocked(player, skill) ? "" : ChatColor.RED + " (unlocks at level " + skills.activeUnlock() + ")"));
+					lore.add(ChatColor.DARK_GRAY + skill.trigger());
+				}
+				lore.add(skills.rareUnlocked(player, skill) ? ChatColor.LIGHT_PURPLE + "Rare perk unlocked"
+						: ChatColor.DARK_GRAY + "Rare perk unlocks at level " + skills.rareUnlock());
+				lore.add("");
+				lore.add(ChatColor.YELLOW + "Click for full details in chat");
+				button(slots[skill.ordinal()], icon(skillIcon(skill), skill.color() + skill.label() + ChatColor.GRAY + "  Level " + level, lore),
+						() -> {
+							player.closeInventory();
+							player.performCommand("skills " + skill.key());
+						});
+			}
+		}
+
+		private void codex() {
+			link(11, icon(Material.FILLED_MAP, ChatColor.AQUA + "Zones", ChatColor.GRAY + "How far is how dangerous."), Page.ZONES);
+			link(13, icon(Material.AMETHYST_SHARD, ChatColor.LIGHT_PURPLE + "Gear rarities", ChatColor.GRAY + "The eight tiers of gear."), Page.RARITIES);
+			link(15, icon(Material.DIAMOND_CHESTPLATE, ChatColor.GREEN + "Armor sets", ChatColor.GRAY + "Bonuses for wearing matching pieces."), Page.SETS);
+			inv.setItem(28, icon(Material.WRITABLE_BOOK, ChatColor.YELLOW + "How quests work",
+					ChatColor.GRAY + "Talk to townspeople with a ! above them.", ChatColor.GRAY + "Your quest log shows what to do next.",
+					ChatColor.GRAY + "The bar above your hotbar points the way."));
+			inv.setItem(30, icon(Material.SMITHING_TABLE, ChatColor.GOLD + "How upgrading works",
+					ChatColor.GRAY + "Right-click a smithing table holding gear", ChatColor.GRAY + "to raise its level (sneak to see the price).",
+					ChatColor.GRAY + "Upgrade Stones from mobs give a free level:", ChatColor.GRAY + "click one onto the gear."));
+			inv.setItem(32, icon(Material.BLAST_FURNACE, ChatColor.GOLD + "How reforging works",
+					ChatColor.GRAY + "Right-click a blast furnace holding gear", ChatColor.GRAY + "to reroll its bonus stats.",
+					ChatColor.GRAY + "Sneak to see the price first."));
+			inv.setItem(34, icon(Material.ENCHANTING_TABLE, ChatColor.DARK_PURPLE + "How enchanting works",
+					ChatColor.GRAY + "Use an enchanting table with lapis", ChatColor.GRAY + "and Arcane Essence.",
+					ChatColor.GRAY + "An enchant can fail, and a failure", ChatColor.GRAY + "can curse the item."));
+		}
+
+		private void zones() {
+			int slot = 10;
+			Progression.Zone here = si.getProgression().zoneAt(player.getLocation());
+			for (Progression.Zone zone : si.getProgression().zones()) {
+				if (slot > 34) {
+					break;
+				}
+				List<String> lore = new ArrayList<>();
+				lore.add(ChatColor.GRAY + "Starts " + Levels.formatFull(Math.round(zone.from())) + " blocks from 0, 0");
+				lore.add(ChatColor.GRAY + "Quests around level " + ChatColor.WHITE + zone.questLevel());
+				if (zone.number() == here.number()) {
+					lore.add(ChatColor.GREEN + "You are here");
+				}
+				inv.setItem(slot, icon(zone.number() == here.number() ? Material.FILLED_MAP : Material.MAP, ChatColor.AQUA + zone.label(), lore));
+				slot = slot % 9 == 7 ? slot + 3 : slot + 1;
+			}
+		}
+
+		private void rarities() {
+			Material[] icons = { Material.GRAY_DYE, Material.WHITE_DYE, Material.LIME_DYE, Material.BLUE_DYE,
+					Material.PURPLE_DYE, Material.ORANGE_DYE, Material.MAGENTA_DYE, Material.RED_DYE };
+			int[] slots = { 10, 12, 14, 16, 28, 30, 32, 34 };
+			for (Rarity r : Rarity.values()) {
+				inv.setItem(slots[r.ordinal()], icon(icons[r.ordinal()], r.display(),
+						ChatColor.GRAY + "Stats: " + ChatColor.WHITE + "x" + r.statMult,
+						ChatColor.GRAY + "Level cap: " + ChatColor.WHITE + "x" + r.capMult,
+						ChatColor.GRAY + "Bonus stats: " + ChatColor.WHITE + r.bonus));
+			}
+		}
+
+		private void sets() {
+			int[] slots = { 11, 13, 15, 29, 31, 33 };
+			GearSet[] all = GearSet.values();
+			for (int i = 0; i < all.length && i < slots.length; i++) {
+				GearSet set = all[i];
+				inv.setItem(slots[i], icon(Material.IRON_CHESTPLATE, set.color + set.label,
+						ChatColor.GRAY + "2 pieces: " + ChatColor.WHITE + GearSet.describe(set.two),
+						ChatColor.GRAY + "4 pieces, extra: " + ChatColor.WHITE + GearSet.describe(set.four)));
+			}
+		}
+
+		private void settings() {
+			PlayerQuestData data = si.getQuestManager().getData(player);
+			toggle(19, Material.OAK_SIGN, "Quest display", "The quest tracker on your screen.", data.isHudEnabled(), "quests hud");
+			toggle(21, Material.RECOVERY_COMPASS, "Quest waypoints", "Quest markers on your locator bar.", data.isWaypointsEnabled(), "quests waypoints");
+			toggle(23, Material.BELL, "Quest messages", "\"New quest available\" messages.", data.isNotifyEnabled(), "quests notify");
+			boolean shown = !player.getPersistentDataContainer().has(hiddenKey, PersistentDataType.BYTE);
+			button(25, state(Material.COMPASS, "Menu compass", "This compass in your hotbar. /menu always works.", shown), () -> {
+				if (shown) {
+					player.getPersistentDataContainer().set(hiddenKey, PersistentDataType.BYTE, (byte) 1);
+				} else {
+					player.getPersistentDataContainer().remove(hiddenKey);
+				}
+				sync(player);
+				open(player, Page.SETTINGS);
+			});
+		}
+
+		private ItemStack state(Material material, String name, String what, boolean isOn) {
+			return icon(material, ChatColor.WHITE + name + ": " + (isOn ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"),
+					ChatColor.GRAY + what, "", ChatColor.YELLOW + "Click to turn " + (isOn ? "off" : "on"));
+		}
+
+		private void toggle(int slot, Material material, String name, String what, boolean isOn, String command) {
+			button(slot, state(material, name, what, isOn), () -> {
+				player.performCommand(command);
+				open(player, Page.SETTINGS);
+			});
+		}
+	}
+}

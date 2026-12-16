@@ -13,7 +13,10 @@ import java.util.logging.Level;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
+import org.bukkit.configuration.InvalidConfigurationException;
+
 import io.github.willywonka125.SignolegisRPG.Signolegis;
+import io.github.willywonka125.SignolegisRPG.core.PlayerStore;
 
 /**
  * Loads and saves each player's quest progress in playerdata/&lt;uuid&gt;.yml.
@@ -58,11 +61,24 @@ public class QuestProgressStore {
 
 	private PlayerQuestData load(UUID uuid) {
 		PlayerQuestData data = new PlayerQuestData();
-		File file = file(uuid);
-		if (!file.exists()) {
-			return data;
+		YamlConfiguration yml;
+		PlayerStore db = si.getPlayerStore();
+		String saved = db == null ? null : db.get(PlayerStore.QUESTS, uuid);
+		if (saved != null) {
+			yml = new YamlConfiguration();
+			try {
+				yml.loadFromString(saved);
+			} catch (InvalidConfigurationException ex) {
+				si.getLogger().log(Level.SEVERE, "Could not read quest progress for " + uuid, ex);
+				return data;
+			}
+		} else {
+			File file = file(uuid);
+			if (!file.exists()) {
+				return data;
+			}
+			yml = YamlConfiguration.loadConfiguration(file);
 		}
-		YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
 
 		ConfigurationSection active = yml.getConfigurationSection("active");
 		if (active != null) {
@@ -180,6 +196,12 @@ public class QuestProgressStore {
 			yml.set("templates." + c.getKey() + ".count", c.getValue().count());
 			yml.set("templates." + c.getKey() + ".last", c.getValue().last());
 		}
+		PlayerStore db = si.getPlayerStore();
+		if (db != null) {
+			db.saveQuests(uuid, yml.saveToString());
+			data.setDirty(false);
+			return;
+		}
 		try {
 			folder.mkdirs();
 			yml.save(file(uuid));
@@ -208,6 +230,10 @@ public class QuestProgressStore {
 	/** @return Every player with progress: loaded ones and saved files. */
 	public Set<UUID> allPlayers() {
 		Set<UUID> all = new HashSet<>(loaded.keySet());
+		PlayerStore db = si.getPlayerStore();
+		if (db != null) {
+			all.addAll(db.players(PlayerStore.QUESTS));
+		}
 		String[] names = folder.list();
 		if (names != null) {
 			for (String name : names) {
@@ -235,7 +261,8 @@ public class QuestProgressStore {
 
 	/** @return true if this player has a saved progress file. */
 	public boolean hasFile(UUID uuid) {
-		return loaded.containsKey(uuid) || file(uuid).exists();
+		PlayerStore db = si.getPlayerStore();
+		return loaded.containsKey(uuid) || (db != null && db.get(PlayerStore.QUESTS, uuid) != null) || file(uuid).exists();
 	}
 
 	/** Saves the player and forgets them (call when they quit). */
