@@ -521,6 +521,7 @@ public final class Dungeons implements Listener, CommandExecutor {
 					si.getMobLevels().apply(le, run.tier.mobLevel() + 4, null, 6 + 3 * (size - 1), 1.3, false);
 					le.setCustomName(ChatColor.DARK_RED + run.boss.name());
 					le.setCustomNameVisible(true);
+					si.getElites().give(le);
 				} else {
 					si.getMobLevels().apply(le, run.tier.mobLevel(), null, 1, 1, true);
 				}
@@ -544,6 +545,7 @@ public final class Dungeons implements Listener, CommandExecutor {
 			Player p = Bukkit.getPlayer(id);
 			if (p != null) {
 				reward(p, run.tier, seconds);
+				si.getAccessories().roll(p, Accessories.Source.DUNGEON, Integer.parseInt(run.tier.key()));
 				p.sendTitle(ChatColor.GOLD + "Dungeon clear", ChatColor.GRAY + time + ", " + run.deaths + (run.deaths == 1 ? " death" : " deaths"), 10, 80, 20);
 				p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
 				Chat.ok(p, "You'll be sent back in 20 seconds.");

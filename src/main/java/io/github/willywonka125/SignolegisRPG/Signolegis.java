@@ -134,6 +134,10 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private io.github.willywonka125.SignolegisRPG.progress.Story story = null;
 	private io.github.willywonka125.SignolegisRPG.progress.Parties parties = null;
 	private io.github.willywonka125.SignolegisRPG.progress.Dungeons dungeons = null;
+	private io.github.willywonka125.SignolegisRPG.progress.Elites elites = null;
+	private io.github.willywonka125.SignolegisRPG.progress.Accessories accessories = null;
+	private io.github.willywonka125.SignolegisRPG.progress.Perks perks = null;
+	private io.github.willywonka125.SignolegisRPG.progress.Forge forge = null;
 
 	// Theme!
 	ChatColor notYetColor = ChatColor.DARK_RED;
@@ -256,6 +260,14 @@ public void onEnable() {
 		getServer().getPluginManager().registerEvents(dungeons, this);
 		getCommand("dungeon").setExecutor(dungeons);
 		dungeons.start();
+		elites = new io.github.willywonka125.SignolegisRPG.progress.Elites(this);
+		getServer().getPluginManager().registerEvents(elites, this);
+		elites.start();
+		accessories = new io.github.willywonka125.SignolegisRPG.progress.Accessories(this);
+		getServer().getPluginManager().registerEvents(accessories, this);
+		perks = new io.github.willywonka125.SignolegisRPG.progress.Perks(this);
+		getServer().getPluginManager().registerEvents(perks, this);
+		forge = new io.github.willywonka125.SignolegisRPG.progress.Forge(this);
 		gu = new GeneralUtil(this);
 		ch = new ChestHandler(this);
 		ml = new MenuListener(this);
@@ -803,6 +815,10 @@ public void onEnable() {
    public io.github.willywonka125.SignolegisRPG.progress.Story getStory() { return story; }
    public io.github.willywonka125.SignolegisRPG.progress.Parties getParties() { return parties; }
    public io.github.willywonka125.SignolegisRPG.progress.Dungeons getDungeons() { return dungeons; }
+   public io.github.willywonka125.SignolegisRPG.progress.Elites getElites() { return elites; }
+   public io.github.willywonka125.SignolegisRPG.progress.Accessories getAccessories() { return accessories; }
+   public io.github.willywonka125.SignolegisRPG.progress.Perks getPerks() { return perks; }
+   public io.github.willywonka125.SignolegisRPG.progress.Forge getForge() { return forge; }
    public io.github.willywonka125.SignolegisRPG.core.ExploitGuards getExploitGuards() { return exploitGuards; }
    public io.github.willywonka125.SignolegisRPG.cities.Cities getCities() { return cities; }
    public io.github.willywonka125.SignolegisRPG.core.PlayerStore getPlayerStore() { return playerStore; }

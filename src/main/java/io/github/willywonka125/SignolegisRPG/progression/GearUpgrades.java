@@ -214,7 +214,47 @@ public class GearUpgrades implements Listener {
 		if (!Gear.isGear(item)) {
 			return; // normal smithing table / blast furnace
 		}
+		if (si.getForge().on()) {
+			if (!player.isSneaking()) {
+				e.setCancelled(true);
+				si.getForge().open(player);
+			}
+			return; // sneaking opens the normal block
+		}
 		e.setCancelled(true);
+		if (player.isSneaking()) {
+			Chat.ok(player, (reforge ? "Reforging this costs " : "Upgrading this costs ") + priceText(item, reforge)
+					+ ". Right-click without sneaking to pay.");
+			return;
+		}
+		work(player, item, reforge);
+	}
+
+	private double coinPrice(ItemStack item, boolean reforge) {
+		Gear gear = si.getGear();
+		Rarity rarity = gear.getRarity(item);
+		double coins = coinCost(gear.getLevel(item), rarity);
+		if (reforge) {
+			// At least a minimum that climbs with rarity, so low-level gear can't be reforged for free until it is Godlike.
+			double min = si.getConfig().getDouble("gear_upgrades.reforge_min_coins", 100) * (1 + 0.5 * rarity.ordinal());
+			coins = Math.round(Math.max(coins * 1.5, min));
+		}
+		return coins;
+	}
+
+	private int materialPrice(ItemStack item, boolean reforge) {
+		return (reforge ? 2 : 1) * materialCost(si.getGear().getLevel(item));
+	}
+
+	/** @return What upgrading or reforging this item costs, e.g. "3 iron ingot and 120 coins". */
+	public String priceText(ItemStack item, boolean reforge) {
+		Object econ = MoneyReward.economy();
+		return materialPrice(item, reforge) + " " + costMaterial(item.getType()).name().toLowerCase(Locale.ROOT).replace('_', ' ')
+				+ (econ != null ? " and " + MoneyReward.format(econ, coinPrice(item, reforge)) : "");
+	}
+
+	/** Upgrades or reforges the item, if the player can pay for it. */
+	public void work(Player player, ItemStack item, boolean reforge) {
 		Gear gear = si.getGear();
 		int level = gear.getLevel(item);
 		int cap = gear.cap(item);
@@ -225,22 +265,10 @@ public class GearUpgrades implements Listener {
 		}
 		Skill skill = CraftingSkills.skillFor(item.getType());
 		Material mat = costMaterial(item.getType());
-		int mats = reforge ? 2 * materialCost(level) : materialCost(level);
-		double coins = coinCost(level, rarity);
-		if (reforge) {
-			// At least a minimum that climbs with rarity, so low-level gear can't be reforged for free until it is Godlike.
-			double min = si.getConfig().getDouble("gear_upgrades.reforge_min_coins", 100) * (1 + 0.5 * rarity.ordinal());
-			coins = Math.round(Math.max(coins * 1.5, min));
-		}
+		int mats = materialPrice(item, reforge);
+		double coins = coinPrice(item, reforge);
 		Object econ = MoneyReward.economy();
-		String price = mats + " " + mat.name().toLowerCase(Locale.ROOT).replace('_', ' ')
-				+ (econ != null ? " and " + MoneyReward.format(econ, coins) : "");
-		String what = reforge ? "Reforging this" : "Upgrading to level " + (level + 1);
-		if (player.isSneaking()) {
-			Chat.ok(player, what + " costs " + price + ". Right-click without sneaking to pay."
-					+ (reforge ? " Rerolls its bonus stats, with a " + Math.round(bumpChance(rarity) * 100) + "% chance of a better rarity." : ""));
-			return;
-		}
+		String price = priceText(item, reforge);
 		String missing = missing(player, mat, mats, econ, coins);
 		if (missing != null) {
 			Chat.error(player, missing);
@@ -272,7 +300,7 @@ public class GearUpgrades implements Listener {
 	}
 
 	/** @return The chance a reforge raises rarity: halves for each tier above Epic, none for Godlike. */
-	double bumpChance(Rarity r) {
+	public double bumpChance(Rarity r) {
 		if (r == Rarity.values()[Rarity.values().length - 1]) {
 			return 0;
 		}

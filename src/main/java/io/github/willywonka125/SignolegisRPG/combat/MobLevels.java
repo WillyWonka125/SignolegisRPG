@@ -311,6 +311,15 @@ public class MobLevels implements Listener {
 		}
 	}
 
+	/** Puts text in front of the name shown above a mob that {@link #apply} has named. */
+	public void prefixName(LivingEntity le, String prefix) {
+		PersistentDataContainer pdc = le.getPersistentDataContainer();
+		String tag = pdc.get(tagKey, PersistentDataType.STRING);
+		if (tag != null) {
+			pdc.set(tagKey, PersistentDataType.STRING, prefix + tag);
+		}
+	}
+
 	/** @return {max health, movement speed} a fresh mob of this type has (cached per type). */
 	private double[] vanilla(LivingEntity le) {
 		return vanillaStats.computeIfAbsent(le.getType(), type -> {

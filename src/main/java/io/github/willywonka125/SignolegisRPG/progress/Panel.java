@@ -43,6 +43,11 @@ final class Panel implements Menu {
 		inv.setItem(slot, icon(material, name, lore));
 	}
 
+	/** Shows an item as it is. */
+	void showItem(int slot, ItemStack item) {
+		inv.setItem(slot, item);
+	}
+
 	void button(int slot, Material material, String name, List<String> lore, Runnable action) {
 		button(slot, icon(material, name, lore), action);
 	}

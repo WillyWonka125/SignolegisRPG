@@ -415,6 +415,20 @@ public final class MainMenu implements Listener, CommandExecutor {
 			} else {
 				inv.setItem(39, locked(Material.DEEPSLATE_BRICKS, "Dungeons", "Turned off on this server."));
 			}
+			if (si.getAccessories().on()) {
+				button(21, icon(Material.BUNDLE, ChatColor.GOLD + "Accessories",
+						ChatColor.GRAY + "Small permanent bonuses you find and earn.", "", ChatColor.YELLOW + "Click to open"),
+						() -> si.getAccessories().open(player));
+			} else {
+				inv.setItem(21, locked(Material.BUNDLE, "Accessories", "Turned off on this server."));
+			}
+			if (si.getPerks().on()) {
+				button(23, icon(Material.EXPERIENCE_BOTTLE, ChatColor.GREEN + "Skill perks",
+						ChatColor.GRAY + "Pick a perk at levels 25, 50, 75 and 100.", "", ChatColor.YELLOW + "Click to open"),
+						() -> si.getPerks().open(player));
+			} else {
+				inv.setItem(23, locked(Material.EXPERIENCE_BOTTLE, "Skill perks", "Turned off on this server."));
+			}
 			link(40, icon(Material.COMPARATOR, ChatColor.WHITE + "Settings",
 					ChatColor.GRAY + "Quest display, waypoints, messages, your Dicta.", "", ChatColor.YELLOW + "Click to open"), Page.SETTINGS);
 		}

@@ -115,6 +115,35 @@ Parties (needs a second player)
 - [ ] As the other player, try to start one: it tells you the leader has to.
 - [ ] Leave the party and click "Look for a group": the other player sees your party in their Party menu and can join it.
 
+## Phase 4, part 2: elites, accessories, perks and the Forge (about 20 minutes)
+
+Elite monsters
+- [ ] To see them quickly, set `elites: chance: 1` in the plugin's config.yml and run `/sg reload`. Monsters of level 15 or more that spawn at night have "Elite" in their name.
+- [ ] Let one target you: a ring of flames appears with a warning in chat. Step out of the ring before it goes off and you take no damage.
+- [ ] Stay in the ring: you take damage.
+- [ ] A dungeon boss does the same thing.
+
+Accessories
+- [ ] The bundle icon in `/menu` shows 10 accessories, grayed out, each saying how to get it.
+- [ ] Earn one (10 waystones, a dungeon clear drop, or a collection at tier III) and click it: it turns green and the bonus shows up in your Stats.
+- [ ] Click it again: the bonus goes away.
+- [ ] Below level 40, try to wear a fourth: it tells you to take one off first.
+
+Skill perks
+- [ ] Run `/skills set <your name> swords 25`. The bottle icon in `/menu` shows Swords with 1 perk to pick.
+- [ ] Pick +2 Attack. Your Attack in Stats is 2 higher while you hold a sword, and not while you hold a pickaxe.
+- [ ] The other option at level 25 can't be clicked anymore.
+- [ ] "Pick again" takes 500 coins and lets you choose again.
+- [ ] Set Mining to 25 and pick the XP perk: mining XP comes in a little faster.
+
+The Forge
+- [ ] Hold a sword and right-click a smithing table (blacksmiths in your villages have them): the Forge opens with your sword, an Upgrade button and a Reforge button, each with its price.
+- [ ] Hover over Upgrade: it shows what the sword will look like afterward.
+- [ ] Upgrade without the materials: it says what you're missing and takes nothing.
+- [ ] Upgrade with them: the materials and coins are taken and the level goes up.
+- [ ] Reforge: the rarity stays the same or goes up.
+- [ ] Sneak and right-click the smithing table: the normal Minecraft screen opens.
+
 ## If something is wrong
 
 - **Undo the new version, keep your progress:** stop the server, `.\scripts\rollback.ps1`.

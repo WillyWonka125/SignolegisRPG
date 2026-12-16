@@ -142,6 +142,19 @@ public final class Collections implements Listener {
 		breaking.remove(e.getPlayer().getUniqueId());
 	}
 
+	/** @return The tier the player has reached in one collection or bestiary entry. */
+	int tierOf(Player player, String key) {
+		if (!on()) {
+			return 0;
+		}
+		for (Entry e : ENTRIES) {
+			if (e.key().equals(key)) {
+				return tier(data(player.getUniqueId()).getInt(key), e.mob() ? KILL_TIERS : GATHER_TIERS);
+			}
+		}
+		return 0;
+	}
+
 	static int tier(int count, int[] tiers) {
 		int t = 0;
 		while (t < tiers.length && count >= tiers[t]) {

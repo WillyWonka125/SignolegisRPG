@@ -45,6 +45,20 @@ class ProgressTest {
 	}
 
 	@Test
+	void accessorySlotsGrowWithLevel() {
+		assertEquals(3, Accessories.slots(1));
+		assertEquals(4, Accessories.slots(40));
+		assertEquals(5, Accessories.slots(90));
+	}
+
+	@Test
+	void perkMilestones() {
+		assertEquals(0, Perks.stepOf(25));
+		assertEquals(3, Perks.stepOf(100));
+		assertEquals(-1, Perks.stepOf(30));
+	}
+
+	@Test
 	void reputationRanks() {
 		assertEquals(0, Reputation.rank(99));
 		assertEquals(1, Reputation.rank(100));

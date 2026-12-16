@@ -28,6 +28,22 @@ features:
   parties: true
   # Instanced dungeons, in their own world (signolegis_dungeons). Needs the database.
   dungeons: true
+  # Elite monsters with attacks you can dodge. Dungeon bosses get one too.
+  elites: true
+  # The accessory bag. Needs the database.
+  accessories: true
+  # A choice of two perks at skill levels 25, 50, 75 and 100. Needs the database.
+  skill_perks: true
+  # One screen for upgrading and reforging, at smithing tables and blast furnaces.
+  forge: true
+
+elites:
+  # Chance that a naturally spawning monster of at least min_level is an elite, with a special attack.
+  chance: 0.06
+  min_level: 15
+
+skill_perks:
+  reset_cost: 500
 
 parties:
   # How close (in blocks) a party member must be to share credit for a kill.

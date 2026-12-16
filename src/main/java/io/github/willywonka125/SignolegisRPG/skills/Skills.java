@@ -135,6 +135,9 @@ public class Skills implements Listener {
 
 	/** Gives skill XP (applies the xp_multiplier setting) and handles level-ups. */
 	public void addXp(Player p, Skill skill, double amount) {
+		if (si.getPerks() != null) {
+			amount *= si.getPerks().xpFactor(p, skill);
+		}
 		long xp = Math.round(amount * si.getConfig().getDouble("skills.xp_multiplier", 1.0));
 		if (xp <= 0) {
 			return;

@@ -94,6 +94,12 @@ public class PlayerStats {
 		if (si.getCollections() != null) {
 			si.getCollections().addBonus(p, out);
 		}
+		if (si.getAccessories() != null) {
+			si.getAccessories().addBonus(p, out);
+		}
+		if (si.getPerks() != null) {
+			si.getPerks().addBonus(p, ranged, out);
+		}
 		// The level part is already capped (max_health); gear Health adds on top, up to a safety limit.
 		double limit = config().getDouble("combat.player.max_total_health", 200);
 		out.set(Stat.HEALTH, Math.min(limit, out.get(Stat.HEALTH)));
