@@ -410,9 +410,8 @@ public final class MainMenu implements Listener, CommandExecutor {
 				inv.setItem(33, locked(Material.PLAYER_HEAD, "Party", "Turned off on this server."));
 			}
 			if (si.getDungeons().on()) {
-				button(39, icon(Material.DEEPSLATE_BRICKS, ChatColor.DARK_RED + "Dungeons",
-						ChatColor.GRAY + "Monsters, a boss and good gear.", "", ChatColor.YELLOW + "Click to open"),
-						() -> si.getDungeons().open(player));
+				inv.setItem(39, icon(Material.DEEPSLATE_BRICKS, ChatColor.DARK_RED + "Dungeons",
+						ChatColor.GRAY + "Find a dungeon on your map and walk in", ChatColor.GRAY + "to start a run of it."));
 			} else {
 				inv.setItem(39, locked(Material.DEEPSLATE_BRICKS, "Dungeons", "Turned off on this server."));
 			}

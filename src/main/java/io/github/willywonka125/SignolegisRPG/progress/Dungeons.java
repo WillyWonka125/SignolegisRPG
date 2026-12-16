@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -48,6 +49,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -55,13 +57,18 @@ import org.bukkit.persistence.PersistentDataType;
 import io.github.willywonka125.SignolegisRPG.Signolegis;
 import io.github.willywonka125.SignolegisRPG.core.PlayerStore;
 import io.github.willywonka125.SignolegisRPG.core.Rewards;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceEnterEvent;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceKind;
+import io.github.willywonka125.SignolegisRPG.integration.places.PlaceRef;
+import io.github.willywonka125.SignolegisRPG.integration.places.Places;
 import io.github.willywonka125.SignolegisRPG.progression.Gear;
 import io.github.willywonka125.SignolegisRPG.quests.rewards.MoneyReward;
 import io.github.willywonka125.SignolegisRPG.util.Chat;
 
 /**
- * Instanced dungeons. Each run gets its own copy of the dungeon in a slot of one shared void world. There is
- * one dungeon so far, the Underroad: three rooms of monsters and a boss, in three difficulty tiers.
+ * Instanced dungeons. Walking into a dungeon from the world generator offers a private run: three rooms of
+ * monsters and a boss, shuffled, in that dungeon's theme and at its tier. Each run is built in its own slot of
+ * one shared void world and wiped afterwards. The dungeon on the map is never touched.
  */
 public final class Dungeons implements Listener, CommandExecutor {
 
@@ -76,24 +83,54 @@ public final class Dungeons implements Listener, CommandExecutor {
 
 	record Tier(String key, String label, int level, int mobLevel, int fee, int coins, double luck) { }
 
+	/** One per difficulty the world generator gives its dungeons (1 to 5). */
 	static final List<Tier> TIERS = List.of(
 			new Tier("1", "Tier I", 15, 18, 100, 300, 0.2),
-			new Tier("2", "Tier II", 35, 40, 300, 800, 0.5),
-			new Tier("3", "Tier III", 60, 68, 700, 1800, 0.9));
+			new Tier("2", "Tier II", 30, 33, 250, 650, 0.4),
+			new Tier("3", "Tier III", 45, 50, 450, 1150, 0.6),
+			new Tier("4", "Tier IV", 60, 68, 700, 1800, 0.9),
+			new Tier("5", "Tier V", 80, 92, 1100, 2800, 1.2));
+
+	static Tier tierFor(int dungeonTier) {
+		return TIERS.get(Math.max(1, Math.min(TIERS.size(), dungeonTier)) - 1);
+	}
 
 	private record Spawn(EntityType type, int count) { }
 
-	/** What waits in each room (index 0 is the entrance). The first mob in the last room is the boss. */
-	private static final List<List<Spawn>> ROOMS = List.of(
-			List.of(),
-			List.of(new Spawn(EntityType.ZOMBIE, 6)),
-			List.of(new Spawn(EntityType.SKELETON, 5)),
-			List.of(new Spawn(EntityType.SPIDER, 3), new Spawn(EntityType.HUSK, 4)),
-			List.of(new Spawn(EntityType.WITHER_SKELETON, 1), new Spawn(EntityType.SKELETON, 2)));
+	private record Boss(String name, EntityType type, Spawn helpers) { }
+
+	/** How a theme looks and what lives in it. A run picks three of the encounters and one of the bosses. */
+	private record Theme(Material floor, Material wall, Material cracked, Material pillar,
+			List<List<Spawn>> encounters, List<Boss> bosses) { }
+
+	private static final Map<String, Theme> THEMES = Map.of(
+			"CRYPT", new Theme(Material.COBBLESTONE, Material.STONE_BRICKS, Material.MOSSY_STONE_BRICKS, Material.BONE_BLOCK,
+					List.of(List.of(new Spawn(EntityType.ZOMBIE, 6)),
+							List.of(new Spawn(EntityType.SKELETON, 5)),
+							List.of(new Spawn(EntityType.ZOMBIE, 3), new Spawn(EntityType.SKELETON, 3)),
+							List.of(new Spawn(EntityType.HUSK, 4), new Spawn(EntityType.SPIDER, 3)),
+							List.of(new Spawn(EntityType.STRAY, 4), new Spawn(EntityType.ZOMBIE, 2))),
+					List.of(new Boss("The Sexton", EntityType.HUSK, new Spawn(EntityType.ZOMBIE, 2)),
+							new Boss("The Bone Clerk", EntityType.WITHER_SKELETON, new Spawn(EntityType.SKELETON, 2)))),
+			"DEEP", new Theme(Material.DEEPSLATE_TILES, Material.DEEPSLATE_BRICKS, Material.CRACKED_DEEPSLATE_BRICKS, Material.POLISHED_DEEPSLATE,
+					List.of(List.of(new Spawn(EntityType.CAVE_SPIDER, 5)),
+							List.of(new Spawn(EntityType.BOGGED, 5)),
+							List.of(new Spawn(EntityType.SKELETON, 3), new Spawn(EntityType.SPIDER, 3)),
+							List.of(new Spawn(EntityType.ZOMBIE, 4), new Spawn(EntityType.CAVE_SPIDER, 3)),
+							List.of(new Spawn(EntityType.SILVERFISH, 6), new Spawn(EntityType.BOGGED, 2))),
+					List.of(new Boss("The Gatewright", EntityType.WITHER_SKELETON, new Spawn(EntityType.SKELETON, 2)),
+							new Boss("The Collier", EntityType.HUSK, new Spawn(EntityType.CAVE_SPIDER, 3)))));
+
+	/** How many ways a fight room can be furnished. */
+	static final int INTERIORS = 4;
 
 	private static final class Run {
 		int slot;
 		Tier tier;
+		String name;
+		/** What waits in each room; the entrance is empty. */
+		List<List<Spawn>> rooms;
+		Boss boss;
 		final List<UUID> members = new ArrayList<>();
 		final List<UUID> mobs = new ArrayList<>();
 		int room = 1;
@@ -108,6 +145,12 @@ public final class Dungeons implements Listener, CommandExecutor {
 	private final NamespacedKey returnKey;
 	private final Run[] runs = new Run[SLOTS];
 	private final Random random = new Random();
+	/** The dungeon on the map each player last walked into, and where they were standing when they did. */
+	private final Map<UUID, Visit> visits = new HashMap<>();
+	/** When each player was last offered a run at a dungeon, so the menu doesn't keep popping up. */
+	private final Map<String, Long> offered = new HashMap<>();
+
+	private record Visit(long dungeon, Location entrance) { }
 
 	public Dungeons(Signolegis instance) {
 		si = instance;
@@ -170,24 +213,42 @@ public final class Dungeons implements Listener, CommandExecutor {
 		return new Location(w, originX(slot) + 3.5, FLOOR + 1, 0.5, -90, 0);
 	}
 
-	private void build(World w, int slot) {
+	/** A new set of rooms for this theme: three different encounters, then one of its bosses. */
+	private void shuffle(Run run, Theme theme) {
+		List<List<Spawn>> pool = new ArrayList<>(theme.encounters());
+		Collections.shuffle(pool, random);
+		run.boss = theme.bosses().get(random.nextInt(theme.bosses().size()));
+		run.rooms = new ArrayList<>();
+		run.rooms.add(List.of());
+		run.rooms.addAll(pool.subList(0, ROOM_LENGTH.length - 2));
+		run.rooms.add(List.of(new Spawn(run.boss.type(), 1), run.boss.helpers()));
+	}
+
+	private void build(World w, int slot, Theme theme) {
 		int x0 = originX(slot);
+		List<Integer> interiors = new ArrayList<>();
+		for (int i = 0; i < INTERIORS; i++) {
+			interiors.add(i);
+		}
+		Collections.shuffle(interiors, random);
 		for (int room = 0; room < ROOM_LENGTH.length; room++) {
 			int start = x0 + roomStart(room);
 			int end = start + ROOM_LENGTH[room] - 1;
+			boolean fight = room > 0 && room < ROOM_LENGTH.length - 1;
+			int interior = fight ? interiors.get(room - 1) : -1;
 			for (int x = start; x <= end; x++) {
 				for (int z = -HALF_WIDTH; z <= HALF_WIDTH; z++) {
 					for (int y = FLOOR; y <= FLOOR + HEIGHT; y++) {
 						boolean wall = x == start || x == end || z == -HALF_WIDTH || z == HALF_WIDTH;
 						Material m;
 						if (y == FLOOR) {
-							m = Material.DEEPSLATE_TILES;
+							m = theme.floor();
 						} else if (y == FLOOR + HEIGHT) {
-							m = (x - start) % 5 == 2 && Math.floorMod(z, 5) == 2 ? Material.SHROOMLIGHT : Material.DEEPSLATE_BRICKS;
+							m = (x - start) % 5 == 2 && Math.floorMod(z, 5) == 2 ? Material.SHROOMLIGHT : theme.wall();
 						} else if (wall) {
-							m = (x + z) % 7 == 0 ? Material.CRACKED_DEEPSLATE_BRICKS : Material.DEEPSLATE_BRICKS;
+							m = random.nextInt(6) == 0 ? theme.cracked() : theme.wall();
 						} else {
-							m = Material.AIR;
+							m = furniture(interior, x - start, z, y - FLOOR, theme);
 						}
 						w.getBlockAt(x, y, z).setType(m, false);
 					}
@@ -199,6 +260,26 @@ public final class Dungeons implements Listener, CommandExecutor {
 		}
 		// The first door is open: nothing has to be cleared to leave the entrance.
 		door(w, slot, 1, Material.AIR);
+	}
+
+	/**
+	 * What stands at a spot inside a fight room. The middle aisle (z -2 to 2) and the space by the doors are
+	 * always clear.
+	 * @param dx blocks from the room's first wall
+	 * @param dy blocks above the floor
+	 */
+	static Material furniture(int interior, int dx, int z, int dy, Theme theme) {
+		if (interior < 0 || dx < 4 || dx > 14 || Math.abs(z) <= 2) {
+			return Material.AIR;
+		}
+		int az = Math.abs(z);
+		boolean solid = switch (interior) {
+			case 0 -> az == 5 && dx % 4 == 1; // a row of columns down each side
+			case 1 -> (dx == 6 || dx == 12) && az >= 4 && az <= 6 && dy <= 2; // low walls to hide behind
+			case 2 -> (dx == 8 || dx == 9) && (az == 4 || az == 5); // two thick pillars
+			default -> az == 7 && dx % 2 == 0 && dy <= 3; // alcoves along the walls
+		};
+		return solid ? theme.pillar() : Material.AIR;
 	}
 
 	/** Fills the doorway into this room (both walls between it and the room before). */
@@ -228,16 +309,61 @@ public final class Dungeons implements Listener, CommandExecutor {
 
 	// -- Running ------------------------------------
 
-	private void enter(Player leader, Tier tier) {
+	/** @return The generated dungeon the player is standing in, or null. */
+	private PlaceRef dungeonAt(Player p) {
+		Places places = si.getPlaces();
+		if (inWorld(p.getWorld()) || !places.isActive(p.getWorld())) {
+			return null;
+		}
+		for (PlaceRef place : places.placesAt(p.getLocation())) {
+			if (place.kind() == PlaceKind.DUNGEON) {
+				return place;
+			}
+		}
+		return null;
+	}
+
+	@EventHandler
+	public void onPlaceEnter(PlaceEnterEvent e) {
+		PlaceRef place = e.getPlace();
+		Player p = e.getPlayer();
+		if (place.kind() != PlaceKind.DUNGEON || !on() || inWorld(p.getWorld()) || runOf(p.getUniqueId()) != null) {
+			return;
+		}
+		visits.put(p.getUniqueId(), new Visit(place.id(), p.getLocation()));
+		String key = p.getUniqueId() + "|" + place.id();
+		long now = System.currentTimeMillis();
+		Long last = offered.get(key);
+		if (last != null && now - last < 600_000) {
+			return;
+		}
+		offered.put(key, now);
+		// Next tick: the event can fire in the middle of a move.
+		Bukkit.getScheduler().runTask(si, () -> {
+			if (p.isOnline() && !p.isDead() && p.getOpenInventory().getTopInventory().getType() == InventoryType.CRAFTING) {
+				open(p, place);
+				Chat.ok(p, "You can start a private run of this dungeon. Close the menu to explore it instead, and type /dungeon if you change your mind.");
+			}
+		});
+	}
+
+	private void enter(Player leader, long dungeonId) {
 		if (!on()) {
 			Chat.error(leader, "Dungeons are turned off on this server.");
+			return;
+		}
+		PlaceRef dungeon = dungeonAt(leader);
+		if (dungeon == null || dungeon.id() != dungeonId) {
+			Chat.error(leader, "You need to be inside the dungeon to start its run.");
 			return;
 		}
 		if (!si.getParties().isLeaderOrAlone(leader)) {
 			Chat.error(leader, "Your party leader has to start the run.");
 			return;
 		}
+		Tier tier = tierFor(dungeon.tier());
 		List<Player> group = si.getParties().group(leader);
+		double range = si.getConfig().getDouble("parties.share_range", 48);
 		boolean economy = MoneyReward.economy() != null;
 		for (Player p : group) {
 			String problem = null;
@@ -245,6 +371,8 @@ public final class Dungeons implements Listener, CommandExecutor {
 				problem = " is already in a dungeon.";
 			} else if (p.isDead()) {
 				problem = " needs to respawn first.";
+			} else if (!p.getWorld().equals(leader.getWorld()) || p.getLocation().distanceSquared(leader.getLocation()) > range * range) {
+				problem = " needs to come to the dungeon first.";
 			} else if (si.getLevels().getLevel(p) < tier.level()) {
 				problem = " needs to be level " + tier.level() + ".";
 			} else if (economy && !canPay(p, tier.fee())) {
@@ -257,7 +385,7 @@ public final class Dungeons implements Listener, CommandExecutor {
 		}
 		int slot = Arrays.asList(runs).indexOf(null);
 		if (slot < 0) {
-			Chat.error(leader, "Every dungeon is taken right now. Try again in a few minutes.");
+			Chat.error(leader, "Every dungeon run is taken right now. Try again in a few minutes.");
 			return;
 		}
 		World w = world();
@@ -265,12 +393,15 @@ public final class Dungeons implements Listener, CommandExecutor {
 			Chat.error(leader, "The dungeon couldn't be opened. Tell an admin to check the server log.");
 			return;
 		}
+		Theme theme = THEMES.getOrDefault(dungeon.type().toUpperCase(Locale.ROOT), THEMES.get("CRYPT"));
 		tickets(w, slot, true);
-		build(w, slot);
+		build(w, slot, theme);
 		clearEntities(w, slot);
 		Run run = new Run();
 		run.slot = slot;
 		run.tier = tier;
+		run.name = dungeon.name();
+		shuffle(run, theme);
 		run.started = System.currentTimeMillis();
 		runs[slot] = run;
 		for (Player p : group) {
@@ -279,7 +410,10 @@ public final class Dungeons implements Listener, CommandExecutor {
 			}
 			p.closeInventory();
 			p.leaveVehicle();
-			Location from = p.getLocation();
+			// Back out where they walked in, if we saw them do it.
+			Visit visit = visits.get(p.getUniqueId());
+			Location from = visit != null && visit.dungeon() == dungeon.id() && visit.entrance().getWorld().equals(p.getWorld())
+					? visit.entrance() : p.getLocation();
 			p.getPersistentDataContainer().set(returnKey, PersistentDataType.STRING, String.join(";", from.getWorld().getName(),
 					String.valueOf(from.getX()), String.valueOf(from.getY()), String.valueOf(from.getZ())));
 			run.members.add(p.getUniqueId());
@@ -292,7 +426,7 @@ public final class Dungeons implements Listener, CommandExecutor {
 				Chat.error(p, "Something stopped you from being moved into the dungeon. You weren't charged.");
 				continue;
 			}
-			p.sendTitle(ChatColor.DARK_RED + "The Underroad", ChatColor.GRAY + tier.label(), 10, 60, 20);
+			p.sendTitle(ChatColor.DARK_RED + run.name, ChatColor.GRAY + tier.label(), 10, 60, 20);
 			Chat.ok(p, "Clear each room to open the next door. Your party has " + lives() + " deaths to spare. /dungeon leave gets you out.");
 		}
 		if (run.members.isEmpty()) {
@@ -370,12 +504,13 @@ public final class Dungeons implements Listener, CommandExecutor {
 		boolean bossRoom = run.room == ROOM_LENGTH.length - 1;
 		int size = run.members.size();
 		boolean first = true;
-		for (Spawn spawn : ROOMS.get(run.room)) {
+		for (Spawn spawn : run.rooms.get(run.room)) {
 			boolean boss = bossRoom && first;
 			int count = boss ? 1 : spawn.count() + 2 * (size - 1);
 			for (int i = 0; i < count; i++) {
+				// Down the middle aisle, which no furniture ever blocks.
 				Location at = new Location(w, start + length / 2.0 + random.nextDouble() * (length / 2.0 - 2), FLOOR + 1,
-						random.nextDouble() * (HALF_WIDTH * 2 - 6) - (HALF_WIDTH - 3));
+						random.nextDouble() * 4 - 2);
 				Entity e = w.spawnEntity(at, spawn.type());
 				if (!(e instanceof LivingEntity le) || !e.isValid()) {
 					continue;
@@ -384,7 +519,7 @@ public final class Dungeons implements Listener, CommandExecutor {
 				le.setPersistent(false);
 				if (boss) {
 					si.getMobLevels().apply(le, run.tier.mobLevel() + 4, null, 6 + 3 * (size - 1), 1.3, false);
-					le.setCustomName(ChatColor.DARK_RED + "The Gatewright");
+					le.setCustomName(ChatColor.DARK_RED + run.boss.name());
 					le.setCustomNameVisible(true);
 				} else {
 					si.getMobLevels().apply(le, run.tier.mobLevel(), null, 1, 1, true);
@@ -686,7 +821,12 @@ public final class Dungeons implements Listener, CommandExecutor {
 				Chat.ok(player, "You left the dungeon.");
 			}
 		} else {
-			open(player);
+			PlaceRef dungeon = dungeonAt(player);
+			if (dungeon == null) {
+				Chat.error(player, "Find a dungeon on your map and walk in. That's where runs start.");
+			} else {
+				open(player, dungeon);
+			}
 		}
 		return true;
 	}
@@ -704,12 +844,16 @@ public final class Dungeons implements Listener, CommandExecutor {
 			return;
 		}
 		tickets(w, slot, true);
-		build(w, slot);
-		int bx = originX(slot) + roomStart(2);
-		boolean shut = w.getBlockAt(bx, FLOOR + 1, 0).getType() == Material.IRON_BLOCK;
-		door(w, slot, 2, Material.AIR);
-		boolean opened = w.getBlockAt(bx, FLOOR + 1, 0).getType() == Material.AIR;
-		Chat.send(sender, (shut && opened ? "PASS" : "FAIL") + "  Dungeon builds, and its doors shut and open");
+		boolean ok = true;
+		for (Theme theme : THEMES.values()) {
+			build(w, slot, theme);
+			int bx = originX(slot) + roomStart(2);
+			ok &= w.getBlockAt(bx, FLOOR + 1, 0).getType() == Material.IRON_BLOCK
+					&& w.getBlockAt(originX(slot) + 5, FLOOR, 0).getType() == theme.floor();
+			door(w, slot, 2, Material.AIR);
+			ok &= w.getBlockAt(bx, FLOOR + 1, 0).getType() == Material.AIR;
+		}
+		Chat.send(sender, (ok ? "PASS" : "FAIL") + "  Both dungeon themes build, and their doors shut and open");
 		// A moment later, as in a real run: new chunks can't hold monsters in the tick they're made.
 		Bukkit.getScheduler().runTaskLater(si, () -> selftestMobs(sender, w, slot), 60L);
 	}
@@ -719,47 +863,56 @@ public final class Dungeons implements Listener, CommandExecutor {
 		run.slot = slot;
 		run.tier = TIERS.get(0);
 		run.members.add(new UUID(0, 0));
-		run.room = ROOM_LENGTH.length - 1;
-		spawnRoom(w, run);
-		Chat.send(sender, (run.mobs.size() == 3 ? "PASS" : "FAIL") + "  Boss room spawns its monsters (" + run.mobs.size() + " of 3)");
-		for (UUID id : run.mobs) {
-			Entity e = Bukkit.getEntity(id);
-			if (e != null) {
-				e.remove();
+		int spawned = 0;
+		int expected = 0;
+		for (Theme theme : THEMES.values()) {
+			shuffle(run, theme);
+			for (run.room = 1; run.room < ROOM_LENGTH.length; run.room++) {
+				List<Spawn> room = run.rooms.get(run.room);
+				boolean bossRoom = run.room == ROOM_LENGTH.length - 1;
+				for (int i = 0; i < room.size(); i++) {
+					expected += bossRoom && i == 0 ? 1 : room.get(i).count();
+				}
+				spawnRoom(w, run);
+				spawned += run.mobs.size();
+				for (UUID id : run.mobs) {
+					Entity e = Bukkit.getEntity(id);
+					if (e != null) {
+						e.remove();
+					}
+				}
+				run.mobs.clear();
 			}
 		}
+		Chat.send(sender, (spawned == expected && spawned > 0 ? "PASS" : "FAIL") + "  Rooms and bosses spawn their monsters (" + spawned + " of " + expected + ")");
 		clearEntities(w, slot);
 		tickets(w, slot, false);
 	}
 
-	public void open(Player player) {
-		Panel panel = new Panel(si, player, "Dungeons");
+	private void open(Player player, PlaceRef dungeon) {
+		Panel panel = new Panel(si, player, "Dungeon run");
+		Tier tier = tierFor(dungeon.tier());
 		YamlConfiguration d = data(player);
-		int level = si.getLevels().getLevel(player);
-		panel.show(4, Material.DEEPSLATE_BRICKS, ChatColor.DARK_RED + "The Underroad", List.of(
-				ChatColor.GRAY + "Three rooms of monsters and a boss. Alone or with a party.",
-				ChatColor.GRAY + "Everyone gets their own coins and gear.",
-				ChatColor.GRAY + "You keep your items if you die in here."));
-		int[] slots = { 20, 22, 24 };
-		Material[] icons = { Material.IRON_SWORD, Material.DIAMOND_SWORD, Material.NETHERITE_SWORD };
-		for (int i = 0; i < TIERS.size(); i++) {
-			Tier tier = TIERS.get(i);
-			List<String> lore = new ArrayList<>();
-			lore.add(level >= tier.level() ? ChatColor.GRAY + "Needs level " + tier.level() : ChatColor.RED + "Needs level " + tier.level());
-			lore.add(ChatColor.GRAY + "Entry: " + ChatColor.GOLD + tier.fee() + " coins each");
-			lore.add(ChatColor.GRAY + "Clear: " + ChatColor.GOLD + tier.coins() + " coins, gear and XP");
-			lore.add(ChatColor.GRAY + "Double coins on your first clear each week");
-			long best = d.getLong("tier" + tier.key() + ".best");
-			if (best > 0) {
-				lore.add(ChatColor.GRAY + "Your best time: " + ChatColor.WHITE + String.format(Locale.ROOT, "%d:%02d", best / 60, best % 60));
-			}
-			lore.add("");
-			lore.add(ChatColor.YELLOW + "Click to start");
-			panel.button(slots[i], icons[i], ChatColor.RED + tier.label(), lore, () -> {
-				player.closeInventory();
-				enter(player, tier);
-			});
+		List<String> lore = new ArrayList<>();
+		lore.add(ChatColor.GRAY + tier.label());
+		lore.add((si.getLevels().getLevel(player) >= tier.level() ? ChatColor.GRAY : ChatColor.RED) + "Needs level " + tier.level());
+		lore.add(ChatColor.GRAY + "Entry: " + ChatColor.GOLD + tier.fee() + " coins each");
+		lore.add(ChatColor.GRAY + "Clear: " + ChatColor.GOLD + tier.coins() + " coins, gear and XP");
+		lore.add(ChatColor.GRAY + "Double coins on your first " + tier.label() + " clear each week");
+		long best = d.getLong("tier" + tier.key() + ".best");
+		if (best > 0) {
+			lore.add(ChatColor.GRAY + "Your best " + tier.label() + " time: " + ChatColor.WHITE + String.format(Locale.ROOT, "%d:%02d", best / 60, best % 60));
 		}
+		lore.add("");
+		lore.add(ChatColor.YELLOW + "Click to start");
+		panel.show(4, Material.DEEPSLATE_BRICKS, ChatColor.DARK_RED + dungeon.name(), List.of(
+				ChatColor.GRAY + "Three rooms of monsters and a boss, in your own copy.",
+				ChatColor.GRAY + "Alone or with a party. Everyone gets their own rewards.",
+				ChatColor.GRAY + "You keep your items if you die in there."));
+		panel.button(22, Material.IRON_SWORD, ChatColor.RED + "Start the run", lore, () -> {
+			player.closeInventory();
+			enter(player, dungeon.id());
+		});
 		panel.open();
 	}
 }

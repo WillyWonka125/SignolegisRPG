@@ -38,6 +38,13 @@ class ProgressTest {
 	}
 
 	@Test
+	void dungeonTierComesFromTheMap() {
+		assertEquals("1", Dungeons.tierFor(0).key());
+		assertEquals("3", Dungeons.tierFor(3).key());
+		assertEquals("5", Dungeons.tierFor(9).key());
+	}
+
+	@Test
 	void reputationRanks() {
 		assertEquals(0, Reputation.rank(99));
 		assertEquals(1, Reputation.rank(100));
