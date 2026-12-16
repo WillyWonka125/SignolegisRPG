@@ -51,7 +51,7 @@ public final class PlayerStore {
 
 	public static final String COLLECTIONS = "collections";
 	public static final String REPUTATION = "reputation";
-	public static final String STORY = "story";
+	public static final String STORY = "story_v2";
 
 	/** A YAML file newer than our last write by more than this was changed by something else. */
 	private static final long CHANGED_MARGIN_MS = 5_000;

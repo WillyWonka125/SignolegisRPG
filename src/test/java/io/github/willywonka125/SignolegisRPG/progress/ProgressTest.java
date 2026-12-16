@@ -13,7 +13,7 @@ class ProgressTest {
 	void theBundledStoryLoads() throws Exception {
 		YamlConfiguration yml = new YamlConfiguration();
 		yml.load(new File("src/main/resources/story.yml"));
-		assertEquals(4, Story.parse(yml).size());
+		assertEquals(3, Story.parse(yml).size());
 	}
 
 	@Test

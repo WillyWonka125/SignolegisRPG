@@ -25,6 +25,10 @@ features:
   # The main questline (story.yml). Needs the database and a generated world.
   story: true
 
+story:
+  # How long a new player is left alone before Wren walks up to say hello, in seconds of time online.
+  wren_after_seconds: 1020
+
 collections:
   # Permanent stats per tier reached.
   health_per_tier: 0.5

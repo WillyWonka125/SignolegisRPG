@@ -1,114 +1,101 @@
 # The main questline: Prologue and Act I, from docs/design/STORY.md.
 # To change it on a server, copy this file into plugins/SignolegisRPG/ and edit that copy, then restart.
 #
-# Step types: TALK, FIND, DELIVER (done inside a building listed under "in"), ENTER, KILL, BOSS (done in a place
-# listed under "in": settlement, ruins, dungeon, village, town, city, graveyard...), PAY, WAIT, LEVEL.
+# Step types:
+#   ARRIVE                nothing shows until the player has been online for story.wren_after_seconds (config.yml)
+#   TALK, FIND, DELIVER   done inside a building listed under "in", or next to Wren with  in: [wren]
+#   ENTER, KILL, BOSS     done in a place listed under "in": settlement, ruins, dungeon, village, graveyard...
+#   PAY, WAIT, LEVEL
 # "amount" is mobs, items, coins, seconds, the level, or a boss's health. "say" is shown when the step is done.
 chapters:
-  - id: story_p
-    title: "Prologue: Previous Experience of Persistence"
+  - id: hello
+    title: "Prologue: Hello"
     level: 1
-    coins: 150
+    coins: 100
     steps:
+      - type: ARRIVE
+        text: "Live your life."
+        say: ["Someone has been standing over there for a while now."]
       - type: TALK
-        text: "Find a church or chapel and speak to Maud Ferrier, the sexton."
-        in: [church, chapel, cathedral, abbey]
-        say: ["Maud has a job for you. She needs the same man reburied. For the third time this week.", "He is very apologetic about it."]
+        text: "A stranger wants to say hello. Right-click them."
+        in: [wren]
+        say: ["Wren: \"Hello. Sorry. I've been standing there a while trying to decide how people start.\"", "Wren: \"What did you make today?\"", "You tell them. They seem delighted."]
       - type: DELIVER
-        text: "Bring 8 logs to a blacksmith or cooper, for a coffin lid."
-        in: [blacksmith, cooper]
+        text: "Bring Wren 16 logs. They want to know if you can fetch things without asking why."
+        in: [wren]
         targets: [OAK_LOG, SPRUCE_LOG, BIRCH_LOG, JUNGLE_LOG, ACACIA_LOG, DARK_OAK_LOG, MANGROVE_LOG, CHERRY_LOG, PALE_OAK_LOG]
+        amount: 16
+        say: ["Wren: \"You didn't ask why. That's very good. That's most of it, actually.\""]
+      - type: DELIVER
+        text: "Bring Wren 8 cobblestone."
+        in: [wren]
+        targets: [COBBLESTONE, COBBLED_DEEPSLATE]
         amount: 8
-      - type: KILL
-        text: "Put down 6 zombies."
-        targets: [ZOMBIE, HUSK, DROWNED, ZOMBIE_VILLAGER]
-        amount: 6
-        say: ["Maud: \"Gently, if you can.\""]
-      - type: BOSS
-        text: "Deal with Hobb. He'll come to you in any village, town or city."
+        name: stroke
+        say: ["Wren takes your pickaxe, draws one short stroke on it with a thumb, and hands it back.", "Neither of you mentions it."]
+      - type: ENTER
+        text: "Go to a village, town or city."
         in: [settlement]
-        targets: [ZOMBIE]
-        name: "Hobb, Again"
-        amount: 60
-        say: ["He was carrying a cooper's mark from Oxenholt, dated SL 351."]
-      - type: TALK
-        text: "Go back to the church. Hobb is sitting up."
-        in: [church, chapel, cathedral, abbey]
-        say: ["Hobb says he was told there would be a wait."]
+        say: ["Wren is nowhere. There is a note tucked into your Dicta, which was in your pocket the whole time.", "\"Get a job. Be boring. -W\""]
 
-  - id: story_1_1
-    title: "I.1 Head Count"
+  - id: be_boring
+    title: "I.1 Be Boring"
     level: 5
     coins: 250
     steps:
-      - type: ENTER
-        text: "If it's only Hobb, it's a haunting. Maud wants to know if it's only Hobb. Go to a village."
-        in: [village]
-      - type: FIND
-        text: "Find the burial register. Search a church, chapel or library."
-        in: [church, chapel, cathedral, abbey, library]
-      - type: ENTER
-        text: "Go to a ruined settlement."
-        in: [ruins]
-      - type: KILL
-        text: "Defeat 15 skeletons in the ruins."
-        in: [ruins]
-        targets: [SKELETON, STRAY, BOGGED]
-        amount: 15
+      - type: TALK
+        text: "Find work. Ask Maud at a tavern or inn."
+        in: [tavern, inn, alehouse, roadside_inn]
+        say: ["Maud: \"Sit. Eat. Be unremarkable.\"", "Maud: \"Then take this crate to the bakers. It's flour. You won't open it, because it's flour.\""]
       - type: DELIVER
-        text: "Take the register back to Maud at a church."
-        in: [church, chapel, cathedral, abbey]
-        say: ["The living population and the buried do not add up.", "They do not add up in the wrong direction."]
-
-  - id: story_1_2
-    title: "I.2 Proper Channels"
-    level: 10
-    coins: 400
-    steps:
-      - type: TALK
-        text: "Maud has filed a complaint. Speak to Tobin Ashe, a junior clerk, at a town hall."
-        in: [town_hall, courthouse]
-        say: ["The Chancery has a form for reporting the dead walking.", "It is pre-printed."]
-      - type: PAY
-        text: "Pay the filing fee. Tobin is very sorry about the fee."
-        amount: 120
-      - type: WAIT
-        text: "Wait two minutes, for processing."
-        amount: 120
-        say: ["While you wait, Tobin lets slip how old the form is."]
+        text: "Carry Maud's crate to a bakery, mill or granary. Do not open it."
+        in: [bakery, mill, watermill, windmill, granary]
+        say: ["Something slides out between the slats as you set it down. Nobody else saw."]
       - type: FIND
-        text: "Find the form's print order. Search a scriptorium or library."
-        in: [scriptorium, library]
-        say: ["It is dated SL 352."]
-      - type: TALK
-        text: "Go back to Tobin at the town hall."
-        in: [town_hall, courthouse]
-        say: ["\"You went and read the date. I did hope you wouldn't read the date.\"", "\"There's a crypt we pay to keep shut. I think you should be the one who asks why.\""]
+        text: "Read what fell out, somewhere private: search inside any house."
+        in: [house, boarding_house, cottage]
+        say: ["It is half a mark, drawn in brown ink. Looking at it makes your teeth warm.", "Under it, in another hand: \"tried the rest at the burying ground. if I'm not back, don't\""]
+      - type: KILL
+        text: "Go to a graveyard or a ruin and defeat 15 monsters there."
+        in: [graveyard, ruins]
+        amount: 15
+      - type: BOSS
+        text: "Find the man who tried the other half. He is still at the graveyard or ruin."
+        in: [graveyard, ruins]
+        targets: [HUSK]
+        name: "The Misspelled"
+        amount: 120
+        say: ["He has a Dicta in his coat, like yours. He wrote one mark in the back of it.", "He got one line wrong."]
 
-  - id: story_1_3
-    title: "I.3 The Locked Crypt"
-    level: 15
+  - id: night_cart
+    title: "I.2 The Night Cart"
+    level: 12
     coins: 750
     steps:
       - type: LEVEL
-        text: "The crypt is no place for a beginner. Reach level 15."
-        amount: 15
+        text: "Maud won't tell you more until you can look after yourself. Reach level 12."
+        amount: 12
+        say: ["Maud: \"They took my boy for writing on a wall. He goes to the Gap on tonight's cart.\"", "Maud: \"He takes his eggs runny. Go and find out which road.\""]
       - type: ENTER
-        text: "Find the crypt: enter any dungeon."
+        text: "Get inside a prison, courthouse or guardhouse."
+        in: [prison, courthouse, guardhouse, barracks, keep]
+        say: ["There are far more cells here than this town could fill. Every one is clean."]
+      - type: FIND
+        text: "Find the transport order. Search a prison, courthouse or town hall."
+        in: [prison, courthouse, town_hall, guardhouse, barracks, keep]
+        say: ["ROUTE: below. SIGNED: for the Council. The line for a return date has been printed shut.", "The clerks say the Cavae don't use the roads. They use what was under the roads first."]
+      - type: ENTER
+        text: "Follow the cart underground: enter any dungeon."
         in: [dungeon]
-        say: ["The crypt is locked from the inside. The people inside locked it, out of consideration for their families."]
-      - type: KILL
-        text: "Defeat 20 mobs in the dungeon."
-        in: [dungeon]
-        amount: 20
+        say: ["Wheel ruts, in stone that is older than the kingdom. They are fresh."]
       - type: BOSS
-        text: "Face the Considerate Man, inside the dungeon."
+        text: "Stop the cart. It's inside the dungeon."
         in: [dungeon]
-        targets: [SKELETON]
-        name: "The Considerate Man"
-        amount: 200
-        say: ["He drops a tablet: a fragment of a sealed law."]
-      - type: DELIVER
-        text: "Take the tablet to Maud at a church."
-        in: [church, chapel, cathedral, abbey]
-        say: ["It is signed by the king, and it is real.", "Nobody cursed anyone."]
+        targets: [IRON_GOLEM]
+        name: "The Carter"
+        amount: 300
+        say: ["It folds up around a mark in its chest, and the mark goes out.", "The cart is empty. It was empty when it left."]
+      - type: TALK
+        text: "Go back to Maud at a tavern or inn."
+        in: [tavern, inn, alehouse, roadside_inn]
+        say: ["Maud: \"Then he's already there.\"", "Someone is sitting at her table. They wave.", "Wren: \"Hello again. You were terrible at being boring.\""]

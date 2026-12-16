@@ -57,7 +57,7 @@ import io.github.willywonka125.SignolegisRPG.util.Chat;
 import io.github.willywonka125.SignolegisRPG.util.Menu;
 
 /**
- * The main menu: a compass locked in the hotbar (or /menu) that opens every player-facing system.
+ * The main menu: the player's Dicta, locked in the hotbar (or /menu) that opens every player-facing system.
  * All pages share one layout: back bottom-left, close bottom-center.
  */
 public final class MainMenu implements Listener, CommandExecutor {
@@ -112,14 +112,14 @@ public final class MainMenu implements Listener, CommandExecutor {
 	// -- The compass --------------------------------
 
 	private boolean isCompass(ItemStack item) {
-		if (item == null || item.getType() != Material.COMPASS || !item.hasItemMeta()) {
+		if (item == null || (item.getType() != Material.BOOK && item.getType() != Material.COMPASS) || !item.hasItemMeta()) {
 			return false;
 		}
 		return item.getItemMeta().getPersistentDataContainer().has(itemKey, PersistentDataType.BYTE);
 	}
 
 	private ItemStack compass() {
-		ItemStack item = icon(Material.COMPASS, ChatColor.GOLD + "" + ChatColor.BOLD + "Main menu",
+		ItemStack item = icon(Material.BOOK, ChatColor.GOLD + "" + ChatColor.BOLD + "Your Dicta",
 				ChatColor.GRAY + "Quests, stats, skills, the Codex and settings.", "", ChatColor.YELLOW + "Click to open");
 		ItemMeta meta = item.getItemMeta();
 		meta.getPersistentDataContainer().set(itemKey, PersistentDataType.BYTE, (byte) 1);
@@ -138,7 +138,8 @@ public final class MainMenu implements Listener, CommandExecutor {
 		ItemStack[] contents = inv.getContents();
 		for (int i = 0; i < contents.length; i++) {
 			if (isCompass(contents[i])) {
-				if (want && !has) {
+				// A compass is the old version of this item: it goes, and the Dicta takes its place.
+				if (want && !has && contents[i].getType() == Material.BOOK) {
 					has = true;
 				} else {
 					inv.setItem(i, null);
@@ -385,7 +386,9 @@ public final class MainMenu implements Listener, CommandExecutor {
 			} else {
 				inv.setItem(31, locked(Material.CHEST, "Collections", "Turned off on this server."));
 			}
-			if (si.getStory().on()) {
+			if (si.getStory().on() && !si.getStory().revealed(player)) {
+				inv.setItem(11, locked(Material.PAPER, "Obligations", "For the recording of one's obligations. These pages are blank."));
+			} else if (si.getStory().on()) {
 				button(11, icon(Material.CANDLE, ChatColor.GOLD + "The story",
 						ChatColor.GRAY + "The main questline.", "", ChatColor.YELLOW + "Click to open"),
 						() -> si.getStory().open(player));
@@ -401,7 +404,7 @@ public final class MainMenu implements Listener, CommandExecutor {
 			}
 			inv.setItem(33, locked(Material.PLAYER_HEAD, "Party", "Arrives with dungeons, in Phase 4."));
 			link(40, icon(Material.COMPARATOR, ChatColor.WHITE + "Settings",
-					ChatColor.GRAY + "Quest display, waypoints, messages, this compass.", "", ChatColor.YELLOW + "Click to open"), Page.SETTINGS);
+					ChatColor.GRAY + "Quest display, waypoints, messages, your Dicta.", "", ChatColor.YELLOW + "Click to open"), Page.SETTINGS);
 		}
 
 		private ItemStack locked(Material material, String name, String how) {
@@ -518,7 +521,7 @@ public final class MainMenu implements Listener, CommandExecutor {
 			toggle(21, Material.RECOVERY_COMPASS, "Quest waypoints", "Quest markers on your locator bar.", data.isWaypointsEnabled(), "quests waypoints");
 			toggle(23, Material.BELL, "Quest messages", "\"New quest available\" messages.", data.isNotifyEnabled(), "quests notify");
 			boolean shown = !player.getPersistentDataContainer().has(hiddenKey, PersistentDataType.BYTE);
-			button(25, state(Material.COMPASS, "Menu compass", "This compass in your hotbar. /menu always works.", shown), () -> {
+			button(25, state(Material.BOOK, "Dicta in hotbar", "Your Dicta opens this menu. /menu always works.", shown), () -> {
 				if (shown) {
 					player.getPersistentDataContainer().set(hiddenKey, PersistentDataType.BYTE, (byte) 1);
 				} else {

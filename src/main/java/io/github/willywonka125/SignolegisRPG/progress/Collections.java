@@ -73,7 +73,7 @@ public final class Collections implements Listener {
 			gather("carrots", "Carrots", Material.CARROT, "CARROTS"),
 			gather("potatoes", "Potatoes", Material.POTATO, "POTATOES"),
 			gather("fish", "Fish", Material.COD, "COD", "SALMON", "TROPICAL_FISH", "PUFFERFISH"),
-			mob("zombies", "Zombies", Material.ROTTEN_FLESH, "Most were wearing their good shoes.", "ZOMBIE", "HUSK", "DROWNED", "ZOMBIE_VILLAGER"),
+			mob("zombies", "Zombies", Material.ROTTEN_FLESH, "Someone tried to write a man well again, and got one line wrong.", "ZOMBIE", "HUSK", "DROWNED", "ZOMBIE_VILLAGER"),
 			mob("skeletons", "Skeletons", Material.BONE, null, "SKELETON", "STRAY", "BOGGED"),
 			mob("spiders", "Spiders", Material.STRING, null, "SPIDER", "CAVE_SPIDER"),
 			mob("creepers", "Creepers", Material.GUNPOWDER, null, "CREEPER"),

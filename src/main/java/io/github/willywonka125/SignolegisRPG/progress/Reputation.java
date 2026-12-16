@@ -22,15 +22,15 @@ import io.github.willywonka125.SignolegisRPG.util.Chat;
 public final class Reputation {
 
 	public enum Faction {
-		CHANCERY("The Chancery", ChatColor.YELLOW, Material.WRITABLE_BOOK, "Clerks and officials.",
+		ORDINANCE("The Ordinance", ChatColor.YELLOW, Material.WRITABLE_BOOK, "The Council's clerks, censors and watch.",
 				"Earned by discovering waystones.", "Fast travel costs 5% less per rank."),
-		LANTERN("The Lantern Order", ChatColor.GOLD, Material.LANTERN, "Priests, gravediggers, nurses.",
+		LAMPLIT("The Lamplit", ChatColor.GOLD, Material.LANTERN, "Abbeys, hospitals, the devout.",
 				"Earned by contracts against zombies and skeletons.", "Curse removal costs 10% less per rank."),
-		CHARTERS("The Free Charters", ChatColor.GREEN, Material.EMERALD, "Guilds and merchants.",
+		GUILDS("The Free Guilds", ChatColor.GREEN, Material.EMERALD, "Tradespeople and merchants.",
 				"Earned by delivery contracts.", "Meals and baths cost 10% less per rank."),
-		MARCHWARDENS("The Marchwardens", ChatColor.RED, Material.SHIELD, "Frontier watch and soldiers.",
+		DELVERS("The Delvers", ChatColor.RED, Material.SHIELD, "Ruin-divers, smugglers, bandits.",
 				"Earned by contracts to defeat mobs.", "Those contracts pay 5% more per rank."),
-		UNLISTED("The Unlisted", ChatColor.DARK_GRAY, Material.SKELETON_SKULL, "People struck off the rolls.",
+		MARGINALIA("The Marginalia", ChatColor.DARK_AQUA, Material.INK_SAC, "Copyists who write in the margins.",
 				"You'll meet them later in the story.", "Their favors come with later acts.");
 
 		final String label;
