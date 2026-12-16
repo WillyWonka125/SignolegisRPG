@@ -1,0 +1,114 @@
+# The main questline: Prologue and Act I, from docs/design/STORY.md.
+# To change it on a server, copy this file into plugins/SignolegisRPG/ and edit that copy, then restart.
+#
+# Step types: TALK, FIND, DELIVER (done inside a building listed under "in"), ENTER, KILL, BOSS (done in a place
+# listed under "in": settlement, ruins, dungeon, village, town, city, graveyard...), PAY, WAIT, LEVEL.
+# "amount" is mobs, items, coins, seconds, the level, or a boss's health. "say" is shown when the step is done.
+chapters:
+  - id: story_p
+    title: "Prologue: Previous Experience of Persistence"
+    level: 1
+    coins: 150
+    steps:
+      - type: TALK
+        text: "Find a church or chapel and speak to Maud Ferrier, the sexton."
+        in: [church, chapel, cathedral, abbey]
+        say: ["Maud has a job for you. She needs the same man reburied. For the third time this week.", "He is very apologetic about it."]
+      - type: DELIVER
+        text: "Bring 8 logs to a blacksmith or cooper, for a coffin lid."
+        in: [blacksmith, cooper]
+        targets: [OAK_LOG, SPRUCE_LOG, BIRCH_LOG, JUNGLE_LOG, ACACIA_LOG, DARK_OAK_LOG, MANGROVE_LOG, CHERRY_LOG, PALE_OAK_LOG]
+        amount: 8
+      - type: KILL
+        text: "Put down 6 zombies."
+        targets: [ZOMBIE, HUSK, DROWNED, ZOMBIE_VILLAGER]
+        amount: 6
+        say: ["Maud: \"Gently, if you can.\""]
+      - type: BOSS
+        text: "Deal with Hobb. He'll come to you in any village, town or city."
+        in: [settlement]
+        targets: [ZOMBIE]
+        name: "Hobb, Again"
+        amount: 60
+        say: ["He was carrying a cooper's mark from Oxenholt, dated SL 351."]
+      - type: TALK
+        text: "Go back to the church. Hobb is sitting up."
+        in: [church, chapel, cathedral, abbey]
+        say: ["Hobb says he was told there would be a wait."]
+
+  - id: story_1_1
+    title: "I.1 Head Count"
+    level: 5
+    coins: 250
+    steps:
+      - type: ENTER
+        text: "If it's only Hobb, it's a haunting. Maud wants to know if it's only Hobb. Go to a village."
+        in: [village]
+      - type: FIND
+        text: "Find the burial register. Search a church, chapel or library."
+        in: [church, chapel, cathedral, abbey, library]
+      - type: ENTER
+        text: "Go to a ruined settlement."
+        in: [ruins]
+      - type: KILL
+        text: "Defeat 15 skeletons in the ruins."
+        in: [ruins]
+        targets: [SKELETON, STRAY, BOGGED]
+        amount: 15
+      - type: DELIVER
+        text: "Take the register back to Maud at a church."
+        in: [church, chapel, cathedral, abbey]
+        say: ["The living population and the buried do not add up.", "They do not add up in the wrong direction."]
+
+  - id: story_1_2
+    title: "I.2 Proper Channels"
+    level: 10
+    coins: 400
+    steps:
+      - type: TALK
+        text: "Maud has filed a complaint. Speak to Tobin Ashe, a junior clerk, at a town hall."
+        in: [town_hall, courthouse]
+        say: ["The Chancery has a form for reporting the dead walking.", "It is pre-printed."]
+      - type: PAY
+        text: "Pay the filing fee. Tobin is very sorry about the fee."
+        amount: 120
+      - type: WAIT
+        text: "Wait two minutes, for processing."
+        amount: 120
+        say: ["While you wait, Tobin lets slip how old the form is."]
+      - type: FIND
+        text: "Find the form's print order. Search a scriptorium or library."
+        in: [scriptorium, library]
+        say: ["It is dated SL 352."]
+      - type: TALK
+        text: "Go back to Tobin at the town hall."
+        in: [town_hall, courthouse]
+        say: ["\"You went and read the date. I did hope you wouldn't read the date.\"", "\"There's a crypt we pay to keep shut. I think you should be the one who asks why.\""]
+
+  - id: story_1_3
+    title: "I.3 The Locked Crypt"
+    level: 15
+    coins: 750
+    steps:
+      - type: LEVEL
+        text: "The crypt is no place for a beginner. Reach level 15."
+        amount: 15
+      - type: ENTER
+        text: "Find the crypt: enter any dungeon."
+        in: [dungeon]
+        say: ["The crypt is locked from the inside. The people inside locked it, out of consideration for their families."]
+      - type: KILL
+        text: "Defeat 20 mobs in the dungeon."
+        in: [dungeon]
+        amount: 20
+      - type: BOSS
+        text: "Face the Considerate Man, inside the dungeon."
+        in: [dungeon]
+        targets: [SKELETON]
+        name: "The Considerate Man"
+        amount: 200
+        say: ["He drops a tablet: a fragment of a sealed law."]
+      - type: DELIVER
+        text: "Take the tablet to Maud at a church."
+        in: [church, chapel, cathedral, abbey]
+        say: ["It is signed by the king, and it is real.", "Nobody cursed anyone."]

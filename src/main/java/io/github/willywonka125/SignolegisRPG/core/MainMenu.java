@@ -378,7 +378,27 @@ public final class MainMenu implements Listener, CommandExecutor {
 			} else {
 				inv.setItem(42, locked(Material.BELL, "Building services", "Step inside a tavern, bathhouse, church or guildhall."));
 			}
-			inv.setItem(31, locked(Material.CHEST, "Collections", "Arrives with the bestiary, in Phase 3."));
+			if (si.getCollections().on()) {
+				button(31, icon(Material.CHEST, ChatColor.AQUA + "Collections and bestiary",
+						ChatColor.GRAY + "What you've gathered and defeated, and what it's earned you.", "", ChatColor.YELLOW + "Click to open"),
+						() -> si.getCollections().open(player, false));
+			} else {
+				inv.setItem(31, locked(Material.CHEST, "Collections", "Turned off on this server."));
+			}
+			if (si.getStory().on()) {
+				button(11, icon(Material.CANDLE, ChatColor.GOLD + "The story",
+						ChatColor.GRAY + "The main questline.", "", ChatColor.YELLOW + "Click to open"),
+						() -> si.getStory().open(player));
+			} else {
+				inv.setItem(11, locked(Material.CANDLE, "The story", "Turned off on this server."));
+			}
+			if (si.getReputation().on()) {
+				button(15, icon(Material.SHIELD, ChatColor.RED + "Factions",
+						ChatColor.GRAY + "Who likes you, and what that gets you.", "", ChatColor.YELLOW + "Click to open"),
+						() -> si.getReputation().open(player));
+			} else {
+				inv.setItem(15, locked(Material.SHIELD, "Factions", "Turned off on this server."));
+			}
 			inv.setItem(33, locked(Material.PLAYER_HEAD, "Party", "Arrives with dungeons, in Phase 4."));
 			link(40, icon(Material.COMPARATOR, ChatColor.WHITE + "Settings",
 					ChatColor.GRAY + "Quest display, waypoints, messages, this compass.", "", ChatColor.YELLOW + "Click to open"), Page.SETTINGS);

@@ -129,6 +129,9 @@ public class Signolegis extends JavaPlugin implements TabCompleter {
 	private io.github.willywonka125.SignolegisRPG.core.AdminTools adminTools = null;
 	private io.github.willywonka125.SignolegisRPG.core.ExploitGuards exploitGuards = null;
 	private io.github.willywonka125.SignolegisRPG.cities.Cities cities = null;
+	private io.github.willywonka125.SignolegisRPG.progress.Collections collections = null;
+	private io.github.willywonka125.SignolegisRPG.progress.Reputation reputation = null;
+	private io.github.willywonka125.SignolegisRPG.progress.Story story = null;
 
 	// Theme!
 	ChatColor notYetColor = ChatColor.DARK_RED;
@@ -236,6 +239,13 @@ public void onEnable() {
 		gatheringSkills.setAbilities(skillAbilities);
 		combatSkills.setAbilities(skillAbilities);
 		q = new Quests(this);
+		collections = new io.github.willywonka125.SignolegisRPG.progress.Collections(this, gatheringSkills::isPlaced);
+		getServer().getPluginManager().registerEvents(collections, this);
+		collections.start();
+		reputation = new io.github.willywonka125.SignolegisRPG.progress.Reputation(this);
+		story = new io.github.willywonka125.SignolegisRPG.progress.Story(this);
+		getServer().getPluginManager().registerEvents(story, this);
+		story.start();
 		gu = new GeneralUtil(this);
 		ch = new ChestHandler(this);
 		ml = new MenuListener(this);
@@ -380,6 +390,8 @@ public void onEnable() {
 	   if (qm != null) qm.shutdown();
 	   if (questMarkers != null) questMarkers.removeAll();
 	   if (questEditor != null) questEditor.saveDrafts(); // unsaved editor drafts survive the restart
+	   if (story != null) story.stop();
+	   if (collections != null) collections.saveDirty();
 	   if (playerStore != null) playerStore.close(); // waits for the last saves
 	   getLogger().info("Config changes made while the server is running will not be accepted.");
 	   getLogger().info("However, you may do /sg reload to load them while it runs.");
@@ -774,6 +786,9 @@ public void onEnable() {
    public io.github.willywonka125.SignolegisRPG.combat.MobLevels getMobLevels() { return mobLevels; }
    public io.github.willywonka125.SignolegisRPG.combat.PlayerStats getPlayerStats() { return playerStats; }
    public WorldGen getWorldGen() { return worldGen; }
+   public io.github.willywonka125.SignolegisRPG.progress.Collections getCollections() { return collections; }
+   public io.github.willywonka125.SignolegisRPG.progress.Reputation getReputation() { return reputation; }
+   public io.github.willywonka125.SignolegisRPG.progress.Story getStory() { return story; }
    public io.github.willywonka125.SignolegisRPG.core.ExploitGuards getExploitGuards() { return exploitGuards; }
    public io.github.willywonka125.SignolegisRPG.cities.Cities getCities() { return cities; }
    public io.github.willywonka125.SignolegisRPG.core.PlayerStore getPlayerStore() { return playerStore; }

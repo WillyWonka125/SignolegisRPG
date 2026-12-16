@@ -51,6 +51,36 @@ Use a world made with the world generator.
 - [ ] Kill more than 40 mobs in one spot within 10 minutes. XP per kill drops to a quarter.
 - [ ] `/sg shopcheck` lists shop prices that make free money. (It changes nothing.)
 
+## Phase 3: story, collections and factions (about 25 minutes)
+
+These need a generated world (churches, villages, ruins, dungeons). Open `/menu` to start each one.
+
+Collections and bestiary
+- [ ] The chest icon in `/menu` opens Collections. Mine 5 coal ore and reopen it: Coal shows 5.
+- [ ] Place a log yourself and break it: Timber does not go up.
+- [ ] Break a half-grown wheat plant: Wheat does not go up. A full-grown one: it does.
+- [ ] Kill a naturally spawned zombie: Zombies goes up in the bestiary. One from a spawn egg: it doesn't.
+- [ ] Reach 25 zombies: a "Zombies I" title appears and your Attack in Stats goes up by 0.2.
+- [ ] Log out and back in: the counts are still there.
+
+Factions
+- [ ] The shield icon in `/menu` shows five factions, all at Stranger.
+- [ ] Discover two new waystones (walk into two new settlements): The Chancery becomes Known, and fast travel fares drop 5%.
+- [ ] Finish a "defeat" contract: your standing with the Marchwardens goes up.
+- [ ] Finish a delivery contract: your standing with the Free Charters goes up.
+
+Story (Prologue and Act I)
+- [ ] The candle icon in `/menu` opens The story, with 4 chapters and only the Prologue open.
+- [ ] Begin the Prologue. Click "What to do now" outside a church: it tells you where to go. Inside a church: it moves on.
+- [ ] Hand in 8 plain logs inside a blacksmith or cooper. The logs are taken.
+- [ ] Kill 6 zombies: the count on the story page goes up and the step finishes.
+- [ ] In a settlement, click the Hobb step: a named zombie appears. Kill it and the step finishes.
+- [ ] Finish the last church step: you get coins, XP and a "Chapter complete" title.
+- [ ] I.1 opens at level 5. Walking into a village, and later into ruins, ticks those steps by itself.
+- [ ] I.2: the fee takes 120 coins, and the wait step makes you wait two minutes.
+- [ ] I.3: the Considerate Man only appears when you click the step inside a dungeon.
+- [ ] Tell me if any step asks for a building you can't find in your world. Those are easy to change in `story.yml`.
+
 ## If something is wrong
 
 - **Undo the new version, keep your progress:** stop the server, `.\scripts\rollback.ps1`.

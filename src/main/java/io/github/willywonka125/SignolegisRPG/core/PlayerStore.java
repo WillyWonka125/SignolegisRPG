@@ -49,6 +49,10 @@ public final class PlayerStore {
 	/** Taken and finished contracts. Database only. */
 	public static final String CONTRACTS = "contracts";
 
+	public static final String COLLECTIONS = "collections";
+	public static final String REPUTATION = "reputation";
+	public static final String STORY = "story";
+
 	/** A YAML file newer than our last write by more than this was changed by something else. */
 	private static final long CHANGED_MARGIN_MS = 5_000;
 
@@ -66,6 +70,9 @@ public final class PlayerStore {
 		sections.put(SKILLS, new ConcurrentHashMap<>());
 		sections.put(TRAVEL, new ConcurrentHashMap<>());
 		sections.put(CONTRACTS, new ConcurrentHashMap<>());
+		sections.put(COLLECTIONS, new ConcurrentHashMap<>());
+		sections.put(REPUTATION, new ConcurrentHashMap<>());
+		sections.put(STORY, new ConcurrentHashMap<>());
 	}
 
 	/**

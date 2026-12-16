@@ -59,6 +59,9 @@ public final class AdminTools {
 		int quests = si.getQuestRegister().getQuests().size();
 		out.add(ChatColor.GREEN + "PASS  " + ChatColor.GRAY + quests + " quests loaded");
 		check(out, failed, si.getProgression().zones().size() > 0, "Zones are configured");
+		if (si.getConfig().getBoolean("features.story", true)) {
+			check(out, failed, si.getStory().chapterCount() > 0, "Story loaded (" + si.getStory().chapterCount() + " chapters)");
+		}
 		out.add(failed[0] == 0 ? ChatColor.GREEN + "Everything passed." : ChatColor.RED + "" + failed[0] + " check(s) failed.");
 		out.send(sender);
 	}

@@ -18,6 +18,17 @@ features:
   contracts: true
   # Less XP for camping one spot, and a minimum level to pay or trade with other players.
   exploit_guards: true
+  # Collections and the bestiary. Needs the database.
+  collections: true
+  # Standing with factions and towns. Needs the database.
+  factions: true
+  # The main questline (story.yml). Needs the database and a generated world.
+  story: true
+
+collections:
+  # Permanent stats per tier reached.
+  health_per_tier: 0.5
+  attack_per_tier: 0.2
 
 cities:
   # Which buildings offer what: TAVERN, BATHHOUSE, ABBEY or CONTRACTS. The key is the building's kind.

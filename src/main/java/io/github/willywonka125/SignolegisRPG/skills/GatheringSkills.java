@@ -172,6 +172,11 @@ public class GatheringSkills implements Listener {
 
 	// -- Tracking placed blocks ---------------------
 
+	/** @return Whether a player put this block here (since the server started). */
+	public boolean isPlaced(Block b) {
+		return placed.contains(key(b));
+	}
+
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onPlace(BlockPlaceEvent e) {
 		Material m = e.getBlockPlaced().getType();

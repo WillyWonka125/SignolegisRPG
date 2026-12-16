@@ -109,7 +109,7 @@ public final class CityMenu implements Menu {
 			List<String> lore = new ArrayList<>();
 			lore.add(ChatColor.GRAY + (c.weekly() ? "Weekly contract" : "Daily contract"));
 			if (economy != null) {
-				lore.add(ChatColor.GRAY + "Pays " + ChatColor.GOLD + MoneyReward.format(economy, cities.coinsFor(settlement, c))
+				lore.add(ChatColor.GRAY + "Pays " + ChatColor.GOLD + MoneyReward.format(economy, cities.coinsFor(player, settlement, c))
 						+ ChatColor.GRAY + " and XP");
 			}
 			lore.add("");
@@ -164,7 +164,7 @@ public final class CityMenu implements Menu {
 		switch (service) {
 			case TAVERN -> {
 				m.button(21, icon(Material.COOKED_BEEF, ChatColor.GOLD + "A meal and a rest",
-						ChatColor.GRAY + "Full food, and extra hearts for 10 minutes.", price(cities, "tavern", 25)), () -> {
+						ChatColor.GRAY + "Full food, and extra hearts for 10 minutes.", price(cities, player, "tavern", 25)), () -> {
 					player.closeInventory();
 					cities.rest(player);
 				});
@@ -175,7 +175,7 @@ public final class CityMenu implements Menu {
 				});
 			}
 			case BATHHOUSE -> m.button(22, icon(Material.WATER_BUCKET, ChatColor.AQUA + "A hot bath",
-					ChatColor.GRAY + "Speed and haste for 10 minutes.", price(cities, "bathhouse", 40)), () -> {
+					ChatColor.GRAY + "Speed and haste for 10 minutes.", price(cities, player, "bathhouse", 40)), () -> {
 				player.closeInventory();
 				cities.bathe(player);
 			});
@@ -186,7 +186,7 @@ public final class CityMenu implements Menu {
 					cities.cleanse(player);
 				});
 				m.button(23, icon(Material.FIRE_CHARGE, ChatColor.RED + "Lift a curse",
-						ChatColor.GRAY + "Removes the curse from the item in your hand.", price(cities, "abbey_curse", 300)), () -> {
+						ChatColor.GRAY + "Removes the curse from the item in your hand.", price(cities, player, "abbey_curse", 300)), () -> {
 					player.closeInventory();
 					cities.liftCurse(player);
 				});
@@ -196,9 +196,9 @@ public final class CityMenu implements Menu {
 		player.openInventory(m.inv);
 	}
 
-	private static String price(Cities cities, String key, double fallback) {
+	private static String price(Cities cities, Player player, String key, double fallback) {
 		Object economy = MoneyReward.economy();
-		return ChatColor.GRAY + "Cost: " + ChatColor.GOLD + (economy == null ? "free" : MoneyReward.format(economy, cities.price(key, fallback)));
+		return ChatColor.GRAY + "Cost: " + ChatColor.GOLD + (economy == null ? "free" : MoneyReward.format(economy, cities.price(player, key, fallback)));
 	}
 
 	@Override
