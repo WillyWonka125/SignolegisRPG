@@ -147,7 +147,7 @@ public class EnchantMenu implements Listener {
 	public void onVanillaPrepare(PrepareItemEnchantEvent e) {
 		if (Gear.isGear(e.getItem())) {
 			e.setCancelled(true);
-			Chat.warn(e.getEnchanter(), "Gear is enchanted by right-clicking the table while holding it (or at an Enchantress).");
+			Chat.warn(e.getEnchanter(), "Hold your gear and right-click the table to enchant it (or visit an Enchantress).");
 		}
 	}
 

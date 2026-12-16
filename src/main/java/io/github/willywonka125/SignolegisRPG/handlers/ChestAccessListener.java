@@ -77,7 +77,7 @@ public class ChestAccessListener implements Listener {
 		String giverKey = chest.getGiverKey();
 		String who = giverName(giverKey);
 		if (giverKey == null || si.getGeneratedQuests() == null) {
-			return ChatColor.RED + "This chest belongs to nobody in particular, and it's staying shut.";
+			return ChatColor.RED + "This chest is locked.";
 		}
 		java.util.List<String> left = si.getGeneratedQuests().chestBlockers(player, giverKey);
 		if (left == null) {

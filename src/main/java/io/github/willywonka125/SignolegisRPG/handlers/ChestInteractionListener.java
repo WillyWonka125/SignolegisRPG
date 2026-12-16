@@ -182,8 +182,8 @@ public class ChestInteractionListener implements Listener {
 		}
 		if (changed) {
 			Chat.send(player, ChatColor.YELLOW + (session.mode() == InteractionMode.TAKE
-					? "You can only take from this chest: what you put in was given back."
-					: "You can only put into this chest: what you took out was put back."));
+					? "You can only take from this chest. Your items were given back."
+					: "You can only put items into this chest. What you took was put back."));
 		}
 	}
 

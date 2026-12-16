@@ -168,14 +168,14 @@ public class Conversations {
 	private Talk checked(Player player, int token) {
 		Talk talk = current(player);
 		if (talk == null || talk.token != token) {
-			player.sendMessage(ChatColor.GRAY + "That conversation is over. Talk to them again to start it over.");
+			player.sendMessage(ChatColor.GRAY + "That conversation is over. Talk to them again to restart it.");
 			return null;
 		}
 		NPC npc = Npcs.get(talk.npcId);
 		Location at = npc != null && npc.isSpawned() ? npc.getEntity().getLocation() : null;
 		if (at == null || at.getWorld() != player.getWorld() || at.distance(player.getLocation()) > MAX_DISTANCE) {
 			talks.remove(player.getUniqueId());
-			player.sendMessage(ChatColor.GRAY + "You walked away from the conversation. Talk to them again to start it over.");
+			player.sendMessage(ChatColor.GRAY + "You walked away from the conversation. Talk to them again to restart it.");
 			return null;
 		}
 		talk.lastTime = System.currentTimeMillis();

@@ -172,7 +172,7 @@ quests:
 
   bakers_debt:
     name: "The Baker's Debt"
-    description: "The baker is owed money by a stranger. Help settle it, one way or another."
+    description: "A stranger owes the baker money. Help settle the debt."
     prerequisites:
       - { type: QUEST_COMPLETED, quest: meet_the_baker }
     stages:
@@ -191,7 +191,7 @@ quests:
               - "Five emeralds. I can't let it go, but I won't ask you to hurt anyone."
               - text: "What will you do?"
                 choices:
-                  - { text: "I'll find him and make him pay.", reply: "Careful. He travels with the dead, they say.", set: path=fight, goto: hunt }
+                  - { text: "I'll find him and make him pay.", reply: "Careful. People say he travels with the dead.", set: path=fight, goto: hunt }
                   - { text: "I'll cover it myself.", reply: "You'd do that? Bless you.", set: path=pay, goto: pay }
                   - { text: "Not my problem.", fail: "The baker sighs and turns back to the ovens." }
       - id: hunt
@@ -223,7 +223,7 @@ quests:
             npc: 12
             conversation:
               - { speaker: player, text: "He's gone. The zombies got him before I did." }
-              - "Gone? Well. I suppose the woods collected for me."
+              - "Dead? Well. I don't suppose I'll see those emeralds now."
     rewards:
       - { type: XP, size: standard }
       - { type: ITEMS, if: path=pay, items: [ { material: CAKE, amount: 1, name: "&6Thank-You Cake" } ] }

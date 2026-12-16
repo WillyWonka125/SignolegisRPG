@@ -141,7 +141,7 @@ public final class CityMenu implements Menu {
 			}
 		}
 		m.inv.setItem(4, icon(Material.WRITABLE_BOOK, ChatColor.GOLD + "Contract board",
-				ChatColor.GRAY + "Three new jobs a day. A job waits three days for you.",
+				ChatColor.GRAY + "Three new jobs a day. Each one lasts three days.",
 				ChatColor.GRAY + "Daily contracts done today: " + cities.dailiesDoneToday(player) + " / " + cities.dailyLimit()));
 		player.openInventory(m.inv);
 	}

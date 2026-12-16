@@ -188,7 +188,7 @@ public class KillEncounters implements Listener {
 		if (bystander != null) {
 			if (!waitingTold.containsKey(key)) {
 				waitingTold.put(key, now + 60_000);
-				Chat.send(p, ChatColor.GRAY + "Something stirs nearby, but holds back while " + bystander.getName()
+				Chat.send(p, ChatColor.GRAY + "Your enemies are nearby, but they won't appear while " + bystander.getName()
 						+ " is around.");
 			}
 			return;

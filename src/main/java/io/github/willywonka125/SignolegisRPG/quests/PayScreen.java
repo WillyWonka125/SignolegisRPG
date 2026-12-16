@@ -174,7 +174,7 @@ public class PayScreen implements Listener {
 		}
 		Object economy = MoneyReward.economy();
 		if (economy == null || !io.github.willywonka125.SignolegisRPG.core.Rewards.takeCoins(player, p.getAmount(), "Quest payment")) {
-			Chat.send(player, ChatColor.RED + "The payment didn't go through; nothing was taken.");
+			Chat.send(player, ChatColor.RED + "The payment didn't go through. Nothing was taken.");
 			return;
 		}
 		// Saved at once, before anything else can go wrong, so it's never charged again.

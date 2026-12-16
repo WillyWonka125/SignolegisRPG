@@ -180,7 +180,7 @@ public class QuestManager {
 		if (done != null) {
 			if (quest.getMaxCompletions() > 0 && done.count() >= quest.getMaxCompletions()) {
 				return quest.getMaxCompletions() == 1 ? "You have already completed this quest."
-						: "You have completed this quest the maximum number of times.";
+						: "You've already done this quest as many times as you can.";
 			}
 			long readyAt = done.last() + quest.getCooldown() * 1000L;
 			long now = System.currentTimeMillis();
@@ -472,7 +472,7 @@ public class QuestManager {
 		aq.goBack(System.currentTimeMillis());
 		getData(player).setDirty(true);
 		store.save(player.getUniqueId());
-		Chat.send(player, ChatColor.YELLOW + "You think again. Talk to them again to choose differently.");
+		Chat.send(player, ChatColor.YELLOW + "Changed your mind? Talk to them again to choose differently.");
 		showStage(player, quest, aq);
 	}
 

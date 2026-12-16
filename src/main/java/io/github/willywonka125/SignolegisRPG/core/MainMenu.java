@@ -454,7 +454,7 @@ public final class MainMenu implements Listener, CommandExecutor {
 		}
 
 		private void codex() {
-			link(11, icon(Material.FILLED_MAP, ChatColor.AQUA + "Zones", ChatColor.GRAY + "How far is how dangerous."), Page.ZONES);
+			link(11, icon(Material.FILLED_MAP, ChatColor.AQUA + "Zones", ChatColor.GRAY + "Farther out is more dangerous."), Page.ZONES);
 			link(13, icon(Material.AMETHYST_SHARD, ChatColor.LIGHT_PURPLE + "Gear rarities", ChatColor.GRAY + "The eight tiers of gear."), Page.RARITIES);
 			link(15, icon(Material.DIAMOND_CHESTPLATE, ChatColor.GREEN + "Armor sets", ChatColor.GRAY + "Bonuses for wearing matching pieces."), Page.SETS);
 			inv.setItem(28, icon(Material.WRITABLE_BOOK, ChatColor.YELLOW + "How quests work",
