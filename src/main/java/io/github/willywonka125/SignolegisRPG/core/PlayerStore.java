@@ -53,6 +53,8 @@ public final class PlayerStore {
 	public static final String REPUTATION = "reputation";
 	public static final String STORY = "story_v2";
 
+	public static final String DUNGEONS = "dungeons";
+
 	/** A YAML file newer than our last write by more than this was changed by something else. */
 	private static final long CHANGED_MARGIN_MS = 5_000;
 
@@ -73,6 +75,7 @@ public final class PlayerStore {
 		sections.put(COLLECTIONS, new ConcurrentHashMap<>());
 		sections.put(REPUTATION, new ConcurrentHashMap<>());
 		sections.put(STORY, new ConcurrentHashMap<>());
+		sections.put(DUNGEONS, new ConcurrentHashMap<>());
 	}
 
 	/**

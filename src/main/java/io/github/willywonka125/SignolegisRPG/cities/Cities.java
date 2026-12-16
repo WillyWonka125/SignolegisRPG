@@ -599,6 +599,12 @@ public final class Cities implements Listener, CommandExecutor {
 				|| e.getEntity().getPersistentDataContainer().has(noCredit, PersistentDataType.BYTE)) {
 			return;
 		}
+		for (Player player : si.getParties().sharers(killer, e.getEntity().getLocation())) {
+			creditKill(player, e);
+		}
+	}
+
+	private void creditKill(Player killer, EntityDeathEvent e) {
 		YamlConfiguration d = contractData(killer);
 		ConfigurationSection taken = d.getConfigurationSection("taken");
 		if (taken == null) {

@@ -24,6 +24,20 @@ class ProgressTest {
 	}
 
 	@Test
+	void dungeonPayouts() {
+		assertEquals(600, Dungeons.payout(300, true, 9, 5));
+		assertEquals(300, Dungeons.payout(300, false, 4, 5));
+		assertEquals(75, Dungeons.payout(300, false, 5, 5));
+	}
+
+	@Test
+	void dungeonRoomsLineUp() {
+		assertEquals(0, Dungeons.roomStart(0));
+		assertEquals(11, Dungeons.roomStart(1));
+		assertEquals(68, Dungeons.roomStart(4));
+	}
+
+	@Test
 	void reputationRanks() {
 		assertEquals(0, Reputation.rank(99));
 		assertEquals(1, Reputation.rank(100));

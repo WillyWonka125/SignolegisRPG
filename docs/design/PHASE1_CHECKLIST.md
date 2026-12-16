@@ -87,6 +87,31 @@ Story: Act I
 - [ ] Finishing with Maud at a tavern ends Act I, and the story page says "To be continued".
 - [ ] Tell me if any step asks for a building you can't find in your world. Those are easy to change in `story.yml`.
 
+## Phase 4: parties and dungeons (about 25 minutes)
+
+Dungeons alone (you need level 15 and 100 coins for Tier I)
+- [ ] The deepslate bricks icon in `/menu` opens Dungeons, with three tiers.
+- [ ] Try Tier III below level 60: it says what level you need and takes no coins.
+- [ ] Start Tier I: 100 coins are taken and you appear in a stone room. The first time may pause for a moment while the dungeon world is made.
+- [ ] Walk into the next room: zombies appear. Kill them all and the iron door ahead opens.
+- [ ] You can't break the walls or the doors, or place blocks.
+- [ ] Die once: you keep your items and come back at the entrance.
+- [ ] Kill the Gatewright: you get coins (double the first time each week), XP and a piece of gear, and are sent back to where you started after 20 seconds.
+- [ ] Reopen Dungeons: your best time is listed.
+- [ ] Start again and type `/dungeon leave`: you're back where you started.
+- [ ] Start again and die 4 times: the run ends and you respawn back where you started.
+- [ ] Start again, log out inside and log back in: you're back where you started.
+
+Parties (needs a second player)
+- [ ] The head icon in `/menu` opens Party. Click the other player to invite them; they accept from the same menu or with `/party accept`.
+- [ ] A bar at the top shows both of your names and health.
+- [ ] Hit each other: no damage.
+- [ ] Take a "defeat" contract, and have the other player kill the monster next to you: your contract count goes up.
+- [ ] Stand 60 blocks apart and repeat: it doesn't.
+- [ ] As leader, start a dungeon: you both go in and you each pay the entry fee.
+- [ ] As the other player, try to start one: it tells you the leader has to.
+- [ ] Leave the party and click "Look for a group": the other player sees your party in their Party menu and can join it.
+
 ## If something is wrong
 
 - **Undo the new version, keep your progress:** stop the server, `.\scripts\rollback.ps1`.

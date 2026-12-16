@@ -24,6 +24,20 @@ features:
   factions: true
   # The main questline (story.yml). Needs the database and a generated world.
   story: true
+  # Parties of up to four players.
+  parties: true
+  # Instanced dungeons, in their own world (signolegis_dungeons). Needs the database.
+  dungeons: true
+
+parties:
+  # How close (in blocks) a party member must be to share credit for a kill.
+  share_range: 48
+
+dungeons:
+  deaths_allowed: 3
+  time_limit_minutes: 30
+  # After this many clears in a day, a clear pays a quarter of the coins.
+  full_pay_clears_per_day: 5
 
 story:
   # How long a new player is left alone before Wren walks up to say hello, in seconds of time online.

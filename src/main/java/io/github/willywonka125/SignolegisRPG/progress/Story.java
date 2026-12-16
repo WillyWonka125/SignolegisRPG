@@ -628,11 +628,17 @@ public final class Story implements Listener {
 		if (owner != null) {
 			Player p = Bukkit.getPlayer(UUID.fromString(owner));
 			bosses.remove(UUID.fromString(owner));
-			// Friends can help with the fight; credit goes to the player whose boss it is.
+			// Credit goes to the player whose boss it is, and to party members who are there and on the same step.
 			if (p != null && e.getEntity().getKiller() != null) {
 				YamlConfiguration d = data(p);
 				Step s = step(d);
 				if (s != null && s.type() == Type.BOSS) {
+					for (Player friend : si.getParties().sharers(p, e.getEntity().getLocation())) {
+						YamlConfiguration theirs = data(friend);
+						if (!friend.equals(p) && s.equals(step(theirs))) {
+							advance(friend, theirs);
+						}
+					}
 					advance(p, d);
 				}
 			}
@@ -642,18 +648,24 @@ public final class Story implements Listener {
 		if (killer == null || !(e.getEntity() instanceof Enemy)) {
 			return;
 		}
-		YamlConfiguration d = data(killer);
+		for (Player player : si.getParties().sharers(killer, e.getEntity().getLocation())) {
+			creditKill(player, e.getEntityType());
+		}
+	}
+
+	private void creditKill(Player player, EntityType killed) {
+		YamlConfiguration d = data(player);
 		Step s = step(d);
-		if (s == null || s.type() != Type.KILL || !(s.targets().isEmpty() || s.targets().contains(e.getEntityType().name()))
-				|| !inPlace(killer, s.in())) {
+		if (s == null || s.type() != Type.KILL || !(s.targets().isEmpty() || s.targets().contains(killed.name()))
+				|| !inPlace(player, s.in())) {
 			return;
 		}
 		int count = d.getInt("count") + 1;
 		if (count >= s.amount()) {
-			advance(killer, d);
+			advance(player, d);
 		} else {
 			d.set("count", count);
-			save(killer, d);
+			save(player, d);
 		}
 	}
 

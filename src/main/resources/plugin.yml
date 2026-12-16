@@ -7,6 +7,12 @@ softdepend: [Vault, ProtocolLib]
 loadbefore: [Multiverse-Core]
 api-version: '1.21'
 commands:
+  party:
+    description: Play together with up to three other people
+    usage: /party
+  dungeon:
+    description: Start or leave a dungeon run
+    usage: /dungeon
   services:
     description: See what the building you're standing in offers
     usage: /services

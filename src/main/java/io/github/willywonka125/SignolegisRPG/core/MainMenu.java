@@ -402,7 +402,20 @@ public final class MainMenu implements Listener, CommandExecutor {
 			} else {
 				inv.setItem(15, locked(Material.SHIELD, "Factions", "Turned off on this server."));
 			}
-			inv.setItem(33, locked(Material.PLAYER_HEAD, "Party", "Arrives with dungeons, in Phase 4."));
+			if (si.getParties().on()) {
+				button(33, icon(Material.PLAYER_HEAD, ChatColor.GREEN + "Party",
+						ChatColor.GRAY + "Team up with up to three other players.", "", ChatColor.YELLOW + "Click to open"),
+						() -> si.getParties().open(player));
+			} else {
+				inv.setItem(33, locked(Material.PLAYER_HEAD, "Party", "Turned off on this server."));
+			}
+			if (si.getDungeons().on()) {
+				button(39, icon(Material.DEEPSLATE_BRICKS, ChatColor.DARK_RED + "Dungeons",
+						ChatColor.GRAY + "Monsters, a boss and good gear.", "", ChatColor.YELLOW + "Click to open"),
+						() -> si.getDungeons().open(player));
+			} else {
+				inv.setItem(39, locked(Material.DEEPSLATE_BRICKS, "Dungeons", "Turned off on this server."));
+			}
 			link(40, icon(Material.COMPARATOR, ChatColor.WHITE + "Settings",
 					ChatColor.GRAY + "Quest display, waypoints, messages, your Dicta.", "", ChatColor.YELLOW + "Click to open"), Page.SETTINGS);
 		}

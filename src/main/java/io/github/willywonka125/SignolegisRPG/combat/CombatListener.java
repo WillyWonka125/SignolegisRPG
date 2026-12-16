@@ -234,6 +234,11 @@ public class CombatListener implements Listener {
 		long xp = Math.max(1, Math.round(si.getProgression().mobXp(level, mobs.strengthOf(dead)) * mobs.xpFactor(dead)
 				* si.getExploitGuards().killFactor(killer, dead.getLocation())));
 		long given = si.getLevels().giveXp(killer, xp);
+		for (Player friend : si.getParties().sharers(killer, dead.getLocation())) {
+			if (!friend.equals(killer)) {
+				si.getLevels().giveXp(friend, Math.max(1, xp / 2));
+			}
+		}
 		String hit = lastPopup.remove(killer.getUniqueId());
 		actionBar(killer, (hit != null ? hit + ChatColor.DARK_GRAY + "  ☠  " : "") + ChatColor.AQUA + "+" + Levels.format(given) + " XP");
 	}
